@@ -28,6 +28,7 @@ description: >
   - 独立示意脚本编译、渲染成功并逐图检查；`bash scripts/test_core.sh` 18 项通过，日志 `/tmp/okmoment-ui-mock-core-tests.log`。本轮未重新构建/安装 App，未做两张真机方向对比或 fps 验收。
   - pipeline 子 agent 只读排查：视频/照片连接 90°、实时 Y 翻转与 EXIF 解码为待分段验证边界；无证据确认根因，不盲改旋转角度。详见本日 handoff。
   - 既有个人签名 `project.pbxproj` 修改保留，不纳入静态示意提交。
+  - 本地静态稿提交 `94daf0f`；推送返回 Repository not found，GitHub 尚未同步。旧临时 gh 已丢失，恢复下载受 403/404 阻碍；未变更凭证。详见本日 handoff。
 - **最后更新**：2026-11-07 真机签名、安装与启动成功
   - 使用 Xcode 27.2（27B52）和已有 Personal Team，完成 iOS 27.2 真机 Debug 签名构建；日志 `/tmp/okmoment-phone-build.log` 显示 BUILD SUCCEEDED。
   - 用户已开启开发者模式，并在手机信任自己的开发者签名；`devicectl` 安装及启动 `com.khyronlu.okmoment` 均返回 success，启动结果见 `/tmp/okmoment-phone-launch.json`。

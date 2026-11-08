@@ -19,3 +19,7 @@ updated: 2026-11-08
 示意用固定静物插画占位，已编译导出并检查排版；`bash scripts/test_core.sh` 18 项通过。未修改或安装 App，未完成本轮真机方向/帧率验收。旧 macOS Metal 纹理测试只证明合成图的内存行序，不能证明 iOS 实际显示方向。
 
 原有 `OKMoment.xcodeproj/project.pbxproj` 是 Xcode 个人签名改动，保留为本地修改。提交静态示意时不要带入它。README 新增索引和真机方向专项；项目过程文档与 Basic Memory 项目 ok-moment 同步必要结论，不保存完整聊天或秘密。
+
+## Git 同步状态
+
+静态稿本地提交 `94daf0f`，分支 `codex/ui-mock-20261108`。推送 `origin` 返回 Repository not found，未同步 GitHub。旧临时 gh 可执行文件已不存在；尝试恢复官方 CLI 时 GitHub API 返回 403、已知版本下载返回 404。未变更 Git 凭证，也未证明远端仓库被删除；后续核对 khyronlu 的私有仓库访问再推送。
