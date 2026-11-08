@@ -5,58 +5,72 @@ struct ReviewScreen: View {
     @ObservedObject var capture: CaptureModel
     @Environment(\.dismiss) private var dismiss
     @State private var closing = false
+    @State private var confirmDelete = false
 
     init(record: CaptureRecord, store: CaptureStore, capture: CaptureModel) {
         _editor = StateObject(wrappedValue: ReviewModel(record: record, store: store, changed: capture.recordChanged))
         self.capture = capture
     }
 
+    private var locked: Bool { editor.exporting || editor.deleting || closing || capture.busy }
+
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
                 ScrollView {
-                    VStack(spacing: 20) {
+                    VStack(spacing: 12) {
                         ZStack {
                             Color.black
                             if let image = editor.image {
                                 Image(uiImage: image).resizable().scaledToFit()
                             } else { ProgressView("读取原图…") }
                         }
-                        .frame(height: max(220, geometry.size.height * 0.47))
+                        .frame(height: max(230, geometry.size.height * 0.49))
                         .overlay(alignment: .topTrailing) {
-                            if editor.rendering { ProgressView().padding(12).background(.ultraThinMaterial, in: Capsule()).padding(12) }
-                        }
-                        VStack(alignment: .leading, spacing: 14) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("修改的是参数，原图始终保留").font(.subheadline.weight(.medium))
-                                Text("每次都从原图重新生成成片；滑杆不会覆盖原图。")
-                                    .font(.caption).foregroundStyle(.secondary)
+                            if editor.rendering {
+                                ProgressView().padding(10).background(.ultraThinMaterial, in: Capsule()).padding(10)
                             }
-                            ParameterSlider(title: "相机强度", value: Binding(
+                        }
+                        VStack(spacing: 4) {
+                            HStack(alignment: .top) {
+                                Text("参数可回改 · 原图保留")
+                                Spacer(minLength: 8)
+                                Text(editor.rendering ? "更新中…" : editor.saveStatus)
+                                    .multilineTextAlignment(.trailing)
+                            }.font(.caption2).foregroundStyle(.secondary).padding(.bottom, 8)
+                            ParameterSlider(title: "强度", value: Binding(
                                 get: { editor.record.stack.recipeStrength }, set: editor.setStrength))
-                            ParameterSlider(title: "额外颗粒", value: tweak("grain"))
                             ParameterSlider(title: "色温", value: tweak("warmth"), range: -1...1)
-                            ParameterSlider(title: "额外褪色", value: tweak("fade"))
+                            ParameterSlider(title: "颗粒", value: tweak("grain"))
+                            ParameterSlider(title: "褪色", value: tweak("fade"))
                             Button("恢复拍摄时参数", systemImage: "arrow.uturn.backward") { editor.restore() }
+                                .font(.footnote).foregroundStyle(.secondary).frame(minHeight: 44)
                                 .disabled(editor.record.stack == editor.record.capturedStack)
-                            Text(editor.saveStatus).font(.caption).foregroundStyle(.secondary)
-                            Button {
-                                Task { await editor.export() }
-                            } label: {
-                                HStack {
-                                    if editor.exporting || capture.busy { ProgressView() }
-                                    Text(capture.busy ? "首次成片正在导出…" : "导出当前成片到相册")
-                                }.frame(maxWidth: .infinity).padding(.vertical, 7)
-                            }.buttonStyle(.borderedProminent)
-                                .disabled(editor.image == nil || editor.exporting || capture.busy)
-                        }.padding(.horizontal, 24)
-                            .disabled(editor.exporting || closing)
-                    }.padding(.bottom, 28)
-                }
+                            Button { Task { await editor.export() } } label: {
+                                HStack(spacing: 8) {
+                                    if editor.exporting || capture.busy { ProgressView().tint(CameraPalette.background) }
+                                    Text(capture.busy ? "正在导出…" : "导出到相册")
+                                        .font(.body.weight(.semibold))
+                                }
+                                .foregroundStyle(CameraPalette.background)
+                                .frame(maxWidth: .infinity).frame(minHeight: 50)
+                                .background(CameraPalette.accent, in: RoundedRectangle(cornerRadius: 16))
+                            }.buttonStyle(.plain).disabled(editor.image == nil)
+                        }.disabled(locked)
+                    }.padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 20)
+                }.scrollBounceBehavior(.basedOnSize)
             }
+            .background(CameraPalette.background)
             .navigationTitle(editor.record.recipeSnapshot.name)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(CameraPalette.background, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { confirmDelete = true } label: {
+                        Image(systemName: "trash").frame(width: 44, height: 44)
+                    }.tint(.white).accessibilityLabel("删除照片").disabled(locked)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") {
                         closing = true
@@ -64,13 +78,31 @@ struct ReviewScreen: View {
                             if await editor.flush() { dismiss() }
                             closing = false
                         }
-                    }.disabled(closing || editor.exporting || capture.busy)
+                    }.fontWeight(.semibold).disabled(locked)
                 }
             }
         }
+        .tint(CameraPalette.accent)
         .interactiveDismissDisabled()
         .task { await editor.load() }
         .onDisappear { editor.cancelRendering() }
+        .alert("删除这张照片？", isPresented: $confirmDelete) {
+            Button("删除本机记录", role: .destructive) {
+                guard !locked else { return }
+                closing = true
+                Task {
+                    if await editor.delete() {
+                        capture.recordDeleted(editor.record.id)
+                        await capture.loadRecords()
+                        dismiss()
+                    }
+                    closing = false
+                }
+            }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("将删除 App 内的原图和参数，无法恢复。已导出到系统相册的照片会保留。")
+        }
         .alert("提示", isPresented: Binding(get: {
             editor.errorMessage != nil || capture.errorMessage != nil
         }, set: { if !$0 { editor.errorMessage = nil; capture.errorMessage = nil } })) {

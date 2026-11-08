@@ -17,6 +17,7 @@ final class CaptureModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var status = "原图与参数 · 留在本机"
     private var demoGeneration = 0
+    private var recordLoadGeneration = 0
 
     init() {
         var loadError: String?
@@ -65,16 +66,32 @@ final class CaptureModel: ObservableObject {
 
     func loadRecords() async {
         guard let store else { return }
+        recordLoadGeneration += 1
+        let generation = recordLoadGeneration
         do {
-            records = try await store.records()
+            let loaded = try await store.records()
+            guard generation == recordLoadGeneration else { return }
+            records = loaded
             let warnings = await store.loadWarnings()
             if !warnings.isEmpty { errorMessage = warnings.joined(separator: "\n") }
             if let first = records.first {
                 let source = try await store.original(for: first)
-                lastImage = try await RenderWorker.shared.preview(source, recipe: first.recipeSnapshot,
+                let thumbnail = try await RenderWorker.shared.preview(source, recipe: first.recipeSnapshot,
                     stack: first.stack, maxDimension: 240)
+                guard generation == recordLoadGeneration else { return }
+                lastImage = thumbnail
+            } else {
+                lastImage = nil
             }
-        } catch { errorMessage = error.localizedDescription }
+        } catch {
+            if generation == recordLoadGeneration { errorMessage = error.localizedDescription }
+        }
+    }
+
+    func recordDeleted(_ id: UUID) {
+        recordLoadGeneration += 1
+        if records.first?.id == id { lastImage = nil }
+        records.removeAll { $0.id == id }
     }
 
     func capture(using camera: CameraController) {

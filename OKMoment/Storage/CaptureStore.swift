@@ -76,6 +76,14 @@ actor CaptureStore {
         try encoder.encode(persisted).write(to: folder.appendingPathComponent("capture.json"), options: .atomic)
     }
 
+    /// Deletes only this App-owned capture directory. Photos exports and preferences
+    /// are separate resources and are deliberately not touched.
+    func delete(id: UUID) throws {
+        let folder = directory(for: id)
+        guard files.fileExists(atPath: folder.path) else { return }
+        try files.removeItem(at: folder)
+    }
+
     func original(for record: CaptureRecord) throws -> Data {
         let folder = directory(for: record.id)
         let persisted = try readRecord(in: folder)

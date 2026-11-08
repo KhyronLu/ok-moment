@@ -26,10 +26,17 @@ struct HistoryScreen: View {
                     ContentUnavailableView("还没有拍摄记录", systemImage: "camera", description: Text("拍下第一个 OK Moment。"))
                 }
             }
-            .navigationTitle("本机拍摄记录")
+            .scrollContentBackground(.hidden)
+            .background(CameraPalette.background)
+            .navigationTitle("全部照片")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }
-        .sheet(item: $selected) { record in
+        .tint(CameraPalette.accent)
+        .onChange(of: selected?.id) { _, id in
+            if id == nil { Task { await capture.loadRecords() } }
+        }
+        .fullScreenCover(item: $selected) { record in
             if let store = capture.store { ReviewScreen(record: record, store: store, capture: capture) }
         }
     }
