@@ -92,10 +92,13 @@ struct FilteredCameraPreview: UIViewRepresentable {
                 return
             }
             #endif
-            let translated = pipeline.imageForMetalDrawable(filtered, size: size)
-            pipeline.context.render(translated, to: drawable.texture, commandBuffer: commandBuffer,
-                                    bounds: CGRect(origin: .zero, size: size),
-                                    colorSpace: pipeline.colorSpace)
+            do {
+                try pipeline.renderPreview(filtered, to: drawable.texture, commandBuffer: commandBuffer)
+            } catch {
+                // A failed encode must release its slot; the next camera frame can retry.
+                inFlight.signal()
+                return
+            }
             let semaphore = inFlight
             // Retain the CVPixelBuffer until the GPU finishes reading its backing IOSurface.
             commandBuffer.addCompletedHandler { _ in

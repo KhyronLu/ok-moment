@@ -18,9 +18,14 @@ description: >
 ## 当前状态
 
 - **当前分支**：codex/ui-mock-20261108
-- **阶段**：V0 垂直切片实现完成，待真机验收
+- **阶段**：新 UI、删除与方向修复已上机；方向用户实测通过，其余真机项目待验收
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
+- **最后更新**：2026-11-08 Metal 显示边界修复已上机，方向实测通过
+  - 用户确认 CG 对照版方向正常，同一视频帧已将问题缩小到 Metal 显示路径。保持后摄采集 90°、照片 EXIF/导出和存储不变。
+  - `ImagePipeline.imageFittedForPreview` 只做归零、居中和 aspect-fill；新增 `renderPreview`，显式 `CIRenderDestination.isFlipped = true`。移除原有图像 Y 翻转，生产和两项纹理回归共用同一 render 方法；编码失败释放在途槽位。
+  - macOS 核心 21 项、iOS Simulator 23 项全部通过；签名真机构建、严格签名检查、安装与启动成功。证据 `/tmp/okmoment-explicit-preview-core.log`、`/tmp/okmoment-explicit-preview-ios-tests.log`、`/tmp/okmoment-explicit-preview-device.log`、`/tmp/okmoment-explicit-preview-launch.json`。
+  - 启动 arguments 已核实为空，手机恢复正常 Metal 管线，不再运行 CG 对照分支。用户随后回复“取景、回看和成片方向都正常”，确认恢复 Metal 后的方向链路通过。此证据来自用户真机反馈；fps、发热及剩余清单仍未验收。
 - **最后更新**：2026-11-08 新 UI 与删除已接入并无线安装
   - 用户在看过示意后要求先接入 App，已实现全屏取景、胶囊配方、大快门、最近照片/偏好入口、四滑杆回看、折叠美颜，以及有取消选项的删除确认。轻点缩略图回看最近，长按进入全部照片。
   - 删除仅移除指定 App 内 UUID 原图及参数目录；等待旧编辑任务链结束，终止已删编辑器并刷新列表/缩略图，不碰系统相册、其他记录或偏好。模型和目录格式不变。
@@ -53,5 +58,5 @@ description: >
   - `origin` 已核实为用户指定的 `KhyronLu/ok-moment` 私有仓库；提交与远端内容以 Git 历史为准。
 - **最后更新**：2026-11-07 完成 V0 基础实现，保留真机验收边界
   - 主 agent 已验证核心测试全通过、iOS Simulator Debug 和 generic iPhone Release 无签名构建通过；正在构建 simulator XCTest 测试产物，尚未运行 iOS 测试。当前环境缺少可运行的 iOS 模拟器 Runtime。
-- **下一步**：优先分段定位并修复真机方向，拍两张确认预览/回看/导出一致；再接入新 UI 和本机记录删除，执行其余验收清单。
+- **下一步**：执行帧率/发热、权限恢复、重启持久化与删除等剩余真机验收；新 UI、删除已接入，方向链路用户实测通过。
 - **本阶段禁止**：Agent UI、云端、账号、社区、重度美颜、Android、RAW、Live Photo

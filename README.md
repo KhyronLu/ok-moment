@@ -10,7 +10,7 @@ Swift / SwiftUI · AVFoundation · Core Image + Metal · iOS 17+ · iPhone 后�
 
 轻点左侧缩略图回看最近一张；长按可进入「全部照片」。回看左上垃圾桶会弹出删除确认：仅删除 App 内这一条原图及参数，已导出到系统相册的照片保留。保存/导出期间禁止重复操作，删除后刷新缩略图与列表，最后一张删除后显示空态。数据模型与存储目录结构不变。
 
-用户真机反馈预览方向倒置而导出正确，方向问题尚未修复验收。本次按用户最新要求先接入 UI，未修改 Camera/Pipeline；方向仍需独立排查视频连接旋转与 Metal drawable 的 Y 翻转边界，不把旧 macOS 纹理测试通过当作真机方向正确。
+方向修复：用户已确认同一视频帧经 CGImage 对照显示正常，问题定位到 Metal 显示路径。当前移除图像手动 Y 翻转，由 `ImagePipeline.renderPreview` 统一通过 `CIRenderDestination.isFlipped = true` 指定输出行序；采集旋转、照片导出和参数存储不变。已恢复无诊断参数的 Metal 版本上机，用户已确认取景、回看和成片方向都正常（2026-11-08）。帧率、发热及其他清单项目仍须分别验收。
 
 ## 用 Xcode 跑真机
 

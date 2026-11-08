@@ -108,9 +108,9 @@ final class ImagePipeline: @unchecked Sendable {
         return data
     }
 
-    /// Fit the processed frame into the drawable and convert CI's bottom-left origin
-    /// to Metal's top-left texture origin. Still-image exports retain CI coordinates.
-    func imageForMetalDrawable(_ image: CIImage, size: CGSize) -> CIImage {
+    /// Keep image-space operations in CI coordinates. Rotation is applied once by
+    /// AVCaptureConnection; this fit must never add camera rotation or mirroring.
+    func imageFittedForPreview(_ image: CIImage, size: CGSize) -> CIImage {
         let extent = image.extent
         let fit = max(size.width / extent.width, size.height / extent.height)
         let centered = image.transformed(by: CGAffineTransform(
@@ -119,9 +119,24 @@ final class ImagePipeline: @unchecked Sendable {
             .transformed(by: CGAffineTransform(
                 translationX: (size.width - extent.width * fit) / 2,
                 y: (size.height - extent.height * fit) / 2))
-        return centered.transformed(by: CGAffineTransform(
-            a: 1, b: 0, c: 0, d: -1, tx: 0, ty: size.height))
-            .cropped(to: CGRect(origin: .zero, size: size))
+        return centered.cropped(to: CGRect(origin: .zero, size: size))
+    }
+
+    /// Explicitly map the CI top row to texture row zero at the output boundary.
+    /// Do not combine this with a Y transform on the CIImage. A CGImage output and
+    /// a CAMetalDrawable must share upright content, not implicit render defaults.
+    /// Rear preview is unmirrored. A future front camera must apply its preview-
+    /// only horizontal mirror separately; it must not change this row convention.
+    func renderPreview(_ image: CIImage, to texture: MTLTexture,
+                       commandBuffer: MTLCommandBuffer) throws {
+        let size = CGSize(width: texture.width, height: texture.height)
+        let fitted = imageFittedForPreview(image, size: size)
+        let destination = CIRenderDestination(mtlTexture: texture, commandBuffer: commandBuffer)
+        destination.colorSpace = colorSpace
+        destination.isFlipped = true
+        destination.alphaMode = .premultiplied
+        _ = try context.startTask(toRender: fitted, from: fitted.extent,
+                                  to: destination, at: .zero)
     }
 
     #if canImport(UIKit)

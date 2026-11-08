@@ -44,9 +44,7 @@ final class PipelineTests: XCTestCase {
         let texture = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
         let queue = try XCTUnwrap(device.makeCommandQueue())
         let command = try XCTUnwrap(queue.makeCommandBuffer())
-        let drawableImage = pipeline.imageForMetalDrawable(source, size: CGSize(width: 2, height: 2))
-        pipeline.context.render(drawableImage, to: texture, commandBuffer: command,
-                                bounds: drawableImage.extent, colorSpace: pipeline.colorSpace)
+        try pipeline.renderPreview(source, to: texture, commandBuffer: command)
         command.commit()
         command.waitUntilCompleted()
         XCTAssertNil(command.error)
@@ -114,10 +112,7 @@ final class PipelineTests: XCTestCase {
         let texture = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
         let queue = try XCTUnwrap(device.makeCommandQueue())
         let command = try XCTUnwrap(queue.makeCommandBuffer())
-        let drawableImage = pipeline.imageForMetalDrawable(filtered,
-            size: CGSize(width: width, height: height))
-        pipeline.context.render(drawableImage, to: texture, commandBuffer: command,
-                                bounds: drawableImage.extent, colorSpace: pipeline.colorSpace)
+        try pipeline.renderPreview(filtered, to: texture, commandBuffer: command)
         command.commit()
         command.waitUntilCompleted()
         XCTAssertNil(command.error)

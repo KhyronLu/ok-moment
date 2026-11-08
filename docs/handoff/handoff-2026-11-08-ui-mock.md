@@ -5,7 +5,13 @@ project: OK Moment
 updated: 2026-11-08
 ---
 
-## 最新进展：UI 已接入，方向正在分段诊断
+## 最新进展：显式 Metal 行序修复已安装，方向用户实测通过
+
+用户已经确认 CG 对照版“现在方向正常”。问题定位到 Metal 显示边界，采集/照片保持原样。当前 `ImagePipeline.renderPreview` 统一显式 `CIRenderDestination.isFlipped = true`，helper 重命名 `imageFittedForPreview` 并移除手动 Y 翻转；生产和两项 Metal 纹理测试共用 renderPreview。
+
+macOS 21 项、iOS Simulator 23 项通过；签名真机构建及安装成功，`/tmp/okmoment-explicit-preview-launch.json` 的 arguments 为 []，当前手机已经恢复正式 Metal 路径。用户随后回复“取景、回看和成片方向都正常”，BUG-002 已按真机反馈关闭。下一步只做剩余帧率/发热、权限恢复、持久化/删除验收，不要重做已确认的方向修复。下面为当日历史。
+
+## UI 已接入，方向分段诊断记录
 
 用户在静态稿后追加“先接入 app 看一下”，已覆盖下文原先的实施顺序。UI 和实际删除已在本地提交 `096dfcd`，macOS 核心 20 项、iOS Simulator 22 项测试通过；签名真机构建、无线安装及启动成功。设备连接为 localNetwork。最近缩略图轻点直接回看、长按打开全部照片；删除等待旧任务链并在成功后阻止编辑器复活记录。
 

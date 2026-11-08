@@ -1,0 +1,20 @@
+---
+title: iOS 实时预览方向的分段验证
+updated: 2026-11-08
+---
+
+方向必须分别验证捕获输入、图像处理、纹理写入和屏幕展示。macOS Metal 纹理读回正确不等于 iPhone CAMetalDrawable 显示正确；本项目在旧测试通过后仍收到真机取景倒置反馈。
+
+排查先区分90°/180°旋转、上下反射和左右镜像。用不同颜色四角和 UP/LEFT 文字作为目标；同一视频帧经 CGImage 与 Metal 对照，可缩小错误边界。2026-11-08 用户确认本项目 CG 对照方向正常，因而保留采集90°和已正确的静态导出路径，仅修改 Metal 输出。
+
+当前约定：图像拟合只做原点归零、居中与 aspect-fill；输出行序由 `ImagePipeline.renderPreview` 的 `CIRenderDestination.isFlipped` 明确控制。不要同时叠加 CIImage Y 翻转。前摄未来的左右镜像是独立显示策略，与行序转换无关。
+
+所有 GPU 渲染路径都必须平衡在途 semaphore：编码失败立即释放；成功只在 command buffer completion 释放，保留像素缓冲区到 GPU 完成，不在 draw 等待 GPU。
+
+测试使用真实 BGRA CVPixelBuffer 四角和非零原点 CIImage，并与 CGImage 输出比较。最终修复仍需不带诊断参数的真机预览、两张照片、回看重算与导出对照；测试通过不得替代该步骤。
+
+## 变更历史
+
+- 2026-11-08：首次记录；显式输出行序修复已构建测试并安装，最终真实 Metal 显示尚待用户反馈。
+
+- 2026-11-08：恢复无诊断参数的 Metal 管线后，用户确认取景、回看和成片方向均正常；不扩展为帧率或全部真机清单通过。
