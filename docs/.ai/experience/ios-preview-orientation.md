@@ -18,3 +18,13 @@ updated: 2026-11-08
 - 2026-11-08：首次记录；显式输出行序修复已构建测试并安装，最终真实 Metal 显示尚待用户反馈。
 
 - 2026-11-08：恢复无诊断参数的 Metal 管线后，用户确认取景、回看和成片方向均正常；不扩展为帧率或全部真机清单通过。
+
+## 折叠内屏与方向更新（2026-11-08）
+
+用户在原方向通过后报告展开内屏竖屏倒置，故单次竖屏通过不能外推到另一屏幕状态。固定90°不是通用相机安装方向。RotationCoordinator必须绑定已进入window的真实MTK layer，不能用nil layer的preview角0当有效数据；设备/layer重建时invalidate旧KVO并读取初值，重新挂载未就绪时暂停/禁拍。
+
+本次改为video connection=0，原始帧先按preview角转四方向、归零，再crop/style；输出isFlipped保持不变。capture角和preview角可能不同，快门冻结两者，照片EXIF使用capture角，角差90/270时照片cropAspect取倒数。31/35自动测试通过，已安装但因锁屏未启动，真实内/外屏仍待验收。
+
+参考：[Apple RotationCoordinator](https://developer.apple.com/documentation/avfoundation/avcapturedevice/rotationcoordinator)、[自定义预览避免动态重配video connection](https://developer.apple.com/documentation/avfoundation/avcapturedevice/rotationcoordinator/videorotationangleforhorizonlevelpreview)。
+
+- 2026-11-08：新增折叠内屏反馈与动态角度/冻结构图经验；不覆盖此前历史验收记录。

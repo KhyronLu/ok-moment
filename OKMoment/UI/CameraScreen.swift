@@ -59,7 +59,8 @@ struct CameraScreen: View {
                                     if model.busy { ProgressView().tint(.black) }
                                 }
                             }.buttonStyle(.plain)
-                                .disabled(model.busy || model.store == nil || model.recipes.isEmpty || (!camera.isRunning && !model.isDemo))
+                                .disabled(model.busy || model.store == nil || model.recipes.isEmpty
+                                    || ((!camera.isRunning || !camera.isRotationReady) && !model.isDemo))
                                 .opacity(camera.isRunning || model.isDemo ? 1 : 0.4)
                                 .accessibilityLabel(model.isDemo ? "试拍演示样片" : "拍照")
                             Spacer()
@@ -82,8 +83,10 @@ struct CameraScreen: View {
                                 .frame(width: previewSize.width, height: previewSize.height).clipped()
                         } else {
                             FilteredCameraPreview(frames: model.frames,
-                                isActive: camera.isRunning && scenePhase == .active && model.reviewing == nil
-                                    && !showingHistory && !showingSettings)
+                                isActive: camera.isRunning && camera.isRotationReady
+                                    && scenePhase == .active && model.reviewing == nil
+                                    && !showingHistory && !showingSettings,
+                                onPreviewLayer: camera.setPreviewLayer)
                         }
                         LinearGradient(colors: [.black.opacity(0.32), .clear, .clear, .black.opacity(0.25)],
                             startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
@@ -96,6 +99,7 @@ struct CameraScreen: View {
         .tint(CameraPalette.accent)
         .task {
             camera.onFrame = { [frames = model.frames] buffer in frames.updateFrame(buffer) }
+            camera.onPreviewRotation = { [frames = model.frames] angle in frames.updatePreviewRotation(angle) }
             if !model.isDemo { camera.start() }
             await model.loadRecords()
         }

@@ -54,3 +54,11 @@ macOS 21 项、iOS Simulator 23 项通过；签名真机构建及安装成功，
 ### ColorStyle 提交与同步状态（2026-11-08）
 
 实现提交 `2c60e32` 已保存在本地。安装/启动 JSON 均为 success，launch arguments为空。再次推送 `origin HEAD` 返回 `Repository not found`，GitHub尚未同步；不更改凭证，不将本地提交描述为已推送。工作区仅保留个人签名工程差异。Basic Memory项目 `ok-moment` 已记录接入决策与验证。
+
+## 同日追加：折叠内屏方向补修待验收
+
+用户确认取景强度连续变化、效果正常，但明确折叠手机展开内屏竖屏仍倒、四方向仅一个横屏正常。方向问题重新打开，见BUG-005与DEC-008，不要再把此前单场景方向确认写成内外屏全通过。
+
+本轮代码：CameraController绑定真实MTK layer的RotationCoordinator，video0°不镜像；FrameStore增加非持久化previewAngle，CI旋转一次再crop/style；快门冻结captureAngle并调整cropAspect。原图/记录模型和Metal输出行序不变。核心31、iOS Simulator35项通过；最终签名构建、签名校验、安装成功。设备锁屏拒绝自动启动，未读取到新版本实际角度或画面，等待用户解锁打开后内屏4方向反馈。日志前缀 `/tmp/okmoment-fold-rotation-`。
+
+本轮没有新增源文件，无须重生成工程；个人签名pbxproj差异继续保留不提交。GitHub先前Repository not found阻塞尚未解除，不重复请求授权或更改凭证。下一步先验证新安装版本，再外屏4方向与两张照片/回看/相册构图核对；强度实时手感已由用户确认，fps/热度未测。

@@ -18,9 +18,15 @@ description: >
 ## 当前状态
 
 - **当前分支**：codex/ui-mock-20261108
-- **阶段**：四款 ColorStyle 与取景/回看实时调节已上机；方向原修复已实测通过，新滤镜手感与性能待反馈
+- **阶段**：取景强度实时调整用户确认正常；折叠内屏方向补修已安装，待解锁打开验收
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
+- **最后更新**：2026-11-08 取景实时强度确认、折叠内屏方向问题重新打开
+  - 用户确认持续拖动强度时“能连续变化，效果正常”；这是取景实时交互的实际反馈，不扩展为fps/发热或所有回看功能通过。
+  - 随后明确手机展开使用内屏时，竖持仍倒，四方向仅一个横屏正常。原方向验收不覆盖展开场景；已确认代码仍固定90°且没有实际显示层方向观察。
+  - 已补：视频connection固定0°且不镜像；MTKView进入window后绑定RotationCoordinator并观察preview/capture各自角度，layout/重挂载时刷新。FrameStore等待有效preview角；CI先旋转再裁切/滤镜，保留已有Metal行序。快门冻结两个角，photo EXIF用capture角，角差为90°/270°时capture stack的cropAspect取倒数；原模型/目录/已拍记录不改。
+  - macOS核心31项、iOS Simulator35项全过，包含非方图四色角4方向Metal/CG对照和比例转换；最终签名构建与严格签名校验成功，已安装到同一手机。日志 `/tmp/okmoment-fold-rotation-core.log`、`/tmp/okmoment-fold-rotation-ios.log`、`/tmp/okmoment-fold-rotation-device.log`、`/tmp/okmoment-fold-rotation-install.json`。
+  - 自动诊断启动被系统拒绝（设备Locked），见 `/tmp/okmoment-fold-rotation-console.log`。已请用户解锁打开并测试内屏4方向；本轮尚未观察到新版本真实预览或角度日志，不能称已实机修好。没有绕过锁屏。
 - **最后更新**：2026-11-08 ColorStyle 四款与实时调节接入、安装成功
   - 用户提供 ColorStyleKit ZIP 并要求实时流也可调强度。经全部来源 SHA 校验，新增版本化 65³ 富士 NC / CC、理光负片 / 正片，原三款、原图与参数快照不变。默认强度 1，额外数值和 beauty 默认 0。
   - 新风格使用独立 Metal compute 四面体核，经 CIImageProcessorKernel 接入；只读 Float32 LUT buffer 缓存，CI 管理各帧纹理与 command buffer，输入输出 RGBAf。保留新输入 profile/相机附件做真实 sRGB 转换；旧配方和已验证的显示方向边界保持原路径。
@@ -66,7 +72,7 @@ description: >
   - `origin` 已核实为用户指定的 `KhyronLu/ok-moment` 私有仓库；提交与远端内容以 Git 历史为准。
 - **最后更新**：2026-11-07 完成 V0 基础实现，保留真机验收边界
   - 主 agent 已验证核心测试全通过、iOS Simulator Debug 和 generic iPhone Release 无签名构建通过；正在构建 simulator XCTest 测试产物，尚未运行 iOS 测试。当前环境缺少可运行的 iOS 模拟器 Runtime。
-- **下一步**：等待新版手机持续拖动与滤镜效果反馈；执行帧率/发热、权限恢复、重启持久化与删除等剩余真机验收。
+- **下一步**：等待折叠内屏方向补修的解锁/四方向反馈；随后复核外屏、两张照片/回看/导出，fps/发热等仍独立待测。
 - **本阶段禁止**：Agent UI、云端、账号、社区、重度美颜、Android、RAW、Live Photo
 
 ### ColorStyle 提交与同步状态（2026-11-08）

@@ -16,6 +16,13 @@ description: >
 > 格式：`## DEC-NNN: 标题`，新条目置顶，NNN 三位递增。
 > 字段：`- **日期**：` / `- **背景**：` / `- **决策**：` / `- **验证**：`
 
+## DEC-008: 将固定采集方向改为真实预览层与照片各自的系统角度
+
+- **日期**：2026-11-08
+- **背景**：用户确认取景强度实时更新，但进一步报告折叠手机展开内屏后竖屏倒置。固定video/photo90°没有覆盖显示几何变化。
+- **决策**：视频原始buffer固定0°且不镜像，避免每次角度变化重配采集管线；真实MTK layer进入window后创建系统RotationCoordinator，主队列保持KVO/layer生命周期。preview angle经FrameStore送CI，先旋转后裁切/风格，现有renderPreview行序不变。capture angle在快门冻结，由sessionQueue设置照片EXIF；preview/capture角差为奇数quarter-turn时反转照片cropAspect。V0只四方向，不新增地平线防抖或前摄。方向未就绪禁拍并暂停预览。
+- **验证**：核心31/iOS Simulator35项通过；签名版已安装，但手机Locked拒绝自动启动，真实展开/合拢四方向验收待用户。原图、capturedStack、recipeSnapshot与存储结构不变。
+
 ## DEC-007: 取景直接更新参数，回看持续处理最新值
 
 - **日期**：2026-11-08

@@ -16,6 +16,7 @@ final class LiveAdjustmentTests: XCTestCase {
             model.preferences.beauty = originalBeauty
         }
         model.frames.updateFrame(try tinyPixelBuffer())
+        model.frames.updatePreviewRotation(0)
         model.setAspect(CGSize(width: 9, height: 16))
         model.setStrength(0.43)
         XCTAssertEqual(try XCTUnwrap(model.frames.snapshot()).stack.recipeStrength, 0.43)

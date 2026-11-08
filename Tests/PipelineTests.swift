@@ -22,6 +22,62 @@ final class PipelineTests: XCTestCase {
         XCTAssertEqual(first, restored)
     }
 
+    func testAllFourPreviewRotationsKeepCornerOrderInMetalAndStillImage() throws {
+        let red: [UInt8] = [255, 0, 0, 255], green: [UInt8] = [0, 255, 0, 255]
+        let blue: [UInt8] = [0, 0, 255, 255], yellow: [UInt8] = [255, 255, 0, 255]
+        // Non-square, asymmetric input with a nonzero origin catches axis swaps,
+        // mirroring, wrong rotation sign and untranslated negative output bounds.
+        let input = CIImage(bitmapData: Data(red + red + green + green + blue + blue + yellow + yellow),
+            bytesPerRow: 16, size: CGSize(width: 4, height: 2), format: .RGBA8,
+            colorSpace: pipeline.colorSpace)
+            .transformed(by: CGAffineTransform(translationX: 13, y: -7))
+        let expectations: [(CGFloat, [[UInt8]])] = [
+            (0, [red, green, blue, yellow]), (90, [blue, red, yellow, green]),
+            (180, [yellow, blue, green, red]), (270, [green, yellow, red, blue])
+        ]
+        let device = try XCTUnwrap(pipeline.device)
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        for (angle, expected) in expectations {
+            let source = pipeline.orientedPreviewSource(input, angle: angle)
+            let width = angle == 90 || angle == 270 ? 2 : 4
+            let height = angle == 90 || angle == 270 ? 4 : 2
+            XCTAssertEqual(source.extent, CGRect(x: 0, y: 0, width: width, height: height))
+            let image = try XCTUnwrap(pipeline.context.createCGImage(source, from: source.extent,
+                format: .RGBA8, colorSpace: pipeline.colorSpace))
+            let still = try XCTUnwrap(image.dataProvider?.data) as Data
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
+                width: width, height: height, mipmapped: false)
+            descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
+            descriptor.storageMode = .shared
+            let texture = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
+            let command = try XCTUnwrap(queue.makeCommandBuffer())
+            try pipeline.renderPreview(source, to: texture, commandBuffer: command)
+            command.commit(); command.waitUntilCompleted()
+            XCTAssertNil(command.error)
+            var preview = [UInt8](repeating: 0, count: width * height * 4)
+            preview.withUnsafeMutableBytes {
+                texture.getBytes($0.baseAddress!, bytesPerRow: width * 4,
+                                 from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+            }
+            for (index, corner) in [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)].enumerated() {
+                let (x, y) = corner
+                let metalOffset = (y * width + x) * 4, cgOffset = y * image.bytesPerRow + x * 4
+                XCTAssertEqual(Array(preview[metalOffset..<metalOffset + 4]), expected[index], "Metal \(angle)°")
+                XCTAssertEqual(Array(still[cgOffset..<cgOffset + 4]), expected[index], "CG \(angle)°")
+            }
+        }
+    }
+
+    func testCaptureAspectFollowsDifferenceBetweenPreviewAndPhotoAngles() {
+        XCTAssertEqual(ImagePipeline.captureAspect(previewAspect: 9 / 16, previewAngle: 90, captureAngle: 90), 9 / 16)
+        XCTAssertEqual(ImagePipeline.captureAspect(previewAspect: 9 / 16, previewAngle: 90, captureAngle: 0), 16 / 9)
+        XCTAssertEqual(ImagePipeline.captureAspect(previewAspect: 9 / 16, previewAngle: 90, captureAngle: 270), 9 / 16)
+        XCTAssertEqual(ImagePipeline.captureAspect(previewAspect: 4 / 3, previewAngle: 0, captureAngle: 270), 3 / 4)
+        XCTAssertEqual(ImagePipeline.normalizedRightAngle(-90), 270)
+        XCTAssertEqual(ImagePipeline.normalizedRightAngle(450), 90)
+        XCTAssertEqual(ImagePipeline.normalizedRightAngle(.nan), 0)
+    }
+
     func testZeroRecipeStrengthPreservesOriginalPixels() {
         let source = sampleImage()
         let recipe = filmRecipe()
