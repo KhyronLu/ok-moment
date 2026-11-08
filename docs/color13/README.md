@@ -21,4 +21,4 @@ CIImageProcessorKernel使用CI自己的command buffer；没有CPU像素回读或
 
 iOS初次62个失败均是测试PNG读图器错误拒绝ImageIO的noneSkipLast不透明RGBX；像素统计与Mac相同。已修读取布局识别，同时仍逐字节检查alpha=255，未变生产渲染或精度界限。最新完整测试/装机结果见项目进度。
 
-用户在阶段1后要求恢复滤镜，阶段2已恢复实时Metal及13项调色。视频connection固定90°，处理链不旋转图像；真机方向、连续拖动手感及性能仍须按主README清单确认。
+阶段2恢复实时Metal及13项调色。用户已批准根据实际系统角设置视频/照片connection（固定90°版本实测失败），处理链不旋转图像；真机方向、连续拖动手感及性能仍须按主README清单确认。

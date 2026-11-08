@@ -25,9 +25,9 @@ final class CameraController: NSObject, ObservableObject {
         return false
         #endif
     }
-    private static let portraitRotationAngle: CGFloat = 90
     let session = AVCaptureSession()
     @Published private(set) var isRunning = false
+    @Published private(set) var isOrientationReady = false
     @Published private(set) var permissionDenied = false
     @Published private(set) var message: String?
     @Published private(set) var availableZoomOptions: [CameraZoomOption] = []
@@ -36,9 +36,17 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var isSwitchingZoom = false
     @Published private(set) var zoomError: String?
     var onFrame: ((CVPixelBuffer) -> Void)?
+    var onFramesInvalidated: (() -> Void)?
     private let sessionQueue = DispatchQueue(label: "com.okmoment.camera.session")
     private let videoQueue = DispatchQueue(label: "com.okmoment.camera.frames", qos: .userInteractive)
     private let photoOutput = AVCapturePhotoOutput()
+    private let videoOutput = AVCaptureVideoDataOutput()
+    private var connectionAngle: CGFloat? // sessionQueue only; no angle enters CI/Metal
+    @MainActor private var requestedAngle: CGFloat?
+    @MainActor private var orientationRevision = 0
+    @MainActor private var previewSourceID: UUID?
+    private var activeFrameRevision: Int? // videoQueue only
+    private var receivedFrame = false // videoQueue only
     private var configured = false
     private var wantsRunning = false
     private var photoHandler: ((Result<Data, Error>) -> Void)?
@@ -76,9 +84,14 @@ final class CameraController: NSObject, ObservableObject {
     func stop() {
         sessionQueue.async {
             self.wantsRunning = false
+            self.connectionAngle = nil
+            self.invalidateFrames()
             self.cancelZoomRamp()
             if self.session.isRunning { self.session.stopRunning() }
-            DispatchQueue.main.async { self.isRunning = false }
+            DispatchQueue.main.async {
+                self.isRunning = false
+                self.setConnectionAngle(nil)
+            }
         }
     }
 
@@ -94,9 +107,14 @@ final class CameraController: NSObject, ObservableObject {
             guard self.wantsRunning else { return }
             do {
                 if !self.configured { try self.configure() }
-                if !self.session.isRunning { self.session.startRunning() }
+                let didStart = !self.session.isRunning
+                if didStart {
+                    self.connectionAngle = nil
+                    self.session.startRunning()
+                }
                 self.synchronizeZoomRamp()
                 DispatchQueue.main.async {
+                    if didStart { self.setConnectionAngle(nil) }
                     self.isRunning = self.session.isRunning
                     self.permissionDenied = false
                     self.message = nil
@@ -118,7 +136,7 @@ final class CameraController: NSObject, ObservableObject {
         let input = try AVCaptureDeviceInput(device: device)
         guard session.canAddInput(input) else { throw CameraError.unavailable }
         session.addInput(input)
-        let video = AVCaptureVideoDataOutput()
+        let video = videoOutput
         video.alwaysDiscardsLateVideoFrames = true
         video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String:
             kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
@@ -129,23 +147,15 @@ final class CameraController: NSObject, ObservableObject {
         }
         guard session.canAddOutput(photoOutput) else { throw CameraError.unavailable }
         session.addOutput(photoOutput)
-        // Rear Portrait only: rotate video pixels at capture, and give photos
-        // the same orientation. Photo EXIF is decoded once by ImagePipeline.
-        if !Self.usesNativePreview {
-            guard let videoConnection = video.connection(with: .video) else { throw CameraError.unavailable }
-            try Self.configurePortrait(videoConnection)
-        }
-        guard let photoConnection = photoOutput.connection(with: .video) else { throw CameraError.unavailable }
-        try Self.configurePortrait(photoConnection)
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
-            for (label, output) in [("video", video as AVCaptureOutput), ("photo", photoOutput as AVCaptureOutput)] {
-                if let connection = output.connection(with: .video) {
-                    print("OK_ORIENTATION \(label) angle=\(connection.videoRotationAngle) mirror=\(connection.isVideoMirrored)")
-                }
+        // Do not assume a sensor mounting angle. The attached display layer
+        // supplies the system angle after the session is running.
+        connectionAngle = nil
+        for connection in [video.connection(with: .video), photoOutput.connection(with: .video)] {
+            if let connection, connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = false
             }
         }
-        #endif
         photoOutput.maxPhotoQualityPrioritization = .balanced
         try device.lockForConfiguration()
         defer { device.unlockForConfiguration() }
@@ -157,14 +167,62 @@ final class CameraController: NSObject, ObservableObject {
         configured = true
     }
 
-    private static func configurePortrait(_ connection: AVCaptureConnection) throws {
-        guard connection.isVideoRotationAngleSupported(portraitRotationAngle) else {
-            throw CameraError.unavailable
+    /// One direction boundary: the system angle rotates video pixels at their
+    /// connection. Photo EXIF receives that same angle at the shutter. No angle
+    /// is sent to FrameStore or used by the CI/Metal renderer.
+    @MainActor func setConnectionAngle(from source: UUID, angle: CGFloat?) {
+        if angle == nil {
+            // A dismantled old view must not revoke the replacement view.
+            guard previewSourceID == source else { return }
+            previewSourceID = nil
+        } else if previewSourceID != source {
+            previewSourceID = source
+            requestedAngle = nil
         }
-        connection.videoRotationAngle = portraitRotationAngle
-        if connection.isVideoMirroringSupported {
-            connection.automaticallyAdjustsVideoMirroring = false
-            connection.isVideoMirrored = false
+        setConnectionAngle(angle)
+    }
+
+    private func invalidateFrames() {
+        videoQueue.async {
+            self.activeFrameRevision = nil
+            self.receivedFrame = false
+            self.onFramesInvalidated?()
+        }
+    }
+
+    @MainActor private func setConnectionAngle(_ angle: CGFloat?) {
+        let angle = angle.flatMap { $0.isFinite ? $0 : nil }
+        guard requestedAngle != angle else { return }
+        requestedAngle = angle
+        orientationRevision += 1
+        let revision = orientationRevision
+        if isOrientationReady { isOrientationReady = false }
+        invalidateFrames()
+        sessionQueue.async {
+            self.connectionAngle = nil
+            guard self.wantsRunning, self.session.isRunning, let angle,
+                  let video = self.videoOutput.connection(with: .video),
+                  let photo = self.photoOutput.connection(with: .video),
+                  video.isVideoRotationAngleSupported(angle),
+                  photo.isVideoRotationAngleSupported(angle) else { return }
+            video.videoRotationAngle = angle
+            // Keep an in-flight photo's connection unchanged. capture() always
+            // freezes the latest video angle before requesting the next photo.
+            if !self.photoCaptureInFlight { photo.videoRotationAngle = angle }
+            self.connectionAngle = angle
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
+                print("OK_CONNECTION system=\(angle) video=\(video.videoRotationAngle) photo=\(photo.videoRotationAngle) mirror=\(video.isVideoMirrored)")
+                fflush(stdout)
+            }
+            #endif
+            // Drain previously queued frame callbacks before accepting the next
+            // generation. Cached old-direction images cannot unlock the preview.
+            self.videoQueue.async {
+                self.onFramesInvalidated?()
+                self.activeFrameRevision = revision
+                self.receivedFrame = false
+            }
         }
     }
 
@@ -412,13 +470,15 @@ final class CameraController: NSObject, ObservableObject {
         sessionQueue.async {
             guard self.session.isRunning, self.photoHandler == nil, !self.photoCaptureInFlight,
                   !Self.usesNativePreview, !self.zoomRampInFlight, self.zoomDevice?.isRampingVideoZoom != true,
+                  let angle = self.connectionAngle,
                   let connection = self.photoOutput.connection(with: .video),
-                  connection.isVideoRotationAngleSupported(Self.portraitRotationAngle) else {
+                  connection.isVideoRotationAngleSupported(angle) else {
                 DispatchQueue.main.async { completion(.failure(CameraError.notReady)) }
                 return
             }
-            // Match the video connection. No device/window-dependent angle.
-            connection.videoRotationAngle = Self.portraitRotationAngle
+            // Freeze the system angle already applied to video. Review/export
+            // decode this EXIF once; the image pipeline never rotates it again.
+            connection.videoRotationAngle = angle
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
                 print("OK_ORIENTATION shutterPhotoAngle=\(connection.videoRotationAngle)")
@@ -435,9 +495,10 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     @objc private func interrupted() {
-        sessionQueue.async { self.cancelZoomRamp() }
+        sessionQueue.async { self.cancelZoomRamp(); self.connectionAngle = nil; self.invalidateFrames() }
         DispatchQueue.main.async {
             self.isRunning = false
+            self.setConnectionAngle(nil)
             self.message = "相机暂时被占用，返回后将自动恢复。"
         }
     }
@@ -456,8 +517,22 @@ final class CameraController: NSObject, ObservableObject {
 extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
-        guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        guard let revision = activeFrameRevision,
+              let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         onFrame?(buffer)
+        if !receivedFrame {
+            receivedFrame = true
+            DispatchQueue.main.async {
+                guard self.orientationRevision == revision, self.isRunning else { return }
+                self.isOrientationReady = true
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
+                    print("OK_CONNECTION firstFrameReady revision=\(revision)")
+                    fflush(stdout)
+                }
+                #endif
+            }
+        }
     }
 }
 

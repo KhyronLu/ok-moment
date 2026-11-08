@@ -79,7 +79,7 @@ struct CameraScreen: View {
                                 }
                             }.buttonStyle(.plain)
                                 .disabled(model.busy || model.store == nil || model.recipes.isEmpty
-                                    || ((!camera.isRunning || nativeDiagnosticPreview || camera.isSwitchingZoom) && !model.isDemo))
+                                    || ((!camera.isRunning || !camera.isOrientationReady || nativeDiagnosticPreview || camera.isSwitchingZoom) && !model.isDemo))
                                 .opacity(camera.isRunning || model.isDemo ? 1 : 0.4)
                                 .accessibilityLabel(model.isDemo ? "试拍演示样片" : "拍照")
                             Spacer()
@@ -103,10 +103,12 @@ struct CameraScreen: View {
                         } else if nativeDiagnosticPreview {
                             NativeCameraPreview(session: camera.session, isRunning: camera.isRunning)
                         } else {
-                            FilteredCameraPreview(frames: model.frames,
-                                isActive: camera.isRunning
+                            FilteredCameraPreview(frames: model.frames, session: camera.session,
+                                isRunning: camera.isRunning,
+                                isActive: camera.isRunning && camera.isOrientationReady
                                     && scenePhase == .active && model.reviewing == nil
-                                    && !showingHistory && !showingSettings)
+                                    && !showingHistory && !showingSettings,
+                                onConnectionAngle: { source, angle in camera.setConnectionAngle(from: source, angle: angle) })
                         }
                         LinearGradient(colors: [.black.opacity(0.32), .clear, .clear, .black.opacity(0.25)],
                             startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
@@ -125,6 +127,7 @@ struct CameraScreen: View {
             }
             #endif
             camera.onFrame = { [frames = model.frames] buffer in frames.updateFrame(buffer) }
+            camera.onFramesInvalidated = { [frames = model.frames] in frames.clear() }
             if !model.isDemo { camera.start() }
             await model.loadRecords()
         }

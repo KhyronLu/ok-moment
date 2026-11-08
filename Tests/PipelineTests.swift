@@ -23,8 +23,8 @@ final class PipelineTests: XCTestCase {
         XCTAssertEqual(first, restored)
     }
 
-    func testPortraitPhotoEXIFDecodedOnceAcrossExportAndReview() throws {
-        // Sensor JPEG: landscape pixels with EXIF right (6). Decode to portrait
+    func testSystemPhotoEXIFDecodedOnceAcrossExportAndReview() throws {
+        // System connections may select any cardinal sensor angle. Decode EXIF
         // once; exported/rebaked content must not be rotated a second time.
         let width = 80, height = 48
         let colors: [[UInt8]] = [[255, 0, 0, 255], [0, 255, 0, 255],
@@ -38,42 +38,49 @@ final class PipelineTests: XCTestCase {
         let sensor = CIImage(bitmapData: Data(bytes), bytesPerRow: width * 4,
             size: CGSize(width: width, height: height), format: .RGBA8, colorSpace: pipeline.colorSpace)
         let cgSensor = try XCTUnwrap(pipeline.context.createCGImage(sensor, from: sensor.extent))
-        let original = NSMutableData()
-        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(original, "public.jpeg" as CFString, 1, nil))
-        CGImageDestinationAddImage(destination, cgSensor, [kCGImagePropertyOrientation: 6,
-            kCGImageDestinationLossyCompressionQuality: 1] as CFDictionary)
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
-        let source = original as Data
-        let originalProperties = try XCTUnwrap(CGImageSourceCreateWithData(source as CFData, nil))
-        XCTAssertEqual((CGImageSourceCopyPropertiesAtIndex(originalProperties, 0, nil) as? [CFString: Any])?[kCGImagePropertyOrientation] as? Int, 6)
-        let stack = EditStack(recipeId: "neutral", recipeStrength: 0, beauty: .zero, tweaks: [:])
-        let exported = try pipeline.jpegData(source: source, recipe: .neutral, stack: stack)
-        let reexported = try pipeline.jpegData(source: exported, recipe: .neutral, stack: stack)
-        let restored = try pipeline.jpegData(source: source, recipe: .neutral, stack: stack)
-        XCTAssertEqual(exported, restored)
-        // A clockwise quarter-turn yields blue/red above yellow/green.
-        let expected = [colors[2], colors[0], colors[3], colors[1]]
-        func checkPortrait(_ image: CGImage) throws {
-            XCTAssertEqual(image.width, height)
-            XCTAssertEqual(image.height, width)
-            let data = try XCTUnwrap(image.dataProvider?.data) as Data
-            for (index, point) in [(height / 4, width / 4), (height * 3 / 4, width / 4),
-                                   (height / 4, width * 3 / 4), (height * 3 / 4, width * 3 / 4)].enumerated() {
-                let offset = point.1 * image.bytesPerRow + point.0 * 4
-                for channel in 0..<3 {
-                    XCTAssertEqual(Int(data[offset + channel]), Int(expected[index][channel]), accuracy: 8)
+        let cases: [(Int, [Int], Bool)] = [
+            (1, [0, 1, 2, 3], false), (3, [3, 2, 1, 0], false),
+            (6, [2, 0, 3, 1], true), (8, [1, 3, 0, 2], true)
+        ]
+        for (orientation, order, swapsAxes) in cases {
+            let original = NSMutableData()
+            let destination = try XCTUnwrap(CGImageDestinationCreateWithData(original, "public.jpeg" as CFString, 1, nil))
+            CGImageDestinationAddImage(destination, cgSensor, [kCGImagePropertyOrientation: orientation,
+                kCGImageDestinationLossyCompressionQuality: 1] as CFDictionary)
+            XCTAssertTrue(CGImageDestinationFinalize(destination))
+            let source = original as Data
+            let originalProperties = try XCTUnwrap(CGImageSourceCreateWithData(source as CFData, nil))
+            XCTAssertEqual((CGImageSourceCopyPropertiesAtIndex(originalProperties, 0, nil) as? [CFString: Any])?[kCGImagePropertyOrientation] as? Int, orientation)
+            let stack = EditStack(recipeId: "neutral", recipeStrength: 0, beauty: .zero, tweaks: [:])
+            let exported = try pipeline.jpegData(source: source, recipe: .neutral, stack: stack)
+            let reexported = try pipeline.jpegData(source: exported, recipe: .neutral, stack: stack)
+            let restored = try pipeline.jpegData(source: source, recipe: .neutral, stack: stack)
+            XCTAssertEqual(exported, restored)
+            let expected = order.map { colors[$0] }
+            let outputWidth = swapsAxes ? height : width
+            let outputHeight = swapsAxes ? width : height
+            func checkImage(_ image: CGImage) throws {
+                XCTAssertEqual(image.width, outputWidth)
+                XCTAssertEqual(image.height, outputHeight)
+                let data = try XCTUnwrap(image.dataProvider?.data) as Data
+                for (index, point) in [(outputWidth / 4, outputHeight / 4), (outputWidth * 3 / 4, outputHeight / 4),
+                                       (outputWidth / 4, outputHeight * 3 / 4), (outputWidth * 3 / 4, outputHeight * 3 / 4)].enumerated() {
+                    let offset = point.1 * image.bytesPerRow + point.0 * 4
+                    for channel in 0..<3 {
+                        XCTAssertEqual(Int(data[offset + channel]), Int(expected[index][channel]), accuracy: 8)
+                    }
                 }
             }
+            for data in [exported, reexported] {
+                let image = try XCTUnwrap(CIImage(data: data, options: [.applyOrientationProperty: true]))
+                try checkImage(XCTUnwrap(pipeline.context.createCGImage(image, from: image.extent,
+                    format: .RGBA8, colorSpace: pipeline.colorSpace)))
+            }
+            #if canImport(UIKit)
+            let review = try pipeline.preview(source: source, recipe: .neutral, stack: stack)
+            try checkImage(XCTUnwrap(review.cgImage))
+            #endif
         }
-        for data in [exported, reexported] {
-            let image = try XCTUnwrap(CIImage(data: data, options: [.applyOrientationProperty: true]))
-            try checkPortrait(XCTUnwrap(pipeline.context.createCGImage(image, from: image.extent,
-                format: .RGBA8, colorSpace: pipeline.colorSpace)))
-        }
-        #if canImport(UIKit)
-        let review = try pipeline.preview(source: source, recipe: .neutral, stack: stack)
-        try checkPortrait(XCTUnwrap(review.cgImage))
-        #endif
     }
 
     func testZeroRecipeStrengthPreservesOriginalPixels() {

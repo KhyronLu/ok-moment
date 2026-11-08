@@ -91,3 +91,17 @@ description: >
 ### BUG-005 阶段2真实反馈失败（2026-11-08）
 
 用户确认刚才原生预览正常、恢复滤镜后又错。连接90/不镜像及合成测试不能替代真实显示。当前已用同一安装包--compare-cg-preview将同一filtered CIImage交给CG/UIImageView，保持video/photo90和Metal的isFlipped代码不变；等待用户报告方向。没有依据失败就试角度或盲改flip。日志另观察到view bounds在横/竖尺寸间切换，但这不是已证实根因，不据此引入方向特例。
+
+### BUG-005 CG对照也失败，未证明是Metal（2026-11-08）
+
+用户明确CG对照仍与Metal相同：竖持不正常，只有横着正常。该证据排除“仅Metal输出isFlipped错误”的定位，不能盲改flip。源码检索未见CI预览二次旋转；当前SDK CIImage.h明确applyOrientationProperty缺省false，preview未开启该选项。已启动同一build的--native-preview恢复系统对照，日志/tmp/okmoment-native-connection-compare.log。初次只读到preview/applied/capture90、bounds951×669，随后running=false；尚无当前竖持正常时的角度证据。已请用户保持当前屏竖持且App前台确认系统预览。固定90与实际显示是否冲突仍是假说，未改方向策略、代码或flip。
+
+### BUG-005 原生竖持正常，固定90前提被实测否定（2026-11-08）
+
+用户明确回复“现在竖持正常”。对应原生对照日志新增：bounds669×951时preview/applied/capture为0，也记录另一竖向状态180；横向951×669为90/270。系统预览的角度会变化，不能从视频buffer宽高为竖向就称内容已转正。固定90的滤镜/CG均被用户报告竖持错误，当前证据支持采集方向策略不匹配，而非仅Metal行序问题。
+
+仍未改生产代码。已提出只将系统计算角写到video/photo connection，保留CI/Metal零旋转、无设备/版本分支的具体方案；因用户之前明确强制固定90并禁coordinator，正在等待用户调整该限制。当前手机继续正常原生对照。日志/tmp/okmoment-native-connection-compare.log，不再猜角度。
+
+### BUG-005 系统角仅connection版已安装，待解锁验收（2026-11-08）
+
+用户明确授权替代固定90。修改仅恢复系统角来源、写入video/photo connection，未恢复FrameStore角度或CI旋转。视频connection应用角后清旧缓存，等当前revision首帧才开放预览；旧view解绑有sourceID隔离，后台同角重启会重新应用。37核心/51模拟器通过，签名构建/安装成功，launch被Locked拒绝。BUG-005未关闭，实显方向待反馈。没有把原生已通过写成滤镜版已通过。

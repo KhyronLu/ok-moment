@@ -109,3 +109,11 @@ description: >
 - **决策**：默认Metal实时预览，video/photo connection均通过支持检查设置90°且关闭镜像。删除CameraController coordinator/KVO、MTK挂载回调、onPreviewRotation/FrameStore角度、orientedPreviewSource/normalizedRightAngle、captureAngles/角差cropAspect。保留isFlipped=true仅为CI/Metal行序，JPEG只用EXIF一次解码。Debug显式--native-preview仍可回系统对照，默认路径不依赖coordinator。
 - **影响**：快门、实时强度及13项调色恢复；原图/capturedStack/recipeSnapshot及存储不变，倍率和UI布局不改。旧四方向helper测试改为EXIF JPEG一次解码/重复导出/回看检查，并保留竖向非对称四色buffer真实Metal验证。
 - **证据**：37核心、51模拟器测试通过；签名构建/严格codesign/安装/启动成功。实机日志native=false、video/photo90、mirror=false，收到1398×1864直立buffer。实际取景/两张回看/相册及fps待用户，BUG-005暂不关闭。
+
+## DEC-014: 用户授权以系统角驱动connection，废止固定90
+
+- **日期**：2026-11-08
+- **背景**：正常原生对照在669×951布局使用0/180，固定90的Metal和CG均竖持错误。用户明确选择“按系统角度修复滤镜”，覆盖DEC-011/013中固定90和滤镜路径禁coordinator的约束；只Portrait/后置/当前屏及禁止CI旋转仍有效。
+- **决策**：FilteredCameraPreview仅在session运行、真实MTK layer完整挂到window后创建系统coordinator，将原始preview角交给CameraController；sessionQueue检查两路支持后旋转video connection，照片在快门冻结同一已应用角。FrameStore和图像渲染不接收角，CI不oriented，isFlipped仅行序，无设备/iOS分支。原生对照作为Debug开关保留。
+- **生命周期**：角度尚未应用时禁拍/暂停显示，revision拒绝旧ready回调；stop/中断清空角度，重启重新应用。正在拍摄的photo connection不被后续preview角更新修改。快门按sessionQueue确认过的视频角设置EXIF，回看只解码一次。
+- **验证**：EXIF回归扩展为1/3/6/8，覆盖导出/再导出/回看无二次旋转，37核心/51模拟器通过；签名build/codesign通过。实机安装/日志/画面验收见最新进度，不以测试代替实测。

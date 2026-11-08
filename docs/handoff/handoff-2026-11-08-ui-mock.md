@@ -92,3 +92,19 @@ BUG-005保持开放，用户“只有竖屏是对的”是最新方向结论。�
 ### 最后反馈覆盖上文：滤镜方向仍错（2026-11-08）
 
 用户反馈“方向又不正常了，刚才是正常的”。Stage2提交9ae1511保留，BUG-005未解决。手机现在运行同一build，参数--orientation-diagnostics --compare-cg-preview；用同一90°视频buffer/同一滤镜经CG显示，绕过Metal。已询问当前屏竖持是否正常/180°/镜像；回复前不改90或flip。若CG正常才把问题缩至Metal输出；若CG也错继续查是否buffer被二次旋转，不凭猜测恢复coordinator。日志/tmp/okmoment-portrait-stage2-cg-console.log。37核心/51模拟器只为回归证据。
+
+### 最新：同帧CG亦错，手机已回原生对照（2026-11-08）
+
+用户说CG仍倒、竖持不正常、仅横持正常。未改flip/固定90，不能继续把问题称作Metal特有。源码无预览.oriented；SDK确认CIImage缺省不自动应用orientation元数据。手机现同一build以--orientation-diagnostics --native-preview启动，日志/tmp/okmoment-native-connection-compare.log；只读到bounds951×669下preview/applied/capture90，随后running=false。已问用户当前屏竖持、App前台时系统预览是否正常；必须等该结果/对应日志，不能从横向尺寸猜竖持角度，不恢复coordinator到滤镜路径。滤镜/快门此时因系统对照暂禁用。无新代码改动或新测试。
+
+### 最新用户确认：原生竖持正常，等待放开固定90约束（2026-11-08）
+
+用户回复原生预览竖持正常。/tmp/okmoment-native-connection-compare.log已有正常对照动态角：669×951时0/180，951×669时90/270。固定90的Metal和同帧CG竖持都失败，不能再试flip或称数据尺寸直立就等于画面正确。
+
+已向用户提出改为系统实际角仅写video/photo connection、CI/Metal不旋转、无设备特例。因前面明确禁止coordinator且锁90，已问是否放开该限制（选项“按系统角度修复滤镜”或“保留原生预览”），待回复。不要在回复前擅自修改约束。当前手机原生对照正常，滤镜未恢复；本轮无代码改动/新构建。
+
+## 最新交接：系统角connection版已安装（2026-11-08）
+
+用户已批准“按系统角度修复滤镜”，覆盖此前固定90/禁coordinator；详见DEC-014。FilteredCameraPreview在session运行+真实window挂载后用coordinator提供preview角；CameraController只在connection转video，快门同角设置photo EXIF；CI/Metal和FrameStore不接收角度。无Duo/iOS特例，无新文件，个人签名pbxproj不提交。
+
+独立审查后加入首帧revision门槛、videoQueue清旧帧、旧view sourceID隔离；后台同角恢复重新apply。37核心/51模拟器通过，最终签名build/codesign/install成功。自动启动因Locked拒绝，日志/tmp/okmoment-system-connection-console.log；用户待解锁手动打开。默认真实Metal，不需--native-preview或CG参数；--orientation-diagnostics只日志。应观察OK_DISPLAY→OK_CONNECTION(system/video/photo同角)→firstFrameReady，再请用户当前屏竖持、切滤镜/拖强度、两张拍摄回看/相册核对。没有新版实机验收，不测四方向、不盲改flip。

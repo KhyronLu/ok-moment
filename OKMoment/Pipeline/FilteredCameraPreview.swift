@@ -1,15 +1,20 @@
+import AVFoundation
 import CoreImage
 import MetalKit
 import SwiftUI
 
 struct FilteredCameraPreview: UIViewRepresentable {
     let frames: FrameStore
+    let session: AVCaptureSession
+    let isRunning: Bool
     var isActive = true
+    var onConnectionAngle: (UUID, CGFloat?) -> Void
 
     func makeCoordinator() -> Renderer { Renderer(frames: frames) }
 
     func makeUIView(context: Context) -> MTKView {
-        let view = MTKView(frame: .zero, device: ImagePipeline.shared.device)
+        let view = PreviewView(frame: .zero, device: ImagePipeline.shared.device)
+        view.connect(session, isRunning: isRunning, onAngle: onConnectionAngle)
         view.delegate = context.coordinator
         view.framebufferOnly = false
         view.colorPixelFormat = .bgra8Unorm
@@ -35,11 +40,93 @@ struct FilteredCameraPreview: UIViewRepresentable {
 
     func updateUIView(_ uiView: MTKView, context: Context) {
         uiView.isPaused = !isActive
+        (uiView as? PreviewView)?.connect(session, isRunning: isRunning, onAngle: onConnectionAngle)
     }
 
     static func dismantleUIView(_ uiView: MTKView, coordinator: Renderer) {
         uiView.isPaused = true
         uiView.delegate = nil
+        (uiView as? PreviewView)?.disconnect()
+    }
+
+    /// Match the successful native reference's lifetime: session running first,
+    /// actual layer attached to its window second, then the system coordinator.
+    /// Its angle goes only to capture connections, never to the image renderer.
+    private final class PreviewView: MTKView {
+        private var session: AVCaptureSession?
+        private var running = false
+        private let sourceID = UUID()
+        private var onAngle: ((UUID, CGFloat?) -> Void)?
+        private var rotation: AVCaptureDevice.RotationCoordinator?
+        private var observation: NSKeyValueObservation?
+        private var lastAngle: CGFloat?
+        private var refreshScheduled = false
+
+        func connect(_ session: AVCaptureSession, isRunning: Bool, onAngle: @escaping (UUID, CGFloat?) -> Void) {
+            if self.session !== session || running != isRunning { resetRotation() }
+            self.session = session
+            running = isRunning
+            self.onAngle = onAngle
+            scheduleRefresh()
+        }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            resetRotation()
+            scheduleRefresh()
+        }
+        override func layoutSubviews() { super.layoutSubviews(); scheduleRefresh() }
+        func disconnect() {
+            running = false
+            session = nil
+            resetRotation()
+            scheduleRefresh()
+        }
+        private func resetRotation() {
+            observation?.invalidate()
+            observation = nil
+            rotation = nil
+        }
+        private func scheduleRefresh() {
+            guard !refreshScheduled else { return }
+            refreshScheduled = true
+            // Avoid publishing ObservableObject changes from updateUIView/layout.
+            DispatchQueue.main.async { [self] in
+                refreshScheduled = false
+                refresh()
+            }
+        }
+        private func publish(_ angle: CGFloat?) {
+            lastAngle = angle
+            // The capture session may have restarted at the same angle. The
+            // controller deduplicates applied requests, not this display view.
+            onAngle?(sourceID, angle)
+        }
+        private func refresh() {
+            guard running, let window,
+                  let device = (session?.inputs.first as? AVCaptureDeviceInput)?.device else {
+                resetRotation(); publish(nil); return
+            }
+            var ancestor: CALayer? = layer
+            while let current = ancestor, current !== window.layer { ancestor = current.superlayer }
+            guard ancestor === window.layer else { resetRotation(); publish(nil); return }
+            if rotation == nil {
+                let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: layer)
+                rotation = coordinator
+                observation = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview, options: .new) { [weak self] _, _ in
+                    DispatchQueue.main.async { self?.scheduleRefresh() }
+                }
+            }
+            guard let angle = rotation?.videoRotationAngleForHorizonLevelPreview, angle.isFinite else {
+                publish(nil); return
+            }
+            #if DEBUG
+            if angle != lastAngle, ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
+                print("OK_DISPLAY system=\(angle) attached=true bounds=\(bounds)")
+                fflush(stdout)
+            }
+            #endif
+            publish(angle)
+        }
     }
 
     final class Renderer: NSObject, MTKViewDelegate {

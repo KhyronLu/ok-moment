@@ -18,7 +18,7 @@ description: >
 ## 当前状态
 
 - **当前分支**：codex/ui-mock-20261108
-- **阶段**：阶段2滤镜版被用户确认方向仍错；当前已启动同帧CG对照，待定位显示边界
+- **阶段**：用户已授权系统角只写connection，滤镜版已安装；手机锁屏阻止启动，待新版实际方向反馈
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
 - **最后更新**：2026-11-08 取景实时强度确认、折叠内屏方向问题重新打开
@@ -112,3 +112,19 @@ CameraController选择后置虚拟双广角/三摄，按系统显示乘数与硬
 ### 阶段2后续反馈：滤镜版方向仍错，转CG对照（2026-11-08）
 
 本地阶段2提交9ae1511。用户随即反馈“方向又不正常了，刚才是正常的”，因此阶段2真机验收失败，37/51测试不能证明实显正确。未改90°或isFlipped，使用同一安装包的--compare-cg-preview绕过Metal，仅对同一视频buffer和滤镜结果经CG显示；已启动并询问当前屏竖持方向。日志/tmp/okmoment-portrait-stage2-cg-console.log，两路仍90/不镜像，原生对照未开启。等待反馈后只查重复旋转和输出行序，不新增coordinator或版本特例。
+
+### 后续：CG也倒，恢复系统对照读竖持角度（2026-11-08）
+
+用户反馈同帧CG也倒、竖持不正常，仅横持正常，故不能只归因Metal。代码无残留CI预览旋转，未猜角度或改flip。已用--orientation-diagnostics --native-preview启动同一build，暂恢复系统预览（滤镜/快门诊断性停用）；最新日志只记录横向尺寸951×669时90°，随后会话暂停。正在等待用户当前屏竖持、前台系统预览的反馈和对应日志。此时尚未证明固定90错误或获得新根因。
+
+### 原生竖持确认与方案约束待调整（2026-11-08）
+
+用户已确认当前原生预览竖持正常。新日志在669×951布局使用0/180，在951×669使用90/270，说明不能把固定90作为所有当前屏竖持状态的正确值。已提出只在connection使用系统实际角度、CI/Metal不旋转、无Duo/iOS特例的方案。此方案与用户先前固定90/禁coordinator冲突，已明确说明并请求调整约束，待回复；尚未改实现或恢复滤镜。手机继续--native-preview。
+
+## 2026-11-08 最新：用户授权系统角connection版，已安装
+
+用户明确选择“按系统角度修复滤镜”，废止固定90/禁coordinator要求，仍只Portrait、后置、当前取景屏、CI/Metal零旋转。代码在session运行且MTK layer完整挂到window后获取系统preview角，仅写入采集connection；照片快门冻结同一已应用video角。FrameStore无角度、无CI.oriented、无设备/iOS特例，滤镜/13项/变焦和存储不改。
+
+补充独立只读审查后增加：videoQueue清旧缓存并等当前revision首帧才ready；main检查revision/isRunning拒绝迟到ready；previewSourceID隔离旧view的解绑nil。后台重启清角请求并重新应用，未发现同步队列死锁或卡住路径。硬件在途帧实际方向仍不能用队列检查代替实测。
+
+验证：37核心、51 iOS Simulator全过，EXIF一次解码回归扩展1/3/6/8（导出/再导出/回看）。最终签名build、strict codesign、install成功；自动launch再次被Locked拒绝。日志/tmp/okmoment-system-connection-{core.log,ios.log,device.log,install.json,console.log}。已请用户解锁打开，竖持切滤镜/拖强度并拍两张核对回看/相册；尚未收到这一版实际方向反馈，无fps/发热验收。个人签名pbxproj仍仅本地，远端此前访问失败未恢复。

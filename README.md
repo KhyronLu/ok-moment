@@ -14,13 +14,13 @@ Swift / SwiftUI · AVFoundation · Core Image + Metal · iOS 17+ · iPhone 后�
 
 最新用户约束：只支持Portrait、只后置、仅保证当前取景屏竖持时的取景/实景/成片方向。此前四方向及窗口兼容尝试未通过用户验收，已停止；`Info.plist`只声明Portrait，不含`UIRequiresFullScreen`，不再使用iOS27/`effectiveGeometry`旋转特例，也不做横屏布局。
 
-用户在阶段1后反馈“恢复滤镜，方向应该是正常了”，据此继续阶段2；这不等于滤镜版的完整方向验收。默认启动恢复Metal实时滤镜、强度/13项调色与快门。视频和照片connection共用固定90°，支持检查失败不启动拍摄，后摄不镜像。
+用户已确认系统预览竖持正常，但固定90°的Metal及CG对照均错误。实际系统角在竖向布局为0°/180°，用户已明确授权改用系统计算角度。默认启动恢复Metal实时滤镜、强度/13项调色与快门；仅在视频/照片connection应用角度，后摄不镜像。
 
-**方向路径**：已删除CameraController动态RotationCoordinator/KVO、MTK layer绑定回调、`onPreviewRotation→FrameStore`角度传递、`orientedPreviewSource`/`CIImage.oriented`、快门动态角与角差裁切。CI/Metal仅缩放、滤镜及aspect-fill；`CIRenderDestination.isFlipped=true`仅定义CI↔Metal行序。原图仍是相机原始JPEG，回看/导出只按EXIF解码一次。原图、拍摄快照及存储格式不变。
+**方向路径**：会话启动且真实MTK layer挂到window后，RotationCoordinator只提供系统preview角给CameraController。sessionQueue将该角写入VideoDataOutput connection；快门冻结同一已应用角写入PhotoOutput connection。未绑定或角度尚未应用时暂停渲染/禁拍，重新启动后重新应用。FrameStore不携带角度；`orientedPreviewSource`/`CIImage.oriented`和角差裁切保持删除。CI/Metal仅缩放、滤镜及aspect-fill，`isFlipped=true`仅定义行序。原图仍是相机原始JPEG，回看/导出只按EXIF解码一次。原图、快照和存储格式不变。
 
-**阶段2验收**：在iPhone Duo当前取景屏竖持，对准“上↑ / 左←”；文字可读、“上”朝天花板、左右不镜像。冷启动与后台返回各检查一次，切滤镜/拖强度并拍两张，检查回看、修改参数重烘焙与系统相册同向。若系统预览正确而Metal错误，只查重复旋转和isFlipped，不加角度特例。自动化包含竖向非对称四色buffer的Metal/CG对照及EXIF JPEG导出/回看一次解码，不能替代本项真机验收。
+**阶段2验收**：在iPhone Duo当前取景屏竖持，对准“上↑ / 左←”；文字可读、“上”朝天花板、左右不镜像。冷启动与后台返回各检查一次，切滤镜/拖强度并拍两张，检查回看、修改参数重烘焙与系统相册同向。失败时比对系统提供角、连接实际角、原始帧与显示；不加设备/版本特例，不恢复CI旋转。自动化包含竖向非对称四色buffer的Metal/CG对照及EXIF 1/3/6/8的JPEG导出/再导出/回看一次解码，不能替代本项真机验收。
 
-仅Debug可用`--native-preview`回到阶段1系统PreviewLayer对照（停用滤镜/快门）；默认及Release不依赖coordinator。对照层仍按系统preview角设置自身connection，不将其角度传给滤镜。`--orientation-diagnostics`只打印日志，不改变画面路径。
+仅Debug可用`--native-preview`回到阶段1系统PreviewLayer对照（停用滤镜/快门）。正常模式同样等待真实显示层与会话就绪，但系统角只控制connection，不进入滤镜算法。`--orientation-diagnostics`只打印日志，不改变画面路径。
 
 ### 后摄倍率（2026-11-08）
 
