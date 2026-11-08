@@ -1,5 +1,6 @@
 import CoreImage
 import CoreVideo
+import ImageIO
 import Metal
 import XCTest
 @testable import OKMoment
@@ -22,60 +23,57 @@ final class PipelineTests: XCTestCase {
         XCTAssertEqual(first, restored)
     }
 
-    func testAllFourPreviewRotationsKeepCornerOrderInMetalAndStillImage() throws {
-        let red: [UInt8] = [255, 0, 0, 255], green: [UInt8] = [0, 255, 0, 255]
-        let blue: [UInt8] = [0, 0, 255, 255], yellow: [UInt8] = [255, 255, 0, 255]
-        // Non-square, asymmetric input with a nonzero origin catches axis swaps,
-        // mirroring, wrong rotation sign and untranslated negative output bounds.
-        let input = CIImage(bitmapData: Data(red + red + green + green + blue + blue + yellow + yellow),
-            bytesPerRow: 16, size: CGSize(width: 4, height: 2), format: .RGBA8,
-            colorSpace: pipeline.colorSpace)
-            .transformed(by: CGAffineTransform(translationX: 13, y: -7))
-        let expectations: [(CGFloat, [[UInt8]])] = [
-            (0, [red, green, blue, yellow]), (90, [blue, red, yellow, green]),
-            (180, [yellow, blue, green, red]), (270, [green, yellow, red, blue])
-        ]
-        let device = try XCTUnwrap(pipeline.device)
-        let queue = try XCTUnwrap(device.makeCommandQueue())
-        for (angle, expected) in expectations {
-            let source = pipeline.orientedPreviewSource(input, angle: angle)
-            let width = angle == 90 || angle == 270 ? 2 : 4
-            let height = angle == 90 || angle == 270 ? 4 : 2
-            XCTAssertEqual(source.extent, CGRect(x: 0, y: 0, width: width, height: height))
-            let image = try XCTUnwrap(pipeline.context.createCGImage(source, from: source.extent,
-                format: .RGBA8, colorSpace: pipeline.colorSpace))
-            let still = try XCTUnwrap(image.dataProvider?.data) as Data
-            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm,
-                width: width, height: height, mipmapped: false)
-            descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
-            descriptor.storageMode = .shared
-            let texture = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
-            let command = try XCTUnwrap(queue.makeCommandBuffer())
-            try pipeline.renderPreview(source, to: texture, commandBuffer: command)
-            command.commit(); command.waitUntilCompleted()
-            XCTAssertNil(command.error)
-            var preview = [UInt8](repeating: 0, count: width * height * 4)
-            preview.withUnsafeMutableBytes {
-                texture.getBytes($0.baseAddress!, bytesPerRow: width * 4,
-                                 from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
-            }
-            for (index, corner) in [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)].enumerated() {
-                let (x, y) = corner
-                let metalOffset = (y * width + x) * 4, cgOffset = y * image.bytesPerRow + x * 4
-                XCTAssertEqual(Array(preview[metalOffset..<metalOffset + 4]), expected[index], "Metal \(angle)°")
-                XCTAssertEqual(Array(still[cgOffset..<cgOffset + 4]), expected[index], "CG \(angle)°")
+    func testPortraitPhotoEXIFDecodedOnceAcrossExportAndReview() throws {
+        // Sensor JPEG: landscape pixels with EXIF right (6). Decode to portrait
+        // once; exported/rebaked content must not be rotated a second time.
+        let width = 80, height = 48
+        let colors: [[UInt8]] = [[255, 0, 0, 255], [0, 255, 0, 255],
+                                [0, 0, 255, 255], [255, 255, 0, 255]]
+        var bytes = [UInt8]()
+        for y in 0..<height {
+            for x in 0..<width {
+                bytes += colors[(y < height / 2 ? 0 : 2) + (x < width / 2 ? 0 : 1)]
             }
         }
-    }
-
-    func testCaptureAspectFollowsDifferenceBetweenPreviewAndPhotoAngles() {
-        XCTAssertEqual(ImagePipeline.captureAspect(previewAspect: 9 / 16, previewAngle: 90, captureAngle: 90), 9 / 16)
-        XCTAssertEqual(ImagePipeline.captureAspect(previewAspect: 9 / 16, previewAngle: 90, captureAngle: 0), 16 / 9)
-        XCTAssertEqual(ImagePipeline.captureAspect(previewAspect: 9 / 16, previewAngle: 90, captureAngle: 270), 9 / 16)
-        XCTAssertEqual(ImagePipeline.captureAspect(previewAspect: 4 / 3, previewAngle: 0, captureAngle: 270), 3 / 4)
-        XCTAssertEqual(ImagePipeline.normalizedRightAngle(-90), 270)
-        XCTAssertEqual(ImagePipeline.normalizedRightAngle(450), 90)
-        XCTAssertEqual(ImagePipeline.normalizedRightAngle(.nan), 0)
+        let sensor = CIImage(bitmapData: Data(bytes), bytesPerRow: width * 4,
+            size: CGSize(width: width, height: height), format: .RGBA8, colorSpace: pipeline.colorSpace)
+        let cgSensor = try XCTUnwrap(pipeline.context.createCGImage(sensor, from: sensor.extent))
+        let original = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(original, "public.jpeg" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, cgSensor, [kCGImagePropertyOrientation: 6,
+            kCGImageDestinationLossyCompressionQuality: 1] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        let source = original as Data
+        let originalProperties = try XCTUnwrap(CGImageSourceCreateWithData(source as CFData, nil))
+        XCTAssertEqual((CGImageSourceCopyPropertiesAtIndex(originalProperties, 0, nil) as? [CFString: Any])?[kCGImagePropertyOrientation] as? Int, 6)
+        let stack = EditStack(recipeId: "neutral", recipeStrength: 0, beauty: .zero, tweaks: [:])
+        let exported = try pipeline.jpegData(source: source, recipe: .neutral, stack: stack)
+        let reexported = try pipeline.jpegData(source: exported, recipe: .neutral, stack: stack)
+        let restored = try pipeline.jpegData(source: source, recipe: .neutral, stack: stack)
+        XCTAssertEqual(exported, restored)
+        // A clockwise quarter-turn yields blue/red above yellow/green.
+        let expected = [colors[2], colors[0], colors[3], colors[1]]
+        func checkPortrait(_ image: CGImage) throws {
+            XCTAssertEqual(image.width, height)
+            XCTAssertEqual(image.height, width)
+            let data = try XCTUnwrap(image.dataProvider?.data) as Data
+            for (index, point) in [(height / 4, width / 4), (height * 3 / 4, width / 4),
+                                   (height / 4, width * 3 / 4), (height * 3 / 4, width * 3 / 4)].enumerated() {
+                let offset = point.1 * image.bytesPerRow + point.0 * 4
+                for channel in 0..<3 {
+                    XCTAssertEqual(Int(data[offset + channel]), Int(expected[index][channel]), accuracy: 8)
+                }
+            }
+        }
+        for data in [exported, reexported] {
+            let image = try XCTUnwrap(CIImage(data: data, options: [.applyOrientationProperty: true]))
+            try checkPortrait(XCTUnwrap(pipeline.context.createCGImage(image, from: image.extent,
+                format: .RGBA8, colorSpace: pipeline.colorSpace)))
+        }
+        #if canImport(UIKit)
+        let review = try pipeline.preview(source: source, recipe: .neutral, stack: stack)
+        try checkPortrait(XCTUnwrap(review.cgImage))
+        #endif
     }
 
     func testZeroRecipeStrengthPreservesOriginalPixels() {
@@ -124,7 +122,7 @@ final class PipelineTests: XCTestCase {
         // 180-degree rotation, vertical reflection, and horizontal reflection.
         // This exercises real Core Video storage and a real GPU texture, but does
         // not stand in for AVCaptureVideoDataOutput or CAMetalDrawable presentation.
-        let width = 8, height = 6
+        let width = 6, height = 8
         let bgra: [[UInt8]] = [
             [0, 0, 255, 255],     // top-left: red
             [0, 255, 0, 255],     // top-right: green

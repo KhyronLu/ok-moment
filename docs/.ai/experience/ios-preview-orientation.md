@@ -36,3 +36,5 @@ updated: 2026-11-08
 上文动态四方向及静态窗口角未获用户验收，仅作历史。用户现锁定Portrait、后摄与当前屏幕，禁止iOS27/fullscreen/effectiveGeometry及内外屏补偿。系统PreviewLayer要等待session运行及真实window挂载后绑定coordinator；先实测，再把视频/照片角集中到connection90并删去CI方向链。isFlipped只管行序，EXIF只解码一次。当前生命周期修改待用户确认，不称为已证实根因。
 
 - 2026-11-08：停止四方向和折叠适配；阶段1已安装但锁屏阻止启动，待竖持确认。
+
+- 2026-11-08：用户阶段1后要求恢复滤镜，阶段2方向集中到video/photo connection90且不镜像，删除动态角与CI旋转。EXIF一次解码回归、竖向四色buffer Metal/CG测试通过；实机读到1398×1864直立buffer。这里只证明连接和合成链路，滤镜版实际画面仍待用户确认。

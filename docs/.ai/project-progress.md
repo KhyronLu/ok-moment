@@ -18,7 +18,7 @@ description: >
 ## 当前状态
 
 - **当前分支**：codex/ui-mock-20261108
-- **阶段**：Portrait阶段1系统预览已构建安装，待真机确认；13项调色与连续变焦实现和自动测试完成
+- **阶段**：用户要求恢复滤镜后已完成Portrait阶段2简化并安装启动，待滤镜版真机方向反馈
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
 - **最后更新**：2026-11-08 取景实时强度确认、折叠内屏方向问题重新打开
@@ -72,7 +72,7 @@ description: >
   - `origin` 已核实为用户指定的 `KhyronLu/ok-moment` 私有仓库；提交与远端内容以 Git 历史为准。
 - **最后更新**：2026-11-07 完成 V0 基础实现，保留真机验收边界
   - 主 agent 已验证核心测试全通过、iOS Simulator Debug 和 generic iPhone Release 无签名构建通过；正在构建 simulator XCTest 测试产物，尚未运行 iOS 测试。当前环境缺少可运行的 iOS 模拟器 Runtime。
-- **下一步**：只验证当前屏幕竖持的阶段1系统预览；用户确认后才实施阶段2 connection固定90与删除CI方向链，不再做四方向适配。
+- **下一步**：核对当前屏幕竖持的滤镜预览、两张快门照片、参数回看和相册同向；仍只Portrait，不做四方向适配。
 - **本阶段禁止**：Agent UI、云端、账号、社区、重度美颜、Android、RAW、Live Photo
 
 ### ColorStyle 提交与同步状态（2026-11-08）
@@ -102,3 +102,9 @@ CameraController选择后置虚拟双广角/三摄，按系统显示乘数与硬
 13项Metal移植、共享UI/模型与原生zoom ramp已完成。核心38项、iOS模拟器52项通过（/tmp/okmoment-paji13-final-core.log、/tmp/okmoment-portrait-native-ios.log）；最新Stage1隔离/标题变更另经签名构建、严格codesign、安装成功（/tmp/okmoment-portrait-stage1-device.log、install.json）。自动启动被Locked拒绝（同前缀console.log），已请用户解锁手动打开确认竖持文字正常。没有把安装或自动测试描述为真机验收。
 
 13项跨GPU精度限制与三方审计见docs/color13/README.md。焦距循环已获用户确认，ramp手感、13项实时性能、大图导出尚待手机验证。个人签名工程保留本地，通用工程精确暂存；GitHub之前Repository not found，未宣称远端同步。
+
+## 2026-11-08 最新追加：阶段2滤镜已恢复并启动
+
+用户反馈“恢复滤镜，方向应该是正常了”，据此继续阶段2。默认Metal、实时强度/13项调色和快门已恢复，video/photo connection固定90°不镜像。删除CameraController动态coordinator/KVO、MTK layer回调、FrameStore角度、CI预览旋转、captureAngles及角差裁切；原图/快照/目录、zoom ramp和界面布局不变。系统原生对照仅Debug显式--native-preview可启用。
+
+验证：37核心/51模拟器全过，新JPEG EXIF一次解码、导出/再导出/回看方向回归通过，竖向四色buffer Metal/CG仍通过。签名构建、严格codesign、安装及诊断启动成功，日志前缀/tmp/okmoment-portrait-stage2-（core.log、ios.log、device.log、install.json、console.log）。实机native=false，video/photo angle90 mirrorfalse，视频1398×1864；已请用户检查当前屏竖持文字、切滤镜/拖强度、两张照片回看及相册。未收到阶段2画面验收，未测fps/发热，BUG-005保持开放。个人签名pbxproj不提交，GitHub访问此前失败未恢复。

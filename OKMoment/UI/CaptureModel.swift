@@ -132,17 +132,10 @@ final class CaptureModel: ObservableObject {
 
     func capture(using camera: CameraController) {
         guard !busy, let store, !recipes.isEmpty else { return }
-        let angles: (preview: CGFloat, capture: CGFloat)?
-        do { angles = isDemo ? nil : try camera.captureAngles() }
-        catch { errorMessage = error.localizedDescription; return }
         busy = true
         status = "正在保存原图与参数…"
         let capturedRecipe = selectedRecipe
-        var capturedStack = stack
-        if let angles, let aspect = capturedStack.tweaks["cropAspect"] {
-            capturedStack.tweaks["cropAspect"] = ImagePipeline.captureAspect(
-                previewAspect: aspect, previewAngle: angles.preview, captureAngle: angles.capture)
-        }
+        let capturedStack = stack
         let receive: (Result<Data, Error>) -> Void = { [weak self] result in
             Task { @MainActor in
                 guard let self else { return }
@@ -169,7 +162,7 @@ final class CaptureModel: ObservableObject {
             }
         }
         if isDemo { receive(.success(SampleScene.data())) }
-        else if let angles { camera.capture(rotationAngle: angles.capture, completion: receive) }
+        else { camera.capture(completion: receive) }
     }
 
     func recordChanged(_ record: CaptureRecord) {

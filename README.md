@@ -10,15 +10,17 @@ Swift / SwiftUI · AVFoundation · Core Image + Metal · iOS 17+ · iPhone 后�
 
 轻点左侧缩略图回看最近一张；长按可进入「全部照片」。回看左上垃圾桶会弹出删除确认：仅删除 App 内这一条原图及参数，已导出到系统相册的照片保留。保存/导出期间禁止重复操作，删除后刷新缩略图与列表，最后一张删除后显示空态。数据模型与存储目录结构不变。
 
-### 当前方向验证：阶段 1，原生竖屏（2026-11-08）
+### 当前方向验证：阶段 2，恢复滤镜（2026-11-08）
 
 最新用户约束：只支持Portrait、只后置、仅保证当前取景屏竖持时的取景/实景/成片方向。此前四方向及窗口兼容尝试未通过用户验收，已停止；`Info.plist`只声明Portrait，不含`UIRequiresFullScreen`，不再使用iOS27/`effectiveGeometry`旋转特例，也不做横屏布局。
 
-目前默认进入 **阶段1 · 原生预览**，无须启动参数。由`NativeCameraPreview`的系统`AVCaptureVideoPreviewLayer`显示；等待session配置/启动完成、确认layer祖先链到当前window后才创建RotationCoordinator，并把其原始preview角直接设置到previewLayer.connection。后摄不镜像；此阶段不添加VideoDataOutput，不执行CI/Metal预览，滤镜控件和快门暂不可用，已有照片的回看不受影响。
+用户在阶段1后反馈“恢复滤镜，方向应该是正常了”，据此继续阶段2；这不等于滤镜版的完整方向验收。默认启动恢复Metal实时滤镜、强度/13项调色与快门。视频和照片connection共用固定90°，支持检查失败不启动拍摄，后摄不镜像。
 
-**阶段1验收**：在iPhone Duo当前用于取景的屏幕上竖持，对准带“上↑ / 左←”的纸张；“上”朝天花板、文字可读、左右不镜像。冷启动与后台返回各检查一次。若不正，只检查session/layer挂载，暂不启用滤镜。
+**方向路径**：已删除CameraController动态RotationCoordinator/KVO、MTK layer绑定回调、`onPreviewRotation→FrameStore`角度传递、`orientedPreviewSource`/`CIImage.oriented`、快门动态角与角差裁切。CI/Metal仅缩放、滤镜及aspect-fill；`CIRenderDestination.isFlipped=true`仅定义CI↔Metal行序。原图仍是相机原始JPEG，回看/导出只按EXIF解码一次。原图、拍摄快照及存储格式不变。
 
-**待用户确认阶段1正确后才实施阶段2**：删除`onPreviewRotation→FrameStore`动态角传递、`orientedPreviewSource`以及预览CI旋转，视频和照片connection均用支持检查后的90°/不镜像；CI/Metal只保留滤镜和aspect-fill。`CIRenderDestination.isFlipped`只解释CI与Metal行序，不能再叠角度。照片按EXIF解码一次，不增加二次旋转。阶段2须确认竖持取景、两张快门成片、回看重烘焙和相册方向一致；尚未宣称通过。
+**阶段2验收**：在iPhone Duo当前取景屏竖持，对准“上↑ / 左←”；文字可读、“上”朝天花板、左右不镜像。冷启动与后台返回各检查一次，切滤镜/拖强度并拍两张，检查回看、修改参数重烘焙与系统相册同向。若系统预览正确而Metal错误，只查重复旋转和isFlipped，不加角度特例。自动化包含竖向非对称四色buffer的Metal/CG对照及EXIF JPEG导出/回看一次解码，不能替代本项真机验收。
+
+仅Debug可用`--native-preview`回到阶段1系统PreviewLayer对照（停用滤镜/快门）；默认及Release不依赖coordinator。对照层仍按系统preview角设置自身connection，不将其角度传给滤镜。`--orientation-diagnostics`只打印日志，不改变画面路径。
 
 ### 后摄倍率（2026-11-08）
 
@@ -26,7 +28,7 @@ Swift / SwiftUI · AVFoundation · Core Image + Metal · iOS 17+ · iPhone 后�
 
 优先使用后置虚拟双广角/三摄，让AVFoundation协调镜头；按系统显示倍率换算 `videoZoomFactor`，不把虚拟设备原生1误标为主摄1×。35/50mm及其他倍率点选用AVFoundation原生ramp连续过渡（本App目标约0.25秒，非Apple私有动画参数）；变焦期间禁快门，停止/中断会取消并同步状态。快门处理期间禁止切换倍率。原图保存当前镜头/倍率实际采集到的完整图像；倍率是拍摄设置，不是可在旧原图上恢复视野的EditStack参数，原模型与存储目录不变。
 
-目标手机实读为DualWide，显示倍率乘数0.5：0.5×/1×/2×分别对应原生因子1/2/4；已安装并读到0.5×与1×切换。核心31项、iOS模拟器37项测试通过，不能代替三档成片构图、切镜稳定性或fps验收。方向最新反馈为“只有竖屏是对的”，BUG-005继续开放；日志版只增加诊断，没有再叠加旋转修正。
+目标手机实读为DualWide，显示倍率乘数0.5：0.5×/1×/2×分别对应原生因子1/2/4；用户已确认焦距循环正常。连续变焦手感、三档成片构图、切镜稳定性及fps仍待验收；方向状态以本文阶段2清单为准，BUG-005保持开放。
 
 ## 新滤镜与实时调节（2026-11-08）
 
@@ -38,7 +40,7 @@ Swift / SwiftUI · AVFoundation · Core Image + Metal · iOS 17+ · iPhone 后�
 
 ## 13 项调色（2026-11-08）
 
-取景与回看增加「风格 / 调色」切换，调色提供13项选择与单滑杆；重置只清除这13项。参数写入现有tweaks命名空间，原图与拍摄快照不变。阶段1系统预览期间，取景调色暂不可用，回看与演示可用。来源、实现与跨GPU精度界限见 [13项接入说明](docs/color13/README.md)。核心38项、iOS模拟器52项通过，不代表真机实时性能与大图导出已验收。
+取景与回看增加「风格 / 调色」切换，调色提供13项选择与单滑杆；重置只清除这13项。参数写入现有tweaks命名空间，原图与拍摄快照不变。阶段2已恢复取景调色，回看与演示仍可用。来源、实现与跨GPU精度界限见 [13项接入说明](docs/color13/README.md)。自动化通过不代表真机实时性能与大图导出已验收，最新结果见项目进度。
 
 ## 用 Xcode 跑真机
 

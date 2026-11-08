@@ -83,3 +83,7 @@ description: >
 静态窗口角和旧原生PreviewLayer仍被用户报告方向错误，不能把问题全部归因为Metal。最新约束仅Portrait；默认系统PreviewLayer，session运行且layer确实挂到window才绑定coordinator；不添加VideoDataOutput，不执行CI/Metal预览。生命周期修改尚未得到真机结果，不能称为已证实根因。最新签名安装成功，但自动启动被Locked拒绝，日志/tmp/okmoment-portrait-stage1-console.log。
 
 13项移植发现shader生成误把ifdef当define，造成局部pass误用nearest；已修成仅实际define选择采样。iOS首次失败来自fixture读取器拒绝不透明noneSkipLast；已接受该布局且仍逐字节检查alpha255。38核心/52模拟器通过；跨GPU差异边界见docs/color13，未修改golden。
+
+## 2026-11-08 BUG-005：阶段2单一connection方向已上机
+
+阶段1后用户要求恢复滤镜并说方向应该正常。已删除滤镜路径的动态角计算/注入、CI旋转及快门角差裁切；视频和照片固定90°且不镜像，isFlipped沿用已约定的行序true。真实日志读到两路90°及1398×1864视频buffer，说明连接转正生效，不代表屏幕画面已验收。新EXIF JPEG回归覆盖导出/再导出/回看无二次旋转；竖向四色buffer覆盖上下左右，37核心/51模拟器通过。已询问用户竖持预览、两张成片/回看/相册；若仍错仅查重复旋转/isFlipped，不恢复动态特例。

@@ -7,20 +7,12 @@ final class FrameStore: @unchecked Sendable {
         let pixelBuffer: CVPixelBuffer
         let recipe: CameraRecipe
         let stack: EditStack
-        let previewRotationAngle: CGFloat
     }
 
     private let lock = NSLock()
     private var pixelBuffer: CVPixelBuffer?
     private var recipe: CameraRecipe?
     private var stack: EditStack?
-    private var previewRotationAngle: CGFloat?
-
-    func updatePreviewRotation(_ angle: CGFloat) {
-        lock.lock()
-        previewRotationAngle = angle
-        lock.unlock()
-    }
 
     func updateFrame(_ pixelBuffer: CVPixelBuffer) {
         lock.lock()
@@ -38,9 +30,8 @@ final class FrameStore: @unchecked Sendable {
     func snapshot() -> Snapshot? {
         lock.lock()
         defer { lock.unlock() }
-        guard let pixelBuffer, let recipe, let stack, let previewRotationAngle else { return nil }
-        return Snapshot(pixelBuffer: pixelBuffer, recipe: recipe, stack: stack,
-                        previewRotationAngle: previewRotationAngle)
+        guard let pixelBuffer, let recipe, let stack else { return nil }
+        return Snapshot(pixelBuffer: pixelBuffer, recipe: recipe, stack: stack)
     }
 
     func clear() {

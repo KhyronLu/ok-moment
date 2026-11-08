@@ -9,8 +9,7 @@ struct CameraScreen: View {
     @State private var adjustment: LiveAdjustment = .strength
     @State private var showsColorAdjustments = false
     private var nativeDiagnosticPreview: Bool {
-        // Stage 1 is the default, including cold launch without debug arguments.
-        // Re-enable the filtered path only AFTER portrait native preview is verified.
+        // Optional native reference; normal launches use filtered portrait buffers.
         CameraController.usesNativePreview
     }
 
@@ -80,7 +79,7 @@ struct CameraScreen: View {
                                 }
                             }.buttonStyle(.plain)
                                 .disabled(model.busy || model.store == nil || model.recipes.isEmpty
-                                    || ((!camera.isRunning || !camera.isRotationReady || camera.isSwitchingZoom) && !model.isDemo))
+                                    || ((!camera.isRunning || nativeDiagnosticPreview || camera.isSwitchingZoom) && !model.isDemo))
                                 .opacity(camera.isRunning || model.isDemo ? 1 : 0.4)
                                 .accessibilityLabel(model.isDemo ? "试拍演示样片" : "拍照")
                             Spacer()
@@ -105,10 +104,9 @@ struct CameraScreen: View {
                             NativeCameraPreview(session: camera.session, isRunning: camera.isRunning)
                         } else {
                             FilteredCameraPreview(frames: model.frames,
-                                isActive: camera.isRunning && camera.isRotationReady
+                                isActive: camera.isRunning
                                     && scenePhase == .active && model.reviewing == nil
-                                    && !showingHistory && !showingSettings,
-                                onPreviewLayer: camera.setPreviewLayer)
+                                    && !showingHistory && !showingSettings)
                         }
                         LinearGradient(colors: [.black.opacity(0.32), .clear, .clear, .black.opacity(0.25)],
                             startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
@@ -127,7 +125,6 @@ struct CameraScreen: View {
             }
             #endif
             camera.onFrame = { [frames = model.frames] buffer in frames.updateFrame(buffer) }
-            camera.onPreviewRotation = { [frames = model.frames] angle in frames.updatePreviewRotation(angle) }
             if !model.isDemo { camera.start() }
             await model.loadRecords()
         }

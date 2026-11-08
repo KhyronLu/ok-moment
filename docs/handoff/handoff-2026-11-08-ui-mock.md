@@ -82,3 +82,9 @@ BUG-005保持开放，用户“只有竖屏是对的”是最新方向结论。�
 签名build/codesign/install成功，日志/tmp/okmoment-portrait-stage1-{device.log,install.json}。自动启动Locked，已请用户解锁打开，顶部应见“阶段 1 · 原生预览”，只确认竖持文本正向且不镜像。收到成功反馈前不得启用Stage2。Stage2须删除现有未启用FilteredCameraPreview/FrameStore/ImagePipeline动态角链，改video/photo connection90，禁止另加旋转。
 
 13项Metal移植/UI/模型和zoom ramp已合入，38核心/52模拟器通过；详见docs/color13精度审计，不声称逐像素全等或真机性能通过。用户已确认焦距循环，ramp手感未确认。工作区pbxproj个人签名保留；暂存通用工程不能被git add覆盖。远端访问此前失败，未同步。
+
+## 最新交接：阶段2恢复滤镜，已安装启动（2026-11-08）
+
+用户在阶段1后说“恢复滤镜，方向应该是正常了”。已执行阶段2：默认Metal，video/photo connection统一90且不镜像；删除动态coordinator、MTK回调、FrameStore角度、CI预览旋转及快门角差裁切；isFlipped=true仅为行序，JPEG按EXIF解码一次。Debug --native-preview仍能回系统对照，默认不走该分支。13项调色/实时强度/快门已恢复，不改存储或变焦。
+
+37核心/51模拟器通过，最新签名build/codesign/install/launch成功，日志/tmp/okmoment-portrait-stage2-*。当前手机启动参数仅--orientation-diagnostics（只日志），native=false，video/photo90、mirrorfalse，收到1398×1864buffer。已向用户询问仅当前屏竖持预览、两张快门后回看及相册方向；未收到新画面反馈，BUG-005开放。若出错只查重复旋转或isFlipped，不回到四方向/Duo特例。个人签名pbxproj保留本地，不纳入提交；远端此前Repository not found。

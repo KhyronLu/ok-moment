@@ -124,40 +124,8 @@ final class ImagePipeline: @unchecked Sendable {
         return data
     }
 
-    /// V0 supports the four cardinal holding directions, not horizon stabilization.
-    static func normalizedRightAngle(_ degrees: CGFloat) -> CGFloat {
-        guard degrees.isFinite else { return 0 }
-        let wrapped = degrees.truncatingRemainder(dividingBy: 360)
-        let positive = wrapped < 0 ? wrapped + 360 : wrapped
-        return (positive / 90).rounded().truncatingRemainder(dividingBy: 4) * 90
-    }
-
-    /// Video buffers stay in native sensor orientation (connection angle 0).
-    /// Apply the coordinator's clockwise preview angle once, before crop/style.
-    func orientedPreviewSource(_ image: CIImage, angle: CGFloat) -> CIImage {
-        let orientation: CGImagePropertyOrientation
-        switch Self.normalizedRightAngle(angle) {
-        case 90: orientation = .right
-        case 180: orientation = .down
-        case 270: orientation = .left
-        default: orientation = .up
-        }
-        let rotated = image.oriented(orientation)
-        return rotated.transformed(by: CGAffineTransform(
-            translationX: -rotated.extent.minX, y: -rotated.extent.minY))
-    }
-
-    /// Preview is relative to its window; photo EXIF is relative to gravity.
-    /// A quarter-turn between them swaps the aspect needed for the same framing.
-    static func captureAspect(previewAspect: Float, previewAngle: CGFloat,
-                              captureAngle: CGFloat) -> Float {
-        guard previewAspect.isFinite, previewAspect > 0 else { return previewAspect }
-        let difference = normalizedRightAngle(captureAngle - previewAngle)
-        return difference == 90 || difference == 270 ? 1 / previewAspect : previewAspect
-    }
-
-    /// Rotation is already resolved before styling. This fit adds neither camera
-    /// rotation nor mirroring; only normalize, center, fill the output rectangle.
+    /// The capture connection supplies upright pixels. Only normalize, center
+    /// and aspect-fill here; do not rotate or mirror the CI image.
     func imageFittedForPreview(_ image: CIImage, size: CGSize) -> CIImage {
         let extent = image.extent
         let fit = max(size.width / extent.width, size.height / extent.height)

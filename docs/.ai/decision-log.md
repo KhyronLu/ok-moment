@@ -101,3 +101,11 @@ description: >
 - **日期**：2026-11-08
 - **决策**：13项用Metal多pass接在现有recipe/beauty之后，以paji13命名空间保存，中性旁路。保留原图、capturedStack和recipeSnapshot。35/50mm等倍率用系统ramp连续过渡，目标约0.25秒，不声称Apple私有动画。
 - **验证**：72组CPU系数1296项位型断言、30组GPU参考、实时参数/持久化/删除回归通过。跨GPU不是全等：29例最大差1码值，all13最大14；独立GLES重跑亦有差异，详见docs/color13。保留严格审计，不改golden。真机13项性能和ramp手感待验收。
+
+## DEC-013: 根据用户反馈恢复滤镜，方向仅由connection处理
+
+- **日期**：2026-11-08
+- **触发**：用户在阶段1后说“恢复滤镜，方向应该是正常了”；据此执行已约定阶段2，不把这句话扩展为滤镜版完整验收。
+- **决策**：默认Metal实时预览，video/photo connection均通过支持检查设置90°且关闭镜像。删除CameraController coordinator/KVO、MTK挂载回调、onPreviewRotation/FrameStore角度、orientedPreviewSource/normalizedRightAngle、captureAngles/角差cropAspect。保留isFlipped=true仅为CI/Metal行序，JPEG只用EXIF一次解码。Debug显式--native-preview仍可回系统对照，默认路径不依赖coordinator。
+- **影响**：快门、实时强度及13项调色恢复；原图/capturedStack/recipeSnapshot及存储不变，倍率和UI布局不改。旧四方向helper测试改为EXIF JPEG一次解码/重复导出/回看检查，并保留竖向非对称四色buffer真实Metal验证。
+- **证据**：37核心、51模拟器测试通过；签名构建/严格codesign/安装/启动成功。实机日志native=false、video/photo90、mirror=false，收到1398×1864直立buffer。实际取景/两张回看/相册及fps待用户，BUG-005暂不关闭。
