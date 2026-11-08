@@ -18,7 +18,7 @@ description: >
 ## 当前状态
 
 - **当前分支**：codex/ui-mock-20261108
-- **阶段**：用户要求恢复滤镜后已完成Portrait阶段2简化并安装启动，待滤镜版真机方向反馈
+- **阶段**：阶段2滤镜版被用户确认方向仍错；当前已启动同帧CG对照，待定位显示边界
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
 - **最后更新**：2026-11-08 取景实时强度确认、折叠内屏方向问题重新打开
@@ -108,3 +108,7 @@ CameraController选择后置虚拟双广角/三摄，按系统显示乘数与硬
 用户反馈“恢复滤镜，方向应该是正常了”，据此继续阶段2。默认Metal、实时强度/13项调色和快门已恢复，video/photo connection固定90°不镜像。删除CameraController动态coordinator/KVO、MTK layer回调、FrameStore角度、CI预览旋转、captureAngles及角差裁切；原图/快照/目录、zoom ramp和界面布局不变。系统原生对照仅Debug显式--native-preview可启用。
 
 验证：37核心/51模拟器全过，新JPEG EXIF一次解码、导出/再导出/回看方向回归通过，竖向四色buffer Metal/CG仍通过。签名构建、严格codesign、安装及诊断启动成功，日志前缀/tmp/okmoment-portrait-stage2-（core.log、ios.log、device.log、install.json、console.log）。实机native=false，video/photo angle90 mirrorfalse，视频1398×1864；已请用户检查当前屏竖持文字、切滤镜/拖强度、两张照片回看及相册。未收到阶段2画面验收，未测fps/发热，BUG-005保持开放。个人签名pbxproj不提交，GitHub访问此前失败未恢复。
+
+### 阶段2后续反馈：滤镜版方向仍错，转CG对照（2026-11-08）
+
+本地阶段2提交9ae1511。用户随即反馈“方向又不正常了，刚才是正常的”，因此阶段2真机验收失败，37/51测试不能证明实显正确。未改90°或isFlipped，使用同一安装包的--compare-cg-preview绕过Metal，仅对同一视频buffer和滤镜结果经CG显示；已启动并询问当前屏竖持方向。日志/tmp/okmoment-portrait-stage2-cg-console.log，两路仍90/不镜像，原生对照未开启。等待反馈后只查重复旋转和输出行序，不新增coordinator或版本特例。

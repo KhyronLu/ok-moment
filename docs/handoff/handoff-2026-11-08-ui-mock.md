@@ -88,3 +88,7 @@ BUG-005保持开放，用户“只有竖屏是对的”是最新方向结论。�
 用户在阶段1后说“恢复滤镜，方向应该是正常了”。已执行阶段2：默认Metal，video/photo connection统一90且不镜像；删除动态coordinator、MTK回调、FrameStore角度、CI预览旋转及快门角差裁切；isFlipped=true仅为行序，JPEG按EXIF解码一次。Debug --native-preview仍能回系统对照，默认不走该分支。13项调色/实时强度/快门已恢复，不改存储或变焦。
 
 37核心/51模拟器通过，最新签名build/codesign/install/launch成功，日志/tmp/okmoment-portrait-stage2-*。当前手机启动参数仅--orientation-diagnostics（只日志），native=false，video/photo90、mirrorfalse，收到1398×1864buffer。已向用户询问仅当前屏竖持预览、两张快门后回看及相册方向；未收到新画面反馈，BUG-005开放。若出错只查重复旋转或isFlipped，不回到四方向/Duo特例。个人签名pbxproj保留本地，不纳入提交；远端此前Repository not found。
+
+### 最后反馈覆盖上文：滤镜方向仍错（2026-11-08）
+
+用户反馈“方向又不正常了，刚才是正常的”。Stage2提交9ae1511保留，BUG-005未解决。手机现在运行同一build，参数--orientation-diagnostics --compare-cg-preview；用同一90°视频buffer/同一滤镜经CG显示，绕过Metal。已询问当前屏竖持是否正常/180°/镜像；回复前不改90或flip。若CG正常才把问题缩至Metal输出；若CG也错继续查是否buffer被二次旋转，不凭猜测恢复coordinator。日志/tmp/okmoment-portrait-stage2-cg-console.log。37核心/51模拟器只为回归证据。
