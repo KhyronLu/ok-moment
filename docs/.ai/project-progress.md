@@ -2,7 +2,7 @@
 title: Project Progress
 type: project-progress
 project: OK Moment
-updated: 2026-11-07
+updated: 2026-11-08
 description: >
   项目开发进度实时记录：阶段、分支、代码状态、最近进展。每次会话更新。
   AI 在本文件新增进展或修改当前状态后，必须同步更新 frontmatter 的 updated 字段为当日日期（YYYY-MM-DD）。
@@ -17,10 +17,23 @@ description: >
 
 ## 当前状态
 
-- **当前分支**：main
+- **当前分支**：codex/ui-mock-20261108
 - **阶段**：V0 垂直切片实现完成，待真机验收
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
+- **最后更新**：2026-11-08 交付静态取景/回看/偏好示意与删除确认
+  - 用户反馈已可真机拍摄，但取景倒置、成片正确，且回看缺少删除按钮。按后续明确的“先出示意、方向 bug 另任务”要求，本轮交付静态设计，不改业务代码。
+  - `docs/ui-mock/` 包含独立 SwiftUI 渲染脚本、四张 1170×2532 PNG、总览、离线 HTML 图册和逐页说明；插画为固定占位，不访问相机或记录。README 已加索引和带文字/四色角标的真机方向清单。
+  - 删除入口位于回看左上角，确认文案说明删除 App 内原图及参数、保留系统相册副本；仅设计，尚未实现存储删除操作。数据模型和存储目录未变。
+  - 独立示意脚本编译、渲染成功并逐图检查；`bash scripts/test_core.sh` 18 项通过，日志 `/tmp/okmoment-ui-mock-core-tests.log`。本轮未重新构建/安装 App，未做两张真机方向对比或 fps 验收。
+  - pipeline 子 agent 只读排查：视频/照片连接 90°、实时 Y 翻转与 EXIF 解码为待分段验证边界；无证据确认根因，不盲改旋转角度。详见本日 handoff。
+  - 既有个人签名 `project.pbxproj` 修改保留，不纳入静态示意提交。
+- **最后更新**：2026-11-07 真机签名、安装与启动成功
+  - 使用 Xcode 27.2（27B52）和已有 Personal Team，完成 iOS 27.2 真机 Debug 签名构建；日志 `/tmp/okmoment-phone-build.log` 显示 BUILD SUCCEEDED。
+  - 用户已开启开发者模式，并在手机信任自己的开发者签名；`devicectl` 安装及启动 `com.khyronlu.okmoment` 均返回 success，启动结果见 `/tmp/okmoment-phone-launch.json`。
+  - Documents 工作区构建产物附有 FinderInfo 等扩展属性。用 `ditto --norsrc --noextattr` 制作 `/tmp/okmoment-device-install/OKMoment.app` 后，严格 codesign 验证通过，再安装该副本；不将此现象直接归因为此前的未信任启动拒绝。
+  - Xcode 已选择连接的手机作为运行目标。用户的本地 Team 配置保留在 project.pbxproj，尚未提交。
+  - Device Hub 当前显示设备模型，未获得可判断相机权限弹窗或取景页的画面。以上只证明签名、安装与启动请求成功；相机权限恢复、真实预览、拍摄、帧率、方向、回改和重启持久化仍待逐项实测。
 - **最后更新**：2026-11-07 完成最终集成与验证
   - 六步功能全部实现；偏好以独立 recipe / beauty JSON 持久化，回改保护原图和拍摄快照。详见 README.md。
   - 共享核心测试 18 项全部通过，包含真实 Metal GPU 方向、像素还原、配方校验与持久化验证。对应脚本 `bash scripts/test_core.sh`。
@@ -30,5 +43,5 @@ description: >
   - `origin` 已核实为用户指定的 `KhyronLu/ok-moment` 私有仓库；提交与远端内容以 Git 历史为准。
 - **最后更新**：2026-11-07 完成 V0 基础实现，保留真机验收边界
   - 主 agent 已验证核心测试全通过、iOS Simulator Debug 和 generic iPhone Release 无签名构建通过；正在构建 simulator XCTest 测试产物，尚未运行 iOS 测试。当前环境缺少可运行的 iOS 模拟器 Runtime。
-- **下一步**：在 Xcode 配置个人签名并连接 iPhone，执行 README.md 真机验收清单；据实测结果再调整性能与滤镜审美。
+- **下一步**：优先分段定位并修复真机方向，拍两张确认预览/回看/导出一致；再接入新 UI 和本机记录删除，执行其余验收清单。
 - **本阶段禁止**：Agent UI、云端、账号、社区、重度美颜、Android、RAW、Live Photo

@@ -2,13 +2,19 @@
 title: Debug Log
 type: debug-log
 project: OK Moment
-updated: 2026-11-07
+updated: 2026-11-08
 description: >
   反复调试的 bug 追加记录，优先级与实现事实对齐。只追加，不删除或改写历史。
   AI 在本文件新增或修改任何条目后，必须同步更新 frontmatter 的 updated 字段为当日日期（YYYY-MM-DD）。
 ---
 
 # Debug Log
+
+## 2026-11-08 对 BUG-001 的真机反馈补充（未关闭）
+
+用户实测“预览倒、成片正”，原 BUG-001 的 macOS 测试结论不能扩展为真机修复成功。根因待查：CameraController 对视频/照片连接都设 90°；实时 CVPixelBuffer 路径另做 imageForMetalDrawable Y 翻转，照片解码则应用 EXIF。现有红上蓝下两行测试横向对称，无法区分 Y 反射与 180° 旋转，且未覆盖真实 YUV 输入和 iOS drawable present。
+
+本轮只读诊断，无代码修复。下一步用带 UP/LEFT 文字和四色角标的目标，分段对照视频 buffer 经 CGImage、MTK 实显、JPEG 解码；记录安装版本后确定根因。若只在 MTK 显示倒置，修显示边界；若视频 buffer 已倒置，再查视频连接。不要同时盲改照片与视频方向。
 
 > 反复调试的 bug 记录。只追加，不删除历史。
 > 格式：`## BUG-NNN: 标题` + 日期/现象/根因/修复/验证限制/教训。NNN 三位递增。
