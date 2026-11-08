@@ -1,0 +1,110 @@
+# OK Moment · iOS 原生 V0
+
+选择一台「相机」，实时查看风格，快门保存完整工作原图与参数栈，再将成片写入系统相册。回看时始终从原图重算，可以恢复拍摄时参数。
+
+Swift / SwiftUI · AVFoundation · Core Image + Metal · iOS 17+ · iPhone 后置相机、竖屏。本地运行，无账号、云端出片、社区或商业美颜 SDK。
+
+## 用 Xcode 跑真机
+
+1. 用支持目标 iOS 版本的 Xcode 打开 `OKMoment.xcodeproj`，选择 `OKMoment` scheme。
+2. 在 App target 的 **Signing & Capabilities** 选择自己的 Team，并把 Bundle Identifier 改成自己的唯一标识。测试 target 的标识也应保持唯一。工程不包含开发团队或签名凭证。
+3. 连接运行 iOS 17+ 的 iPhone，信任电脑并开启系统要求的开发者模式，在 Xcode 选择该设备后运行。
+4. 首次进入会说明相机用途；授权后显示实时取景。第一次导出成片时申请相册「仅添加」权限。
+5. 拍摄后进入回看，调整「相机强度」「色温」「额外颗粒」「额外褪色」，参数自动保存在本机；点「完成」会等待参数保存。用「恢复拍摄时参数」还原，用「导出当前成片到相册」另存成片。
+
+工程已经生成，无须安装第三方包或 XcodeGen。新增 Swift 文件或 bundle 资源后，可执行：
+
+```sh
+python3 scripts/generate_project.py
+```
+
+生成器会重写工程和共享 scheme。重新生成后检查个人 Team、Bundle Identifier 和启动参数；生成器中的默认标识不会自动继承 Xcode 的手动修改。
+
+无相机时可在 **Edit Scheme → Run → Arguments Passed On Launch** 添加 `--demo`。它使用固定合成静物插画，支持切换配方、模拟试拍、回看和参数持久化。模拟器仍需在 Xcode 安装相应 iOS Runtime；演示模式不能验证 AVFoundation 采集、相机权限或真机帧率。
+
+## 修改 JSON 调色
+
+编辑 `OKMoment/Resources/cameras.json`，重新构建并运行即可更新。V0 从 bundle 加载配置，没有在线下载或运行中监视文件。
+
+```json
+{
+  "id": "nichi_magazine",
+  "name": "日杂",
+  "lutName": null,
+  "warmth": 0.25,
+  "contrast": -0.1,
+  "fade": 0.15,
+  "grain": 0.08,
+  "vignette": 0.1,
+  "defaultStrength": 0.65,
+  "beauty": { "smooth": 0.15, "slimFace": 0, "brighten": 0 }
+}
+```
+
+| 参数 | 范围与含义 |
+| --- | --- |
+| `id` / `name` | 非空；`id` 必须唯一且应保持稳定 |
+| `warmth` / `contrast` | -1…1；暖冷倾向 / 对比偏移 |
+| `fade` / `grain` / `vignette` | 0…1；褪色 / 颗粒 / 暗角 |
+| `defaultStrength` | 0…1；创建拍摄参数栈时的配方强度 |
+| `beauty` | 各项 0…1；配方默认值，个人覆盖另存 |
+| `lutName` | `null`，或 bundle 中 `.cube` 文件名 |
+
+首批日杂、冷青、暖胶片均使用 `lutName: null`，以参数近似风格，正式 LUT 尚为占位。复制 JSON 对象并修改唯一 ID、名称和数值即可增加第四、第五台相机，无须改 Swift。缩略图会用同一幅合成样片按配方烘焙。
+
+LUT 解析器支持 **32³ / 64³、输入 domain 为 0…1 的 `.cube`**，目前不支持 PNG LUT。将文件放入 `OKMoment/Resources/` 并重新生成工程，设置例如 `"lutName": "my-film-v1.cube"`。无效、缺失或不支持的 LUT 回退到参数效果。旧拍摄记录保存配方数值快照，快照不会复制 LUT 字节；更新 LUT 时使用新版本文件名并保留旧文件，避免旧照片重算时风格改变。
+
+`recipeStrength` 只混合配方效果；个人 beauty 与额外 tweaks 独立应用。将强度归零不会同时清除个人 beauty 或 tweaks。
+
+## 非破坏存储
+
+App 沙盒内的 `Library/Application Support/OKMoment/`：
+
+```text
+Captures/<UUID>/original.img
+Captures/<UUID>/capture.json
+Preferences/recipe-preference.json
+Preferences/beauty-preference.json
+```
+
+`original.img` 保留 AVFoundation 返回的未应用配方图像数据；当前采集为 JPEG，不是 RAW 或线性传感器数据。`capture.json` 包含当前 `stack`、拍摄快照 `capturedStack`、配方快照 `recipeSnapshot` 和创建时间。回改只更新当前参数，原图和拍摄快照保持不变。
+
+取景画面按屏幕比例填满，拍摄时将比例记入 `stack.tweaks.cropAspect`，导出按相同构图居中裁切；沙盒原图仍完整保留。实时视频与高分辨率照片共用调色算法，但曝光时刻、采集分辨率与图像处理可能造成差异，需要真机对比。
+
+快门先提交本地原图与参数，再请求相册权限及导出。拒绝相册添加权限不会丢失本地记录，可在回看中重试导出。清空偏好不删除照片。系统相册中的每次导出是一张新成片，本地记录保留可编辑参数；卸载 App 会移除其沙盒。
+
+## 实现边界
+
+- Core Image 使用 Metal 支持的 `CIContext`，取景渲染到 `MTKView`；当前是多滤镜链，尚未合并成单 pass 着色器。
+- 目标 30 fps、验收下限 24 fps；尚无真机帧率、发热或功耗测量结果。
+- `smooth` 是全图轻量降噪，不做皮肤识别；`brighten` 为轻微整体提亮；`slimFace` 仅保存数值，V0 不改变脸型。
+- 不实现前置、多镜切换、Live Photo、RAW、专业手动模式、Agent 或灵感推荐。只保留 `Intent → EditStack.delta` 注释接口。
+
+## 工程与验证
+
+`Camera/` 管采集和权限，`Pipeline/` 管共用调色与渲染，`Recipe/` 管 Codable 模型和 JSON 校验，`Storage/` 管本地持久化与 Photos，`UI/` 管中文 SwiftUI 页面。
+
+```sh
+# macOS 上实际执行共享模型、Core Image、LUT 与持久化测试
+bash scripts/test_core.sh
+
+# 无签名编译；不能替代真机运行
+xcodebuild -project OKMoment.xcodeproj -scheme OKMoment \
+  -configuration Debug -sdk iphonesimulator \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+2026-11-07 共享核心测试 18 项全部通过（包含真实 Metal GPU 方向回归）；iOS Simulator Debug、generic iPhone Release 无签名构建及 Simulator XCTest `build-for-testing` 均通过。构建环境尚无可运行的模拟器 Runtime，也未连接 iPhone；尚未运行 iOS 测试或验证 UI、真机采集和实际帧率。其余构建记录见 `docs/.ai/project-progress.md`。
+
+### 真机验收清单
+
+- [ ] 首装中文权限说明；相机允许后预览正常，拒绝后有可恢复入口。
+- [ ] 连续切换三种配方，记录设备、系统、稳定 fps、发热和卡顿；达到至少 24 fps。
+- [ ] 对照快门前构图与导出图，确认方向、裁切与风格近似一致。
+- [ ] 拒绝相册权限后仍能回看本地照片；授权后可重新导出。
+- [ ] 同一原图调整强度、暖度、颗粒和褪色得到不同成片；恢复按钮回到拍摄参数。
+- [ ] 杀进程重开后，记录、修改参数、上次配方与个人 beauty 仍在。
+- [ ] 进入后台再回前台后，相机恢复；重复快门及页面切换无崩溃。
+- [ ] 清空偏好后回到默认值，既有照片与拍摄快照不受影响。
+
+代码仓库：[KhyronLu/ok-moment](https://github.com/KhyronLu/ok-moment)（私有，访问需要相应权限）。

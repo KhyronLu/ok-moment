@@ -5,6 +5,7 @@ final class CaptureModel: ObservableObject {
     let frames = FrameStore()
     let store: CaptureStore?
     let recipes: [CameraRecipe]
+    let preferences: PreferenceStore
     let isDemo = ProcessInfo.processInfo.arguments.contains("--demo")
     @Published private(set) var selectedRecipe: CameraRecipe
     @Published private(set) var stack: EditStack
@@ -23,13 +24,15 @@ final class CaptureModel: ObservableObject {
         do { loaded = try RecipeLibrary.load() }
         catch { loaded = []; loadError = error.localizedDescription }
         recipes = loaded
-        let initial = loaded.first ?? .neutral
+        let preferences = PreferenceStore()
+        self.preferences = preferences
+        let initial = loaded.first(where: { $0.id == preferences.lastRecipeID }) ?? loaded.first ?? .neutral
         selectedRecipe = initial
         stack = EditStack(recipeId: initial.id, recipeStrength: initial.defaultStrength,
-                          beauty: initial.beauty)
+                          beauty: preferences.beauty ?? initial.beauty)
         do { store = try CaptureStore() }
         catch { store = nil; loadError = error.localizedDescription }
-        errorMessage = loadError
+        errorMessage = loadError ?? preferences.errorMessage
         updateFrames()
     }
 
@@ -37,7 +40,19 @@ final class CaptureModel: ObservableObject {
         guard !busy else { return }
         let aspect = stack.tweaks["cropAspect"]
         selectedRecipe = recipe
-        stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: recipe.beauty)
+        stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: preferences.beauty ?? recipe.beauty)
+        stack.tweaks["cropAspect"] = aspect
+        preferences.lastRecipeID = recipe.id
+        if let error = preferences.errorMessage { errorMessage = error }
+        updateFrames()
+    }
+
+    func applyPreferences() {
+        let recipe = recipes.first(where: { $0.id == preferences.lastRecipeID }) ?? recipes.first ?? .neutral
+        let aspect = stack.tweaks["cropAspect"]
+        selectedRecipe = recipe
+        stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength,
+                          beauty: preferences.beauty ?? recipe.beauty)
         stack.tweaks["cropAspect"] = aspect
         updateFrames()
     }

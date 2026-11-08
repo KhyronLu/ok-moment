@@ -4,6 +4,7 @@ import SwiftUI
 
 struct FilteredCameraPreview: UIViewRepresentable {
     let frames: FrameStore
+    var isActive = true
 
     func makeCoordinator() -> Renderer { Renderer(frames: frames) }
 
@@ -14,7 +15,7 @@ struct FilteredCameraPreview: UIViewRepresentable {
         view.colorPixelFormat = .bgra8Unorm
         view.preferredFramesPerSecond = 30
         view.enableSetNeedsDisplay = false
-        view.isPaused = false
+        view.isPaused = !isActive
         view.autoResizeDrawable = false
         view.backgroundColor = .black
         view.isOpaque = true
@@ -22,7 +23,9 @@ struct FilteredCameraPreview: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: MTKView, context: Context) {}
+    func updateUIView(_ uiView: MTKView, context: Context) {
+        uiView.isPaused = !isActive
+    }
 
     static func dismantleUIView(_ uiView: MTKView, coordinator: Renderer) {
         uiView.isPaused = true
@@ -66,14 +69,7 @@ struct FilteredCameraPreview: UIViewRepresentable {
                 source = source.transformed(by: CGAffineTransform(scaleX: downsample, y: downsample))
             }
             let filtered = pipeline.process(source, recipe: frame.recipe, stack: frame.stack)
-            let extent = filtered.extent
-            let fit = max(size.width / extent.width, size.height / extent.height)
-            let translated = filtered.transformed(by: CGAffineTransform(
-                translationX: -extent.minX, y: -extent.minY))
-                .transformed(by: CGAffineTransform(scaleX: fit, y: fit))
-                .transformed(by: CGAffineTransform(
-                    translationX: (size.width - extent.width * fit) / 2,
-                    y: (size.height - extent.height * fit) / 2))
+            let translated = pipeline.imageForMetalDrawable(filtered, size: size)
             pipeline.context.render(translated, to: drawable.texture, commandBuffer: commandBuffer,
                                     bounds: CGRect(origin: .zero, size: size),
                                     colorSpace: pipeline.colorSpace)

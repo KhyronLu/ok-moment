@@ -1,0 +1,38 @@
+#!/bin/bash
+# Runs shared Core Image / model / persistence tests on macOS without an iOS runtime.
+# This does not validate UIKit, camera capture, Photos permissions, or device performance.
+# Run from a normal macOS terminal: restrictive agent sandboxes can block Metal services
+# and cause empty Core Image output. Request native execution for this script in that case.
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/okmoment-core-tests.XXXXXX")"
+trap 'rm -rf "$TEST_ROOT"' EXIT
+
+mkdir -p "$TEST_ROOT/Sources/OKMoment" "$TEST_ROOT/Tests/OKMomentTests"
+cat > "$TEST_ROOT/Package.swift" <<'SWIFT'
+// swift-tools-version: 5.9
+import PackageDescription
+let package = Package(
+    name: "OKMoment",
+    platforms: [.macOS(.v13)],
+    products: [.library(name: "OKMoment", targets: ["OKMoment"])],
+    targets: [.target(name: "OKMoment"),
+              .testTarget(name: "OKMomentTests", dependencies: ["OKMoment"])]
+)
+SWIFT
+
+for source in \
+    Recipe/BeautyParams.swift Recipe/CameraRecipe.swift Recipe/EditStack.swift Recipe/RecipeLibrary.swift \
+    Pipeline/CubeLUTCache.swift Pipeline/ImagePipeline.swift \
+    Storage/CaptureStore.swift Storage/PreferenceStore.swift; do
+    cp "$PROJECT_ROOT/OKMoment/$source" "$TEST_ROOT/Sources/OKMoment/"
+done
+for test_file in StorageTests.swift PipelineTests.swift RecipeLibraryTests.swift; do
+    cp "$PROJECT_ROOT/Tests/$test_file" "$TEST_ROOT/Tests/OKMomentTests/"
+done
+
+export CLANG_MODULE_CACHE_PATH="$TEST_ROOT/ModuleCache"
+export SWIFTPM_MODULECACHE_OVERRIDE="$TEST_ROOT/ModuleCache"
+swift test --package-path "$TEST_ROOT" --scratch-path "$TEST_ROOT/.build" \
+    --cache-path "$TEST_ROOT/.cache" --disable-sandbox "$@"

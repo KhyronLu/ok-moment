@@ -1,7 +1,9 @@
 import CoreImage
 import ImageIO
 import Metal
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// One color pipeline for camera frames, editing previews, and full-resolution exports.
 /// V0 smooth is light, whole-image noise reduction; slimFace intentionally has no effect.
@@ -106,6 +108,23 @@ final class ImagePipeline: @unchecked Sendable {
         return data
     }
 
+    /// Fit the processed frame into the drawable and convert CI's bottom-left origin
+    /// to Metal's top-left texture origin. Still-image exports retain CI coordinates.
+    func imageForMetalDrawable(_ image: CIImage, size: CGSize) -> CIImage {
+        let extent = image.extent
+        let fit = max(size.width / extent.width, size.height / extent.height)
+        let centered = image.transformed(by: CGAffineTransform(
+            translationX: -extent.minX, y: -extent.minY))
+            .transformed(by: CGAffineTransform(scaleX: fit, y: fit))
+            .transformed(by: CGAffineTransform(
+                translationX: (size.width - extent.width * fit) / 2,
+                y: (size.height - extent.height * fit) / 2))
+        return centered.transformed(by: CGAffineTransform(
+            a: 1, b: 0, c: 0, d: -1, tx: 0, ty: size.height))
+            .cropped(to: CGRect(origin: .zero, size: size))
+    }
+
+    #if canImport(UIKit)
     func preview(source: Data, recipe: CameraRecipe, stack: EditStack,
                  maxDimension: CGFloat = 1400) throws -> UIImage {
         var image = try decoded(source)
@@ -118,6 +137,7 @@ final class ImagePipeline: @unchecked Sendable {
         }
         return UIImage(cgImage: cgImage)
     }
+    #endif
 
     private func decoded(_ data: Data) throws -> CIImage {
         guard let image = CIImage(data: data, options: [.applyOrientationProperty: true,
