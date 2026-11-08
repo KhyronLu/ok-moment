@@ -51,6 +51,22 @@ final class ReviewModel: ObservableObject {
         scheduleRender()
     }
 
+    func setPajiAdjustment(_ field: PajiAdjustment, _ value: Float) {
+        guard canEdit, value.isFinite else { return }
+        record.stack.tweaks["paji13." + field.rawValue] = min(1, max(0, value))
+        scheduleRender()
+    }
+
+    func resetPajiAdjustments() {
+        guard canEdit else { return }
+        var updated = record
+        for field in PajiAdjustment.allCases {
+            updated.stack.tweaks.removeValue(forKey: "paji13." + field.rawValue)
+        }
+        record = updated
+        scheduleRender()
+    }
+
     func restore() {
         guard canEdit else { return }
         record.stack = record.capturedStack

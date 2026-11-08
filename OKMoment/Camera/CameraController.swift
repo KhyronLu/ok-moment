@@ -2,7 +2,6 @@ import AVFoundation
 import Combine
 import Foundation
 import QuartzCore
-import UIKit
 
 /// Display factors are relative to the wide camera's 1× field of view, not the
 /// virtual capture device's raw videoZoomFactor (whose native view may be ultra-wide).
@@ -18,6 +17,8 @@ struct CameraZoomOption: Identifiable, Equatable {
 }
 
 final class CameraController: NSObject, ObservableObject {
+    // Stage 1 gate. Keep native-only capture until portrait preview is verified.
+    static let usesNativePreview = true
     let session = AVCaptureSession()
     @Published private(set) var isRunning = false
     @Published private(set) var permissionDenied = false
@@ -35,7 +36,6 @@ final class CameraController: NSObject, ObservableObject {
     @MainActor private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
     @MainActor private var rotationObservations: [NSKeyValueObservation] = []
     @MainActor private var latestAngles: (preview: CGFloat, capture: CGFloat)?
-    @MainActor private var previewInterfaceOrientation: UIInterfaceOrientation = .unknown
     private let sessionQueue = DispatchQueue(label: "com.okmoment.camera.session")
     private let videoQueue = DispatchQueue(label: "com.okmoment.camera.frames", qos: .userInteractive)
     private let photoOutput = AVCapturePhotoOutput()
@@ -48,6 +48,7 @@ final class CameraController: NSObject, ObservableObject {
     private var zoomDevice: AVCaptureDevice?
     private var zoomObservations: [NSKeyValueObservation] = []
     private var requestedZoomID = "wide" // sessionQueue only; distinct labels can share a raw factor
+    private var zoomRampInFlight = false // sessionQueue only; blocks shutters through ramp completion
 
     override init() {
         super.init()
@@ -76,6 +77,7 @@ final class CameraController: NSObject, ObservableObject {
     func stop() {
         sessionQueue.async {
             self.wantsRunning = false
+            self.cancelZoomRamp()
             if self.session.isRunning { self.session.stopRunning() }
             DispatchQueue.main.async { self.isRunning = false }
         }
@@ -94,6 +96,7 @@ final class CameraController: NSObject, ObservableObject {
             do {
                 if !self.configured { try self.configure() }
                 if !self.session.isRunning { self.session.startRunning() }
+                self.synchronizeZoomRamp()
                 DispatchQueue.main.async {
                     self.isRunning = self.session.isRunning
                     self.permissionDenied = false
@@ -122,16 +125,18 @@ final class CameraController: NSObject, ObservableObject {
         video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String:
             kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
         video.setSampleBufferDelegate(self, queue: videoQueue)
-        guard session.canAddOutput(video), session.canAddOutput(photoOutput) else {
-            throw CameraError.unavailable
+        if !Self.usesNativePreview {
+            guard session.canAddOutput(video) else { throw CameraError.unavailable }
+            session.addOutput(video)
         }
-        session.addOutput(video)
+        guard session.canAddOutput(photoOutput) else { throw CameraError.unavailable }
         session.addOutput(photoOutput)
         // The custom CI/Metal preview applies the coordinator's angle once. Keep
         // camera buffers in native sensor orientation, without per-frame rotation.
-        guard let videoConnection = video.connection(with: .video),
-              videoConnection.isVideoRotationAngleSupported(0) else { throw CameraError.unavailable }
-        videoConnection.videoRotationAngle = 0
+        if let videoConnection = video.connection(with: .video) {
+            guard videoConnection.isVideoRotationAngleSupported(0) else { throw CameraError.unavailable }
+            videoConnection.videoRotationAngle = 0
+        }
         for connection in [video.connection(with: .video), photoOutput.connection(with: .video)] {
             if let connection, connection.isVideoMirroringSupported {
                 connection.automaticallyAdjustsVideoMirroring = false
@@ -249,6 +254,16 @@ final class CameraController: NSObject, ObservableObject {
         return cycle[(current + 1) % cycle.count]
     }
 
+    /// AVFoundation scales zoom by 2^(rate * seconds) and smooths acceleration.
+    /// Aim for roughly 0.25s of constant-rate travel, bounded for tiny/large jumps.
+    /// These are our interaction settings, not Apple's private Camera timings.
+    static func zoomRampRate(from current: CGFloat, to target: CGFloat) -> Float? {
+        guard current.isFinite, target.isFinite, current >= 1, target >= 1 else { return nil }
+        let distance = abs(log2(Double(target)) - log2(Double(current)))
+        guard distance > 0.000001 else { return nil } // Same raw factor can have two labels.
+        return Float(min(4, max(0.5, distance / 0.25)))
+    }
+
     @MainActor var mainCameraZoomOptions: [CameraZoomOption] {
         availableZoomOptions.filter(\.isMainCamera)
     }
@@ -281,6 +296,12 @@ final class CameraController: NSObject, ObservableObject {
             },
             device.observe(\.maxAvailableVideoZoomFactor, options: .new) { [weak self] _, _ in
                 self?.refreshZoomOptions()
+            },
+            device.observe(\.isRampingVideoZoom, options: .new) { [weak self] _, _ in
+                self?.refreshZoomOptions()
+            },
+            device.observe(\.videoZoomFactor, options: .new) { [weak self] _, _ in
+                self?.refreshZoomOptions()
             }
         ]
         if #available(iOS 18.0, *) {
@@ -293,9 +314,32 @@ final class CameraController: NSObject, ObservableObject {
 
     private func refreshZoomOptions() {
         sessionQueue.async { [weak self] in
-            guard let self, let device = self.zoomDevice else { return }
-            self.publishZoomState(device)
+            self?.synchronizeZoomRamp()
         }
+    }
+
+    /// KVO callbacks may arrive off-queue or after cancellation. Read current
+    /// device/session state here rather than applying an obsolete observed value.
+    private func synchronizeZoomRamp() {
+        guard let device = zoomDevice else { return }
+        zoomRampInFlight = wantsRunning && session.isRunning && !session.isInterrupted && device.isRampingVideoZoom
+        publishZoomState(device)
+    }
+
+    /// Called on sessionQueue before stopping or recovering an interrupted session.
+    /// Cancellation eases out; it need not reach the requested target. Paused
+    /// capture must not leave the UI waiting for frames that cannot arrive.
+    private func cancelZoomRamp() {
+        guard let device = zoomDevice else { return }
+        do {
+            try device.lockForConfiguration()
+            device.cancelVideoZoomRamp()
+            device.unlockForConfiguration()
+        } catch {
+            DispatchQueue.main.async { self.zoomError = "停止变焦失败：\(error.localizedDescription)" }
+        }
+        zoomRampInFlight = false
+        publishZoomState(device)
     }
 
     private func publishZoomState(_ device: AVCaptureDevice) {
@@ -304,11 +348,17 @@ final class CameraController: NSObject, ObservableObject {
         let multiplier = Self.displayMultiplier(for: device) ?? 1
         let display = raw * multiplier
         let matching = options.filter { abs($0.videoZoomFactor - raw) < 0.001 }
-        let selected = matching.first(where: { $0.id == requestedZoomID })?.id ?? matching.first?.id ?? ""
+        let switching = zoomRampInFlight
+        // Highlight the destination immediately while keeping the numerical
+        // display tied to actual hardware. A cancelled mid-ramp value is no preset.
+        let selected = switching && options.contains(where: { $0.id == requestedZoomID })
+            ? requestedZoomID
+            : matching.first(where: { $0.id == requestedZoomID })?.id ?? matching.first?.id ?? ""
         DispatchQueue.main.async {
             self.availableZoomOptions = options
             self.selectedZoomID = selected
             self.currentDisplayZoomFactor = display
+            self.isSwitchingZoom = switching
         }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
@@ -327,9 +377,13 @@ final class CameraController: NSObject, ObservableObject {
         isSwitchingZoom = true
         zoomError = nil
         sessionQueue.async {
-            defer { DispatchQueue.main.async { self.isSwitchingZoom = false } }
-            guard self.wantsRunning, self.session.isRunning, !self.photoCaptureInFlight,
-                  let device = self.zoomDevice else { return }
+            guard self.wantsRunning, self.session.isRunning, !self.session.isInterrupted,
+                  !self.photoCaptureInFlight, !self.zoomRampInFlight,
+                  let device = self.zoomDevice, !device.isRampingVideoZoom else {
+                self.synchronizeZoomRamp()
+                if self.zoomDevice == nil { DispatchQueue.main.async { self.isSwitchingZoom = false } }
+                return
+            }
             do {
                 try device.lockForConfiguration()
                 defer { device.unlockForConfiguration() }
@@ -338,10 +392,16 @@ final class CameraController: NSObject, ObservableObject {
                 guard let current = Self.zoomOptions(for: device).first(where: { $0.id == option.id }) else {
                     throw CameraError.zoomUnavailable
                 }
-                device.videoZoomFactor = current.videoZoomFactor
                 self.requestedZoomID = current.id
+                if let rate = Self.zoomRampRate(from: device.videoZoomFactor, to: current.videoZoomFactor) {
+                    self.zoomRampInFlight = true
+                    device.ramp(toVideoZoomFactor: current.videoZoomFactor, withRate: rate)
+                    // An already-completed/no-op ramp need not await another KVO.
+                    self.zoomRampInFlight = device.isRampingVideoZoom
+                }
                 self.publishZoomState(device)
             } catch {
+                self.synchronizeZoomRamp()
                 DispatchQueue.main.async { self.zoomError = "倍率切换失败：\(error.localizedDescription)" }
             }
         }
@@ -349,8 +409,7 @@ final class CameraController: NSObject, ObservableObject {
 
     /// Called only after the MTKView has joined a window. Repeated calls for the
     /// same layer refresh geometry-dependent angles after layout/fold transitions.
-    @MainActor func setPreviewLayer(_ layer: CALayer?, interfaceOrientation: UIInterfaceOrientation = .unknown) {
-        previewInterfaceOrientation = interfaceOrientation
+    @MainActor func setPreviewLayer(_ layer: CALayer?) {
         if previewLayer === layer {
             if rotationCoordinator == nil { rebuildRotationCoordinator() }
             else { refreshRotationAngles() }
@@ -397,17 +456,7 @@ final class CameraController: NSObject, ObservableObject {
             return
         }
         let horizonPreviewAngle = coordinator.videoRotationAngleForHorizonLevelPreview
-        var previewAngle = horizonPreviewAngle
-        // iOS 27's full-screen compatibility mode resizes a portrait scene
-        // discretely. Its horizon preview angle can describe a different scene
-        // presentation (observed 0° while our window stays portrait). In this
-        // untransformed preview, query the sensor mounting relative to the ACTUAL
-        // window orientation. Never substitute capture's gravity angle or a fixed 90°.
-        if #available(iOS 27.0, *),
-           Bundle.main.object(forInfoDictionaryKey: "UIRequiresFullScreen") as? Bool == true,
-           let orientation = Self.captureOrientation(for: previewInterfaceOrientation) {
-            previewAngle = coordinator.videoRotationAngleRelative(toDeviceOrientation: orientation)
-        }
+        let previewAngle = horizonPreviewAngle
         let captureAngle = coordinator.videoRotationAngleForHorizonLevelCapture
         guard previewAngle.isFinite, captureAngle.isFinite else {
             latestAngles = nil
@@ -424,22 +473,10 @@ final class CameraController: NSObject, ObservableObject {
         onPreviewRotation?(angles.preview)
         #if DEBUG
         if changed, ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
-            print("OK_ORIENTATION layerBound=true preview=\(angles.preview) horizonPreview=\(horizonPreviewAngle) capture=\(angles.capture) interface=\(previewInterfaceOrientation.rawValue) bounds=\(layer.bounds)")
+            print("OK_ORIENTATION layerBound=true preview=\(angles.preview) capture=\(angles.capture) bounds=\(layer.bounds)")
             fflush(stdout)
         }
         #endif
-    }
-
-    /// Interface enums describe the rendered scene, unlike UIDevice's physical
-    /// left/right orientations. Unknown geometry never becomes a guessed angle.
-    static func captureOrientation(for interface: UIInterfaceOrientation) -> AVCaptureVideoOrientation? {
-        switch interface {
-        case .portrait: return .portrait
-        case .portraitUpsideDown: return .portraitUpsideDown
-        case .landscapeLeft: return .landscapeLeft
-        case .landscapeRight: return .landscapeRight
-        default: return nil
-        }
     }
 
     @MainActor private func setRotationReady(_ ready: Bool) {
@@ -466,7 +503,8 @@ final class CameraController: NSObject, ObservableObject {
 
     func capture(rotationAngle: CGFloat, completion: @escaping (Result<Data, Error>) -> Void) {
         sessionQueue.async {
-            guard self.session.isRunning, self.photoHandler == nil, !self.photoCaptureInFlight, self.rotationReadyForCapture,
+            guard self.session.isRunning, self.photoHandler == nil, !self.photoCaptureInFlight,
+                  !self.zoomRampInFlight, self.zoomDevice?.isRampingVideoZoom != true, self.rotationReadyForCapture,
                   rotationAngle.isFinite, let connection = self.photoOutput.connection(with: .video),
                   connection.isVideoRotationAngleSupported(rotationAngle) else {
                 DispatchQueue.main.async { completion(.failure(CameraError.notReady)) }
@@ -490,6 +528,7 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     @objc private func interrupted() {
+        sessionQueue.async { self.cancelZoomRamp() }
         DispatchQueue.main.async {
             self.isRunning = false
             self.message = "相机暂时被占用，返回后将自动恢复。"
@@ -497,6 +536,7 @@ final class CameraController: NSObject, ObservableObject {
     }
     @objc private func interruptionEnded() { configureAndStart() }
     @objc private func runtimeError(_ note: Notification) {
+        sessionQueue.async { self.cancelZoomRamp() }
         if let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError,
            error.code == .mediaServicesWereReset { configureAndStart() }
         else { report("相机暂时不可用，请重试。") }

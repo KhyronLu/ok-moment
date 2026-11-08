@@ -24,12 +24,13 @@ let package = Package(
 SWIFT
 
 for source in \
-    Recipe/BeautyParams.swift Recipe/CameraRecipe.swift Recipe/EditStack.swift Recipe/RecipeLibrary.swift \
+    Recipe/BeautyParams.swift Recipe/CameraRecipe.swift Recipe/EditStack.swift Recipe/RecipeLibrary.swift Recipe/PajiColorParameters.swift \
     Pipeline/CubeLUTCache.swift Pipeline/ColorStyleLUT.swift Pipeline/ImagePipeline.swift \
+    Pipeline/PajiColor13Renderer.swift Pipeline/PajiColor13Shaders.swift Pipeline/PajiColor13Schedule.swift \
     Storage/CaptureStore.swift Storage/PreferenceStore.swift; do
     cp "$PROJECT_ROOT/OKMoment/$source" "$TEST_ROOT/Sources/OKMoment/"
 done
-for test_file in StorageTests.swift PipelineTests.swift RecipeLibraryTests.swift ColorStyleTests.swift; do
+for test_file in StorageTests.swift PipelineTests.swift RecipeLibraryTests.swift ColorStyleTests.swift PajiColor13Tests.swift; do
     cp "$PROJECT_ROOT/Tests/$test_file" "$TEST_ROOT/Tests/OKMomentTests/"
 done
 cp -R "$PROJECT_ROOT/OKMoment/Resources" "$TEST_ROOT/Sources/OKMoment/Resources"

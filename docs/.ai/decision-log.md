@@ -87,3 +87,17 @@ description: >
 - **背景**：用户锁定原生 iOS V0，要求先跑通拍摄、预览和参数回改，不扩展社区、云端或 Agent UI。
 - **决策**：共用 Core Image 调色链；先使用 JSON 数值近似三种风格，正式 LUT 保持占位。保留完整采集图像、拍摄参数快照和配方数值快照；本地保存先于相册导出。详细数据路径与行为见 README.md。
 - **验证**：代码中 CaptureStore 只更新当前 stack；主 agent 已验证共享核心测试通过。真机画面、权限与性能验收仍待完成。
+
+## DEC-011: Portrait两阶段验证取代旧方向策略
+
+- **日期**：2026-11-08
+- **背景**：用户确认焦距循环正常，但静态窗口角及旧原生对照仍有方向问题；最新要求只Portrait、后置、当前屏幕。本项覆盖DEC-008/010的方向策略。
+- **决策**：阶段1默认NativeCameraPreview，不添加VideoDataOutput；等待session启动及layer到window完整挂载后创建RotationCoordinator，只将原始preview角写到previewLayer.connection，关闭镜像。移除UIRequiresFullScreen、effectiveGeometry及iOS27分支，不做横屏UI。实时滤镜和快门暂禁用，旧照片回看可用。
+- **门槛**：用户确认竖持正确后才实施阶段2：视频/照片connection固定90，删除onPreviewRotation、FrameStore角度、orientedPreviewSource及角差裁切；CI/Metal只滤镜与aspect-fill，isFlipped仅定义行序，照片EXIF只解码一次。未通过阶段1只查session/layer，不猜角。
+- **验证**：38核心/52模拟器测试通过；最新阶段1隔离与标题改动通过签名构建、严格codesign和安装。启动因Locked失败，尚未实际验收。
+
+## DEC-012: 13项参考算法与连续变焦
+
+- **日期**：2026-11-08
+- **决策**：13项用Metal多pass接在现有recipe/beauty之后，以paji13命名空间保存，中性旁路。保留原图、capturedStack和recipeSnapshot。35/50mm等倍率用系统ramp连续过渡，目标约0.25秒，不声称Apple私有动画。
+- **验证**：72组CPU系数1296项位型断言、30组GPU参考、实时参数/持久化/删除回归通过。跨GPU不是全等：29例最大差1码值，all13最大14；独立GLES重跑亦有差异，详见docs/color13。保留严格审计，不改golden。真机13项性能和ramp手感待验收。

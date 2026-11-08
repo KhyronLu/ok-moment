@@ -100,12 +100,21 @@ final class ImagePipeline: @unchecked Sendable {
                 kCIInputBrightnessKey: brighten * 0.12
             ])
         }
+        if stack.tweaks.keys.contains(where: { $0.hasPrefix("paji13.") }) {
+            do {
+                let parameters = try PajiAdjustments(tweaks: stack.tweaks)
+                result = try PajiColor13Renderer.apply(to: result.cropped(to: extent), parameters: parameters)
+            } catch {
+                result = PajiColor13Renderer.failedImage(extent: extent, error: error)
+            }
+        }
         return result.cropped(to: extent)
     }
 
     func jpegData(source: Data, recipe: CameraRecipe, stack: EditStack) throws -> Data {
         try validateSavedStyle(recipe)
         let image = try decoded(source, preserveProfile: ColorStyleLUTCache.handles(recipe.lutName))
+        try validateColor13(image, stack: stack)
         let output = process(image, recipe: recipe, stack: stack)
         guard let data = context.jpegRepresentation(of: output, colorSpace: colorSpace,
             options: [CIImageRepresentationOption(rawValue:
@@ -185,6 +194,7 @@ final class ImagePipeline: @unchecked Sendable {
         var image = try decoded(source, preserveProfile: ColorStyleLUTCache.handles(recipe.lutName))
         let scale = min(1, max(1, maxDimension) / max(image.extent.width, image.extent.height))
         if scale < 1 { image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) }
+        try validateColor13(image, stack: stack)
         let output = process(image, recipe: recipe, stack: stack)
         guard let cgImage = context.createCGImage(output, from: output.extent,
                                                   format: .RGBA8, colorSpace: colorSpace) else {
@@ -193,6 +203,16 @@ final class ImagePipeline: @unchecked Sendable {
         return UIImage(cgImage: cgImage)
     }
     #endif
+
+    private func validateColor13(_ image: CIImage, stack: EditStack) throws {
+        guard stack.tweaks.keys.contains(where: { $0.hasPrefix("paji13.") }) else { return }
+        let parameters = try PajiAdjustments(tweaks: stack.tweaks)
+        var input = image
+        if let aspect = stack.tweaks["cropAspect"], aspect.isFinite, aspect > 0 {
+            input = centerCrop(input, aspect: CGFloat(aspect))
+        }
+        try PajiColor13Renderer.preflight(parameters: parameters, size: input.extent.size)
+    }
 
     private func validateSavedStyle(_ recipe: CameraRecipe) throws {
         // A historical snapshot may reference an asset absent from the current

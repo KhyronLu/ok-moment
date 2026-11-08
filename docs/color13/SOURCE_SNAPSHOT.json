@@ -1,0 +1,290 @@
+{
+  "version": "1.0.0-handoff",
+  "date": "2026-11-08",
+  "timezone": "America/Los_Angeles",
+  "algorithm": "Paji 1.3.1 build 45 editing",
+  "git_head_for_context_only": "4d3be1343b69c9d886aabd073515e0987ce58975",
+  "authority": "Per-file SHA256 of working-tree snapshot, not git HEAD (shared checkout has uncommitted changes)",
+  "copies": [
+    {
+      "source": "Paji-Web-Studio/color_adjust/__init__.py",
+      "path": "reference/color_adjust/__init__.py",
+      "sha256": "95aaada507bb43f221d7a92de112a1268536f7dcce61dc6dc4a6dde04f1a460f"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/convert.frag",
+      "path": "reference/color_adjust/shaders/convert.frag",
+      "sha256": "ff0a132b3200cf6c2bd6b907216e22160460ff7373e7c71a4bebdfd24b50cbd3"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/global.vert",
+      "path": "reference/color_adjust/shaders/global.vert",
+      "sha256": "34453e24c8b11e2d7c724641367ff70eb17f045769ae5664d4352fb3ddb96583"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/global.frag",
+      "path": "reference/color_adjust/shaders/global.frag",
+      "sha256": "9a0c11c20b8115bc5f5ff2560b93b5617cbd861a202c37c904790fea43b18d4f"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/local/local-guide-spatial0.frag",
+      "path": "reference/color_adjust/shaders/local/local-guide-spatial0.frag",
+      "sha256": "a9baa36e5052a631f4458d2cf798993593ba381ca3732ac422dba279a1b48a37"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/local/stats-captured-statistics_prepared.frag",
+      "path": "reference/color_adjust/shaders/local/stats-captured-statistics_prepared.frag",
+      "sha256": "4b4811aa0c46eab54434a1dcfc70b6dc3ae296f9cf8a3d25ca845dcb7e327386"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/local/captured-joint-false.frag",
+      "path": "reference/color_adjust/shaders/local/captured-joint-false.frag",
+      "sha256": "07478ce53ac6a06a83552a2158892ed2165dd292591978398c9dc8b18d586341"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/local/gaussian-captured-mode1.frag",
+      "path": "reference/color_adjust/shaders/local/gaussian-captured-mode1.frag",
+      "sha256": "40f25d026c110c1f210678dfe90529f2457009402f0d49aa15e635d36ea98ad4"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/local/gaussian-captured-mode2.frag",
+      "path": "reference/color_adjust/shaders/local/gaussian-captured-mode2.frag",
+      "sha256": "43c9512eeb7463c7a09c7cf04a2b7753f4eace67e61c8f6a152ee7c5938fa267"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/local/gaussian-captured-mode3.frag",
+      "path": "reference/color_adjust/shaders/local/gaussian-captured-mode3.frag",
+      "sha256": "bf2e6824bd74bb82c626532959a794e56224a42efb171abb648ab22c07fd11d6"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/local/stats-captured-statistics_prepare.frag",
+      "path": "reference/color_adjust/shaders/local/stats-captured-statistics_prepare.frag",
+      "sha256": "b0c6e8dea6b03a626fa0845963c7e33d24e97732dc8b4448b5cf508bed51bdda"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/local/gaussian-captured-mode4.frag",
+      "path": "reference/color_adjust/shaders/local/gaussian-captured-mode4.frag",
+      "sha256": "79d732754c7ffaa63c3339a3dc3e21815cd59ddc777b5493c7bb5cc4215df290"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/spatial/spatial-mode0-point.frag",
+      "path": "reference/color_adjust/shaders/spatial/spatial-mode0-point.frag",
+      "sha256": "aff36348bf4fb2108394aa10cdefb5faeccf7921d502a6db94593d79502955cc"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/spatial/spatial-mode2.frag",
+      "path": "reference/color_adjust/shaders/spatial/spatial-mode2.frag",
+      "sha256": "f9bb46528dea4a22b17673e35149cc5dde4205d95ea87ad32341b843343adf7a"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/spatial/gaussian-mode1-point.frag",
+      "path": "reference/color_adjust/shaders/spatial/gaussian-mode1-point.frag",
+      "sha256": "72a8ed5d9acb8339d38b50c129704627de8f6a2d29e6c4cc88f08931275a203f"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/spatial/sharpen-mode1.frag",
+      "path": "reference/color_adjust/shaders/spatial/sharpen-mode1.frag",
+      "sha256": "8a366b21f443f75857fa6f34bc85a5e98bc3c8afe49852abd7255f70fa6e3914"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/spatial/sharpen-mode0.frag",
+      "path": "reference/color_adjust/shaders/spatial/sharpen-mode0.frag",
+      "sha256": "eec4899309c0e27f0fb64056b018de481621ba3ec0d71a981a77b1bab9d7a7fd"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/spatial/sharpen-mode3.frag",
+      "path": "reference/color_adjust/shaders/spatial/sharpen-mode3.frag",
+      "sha256": "df56870fcd4cdd92d46f15d8d62ea93bbb2e638f8e38a28582c1a39a50d26415"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/spatial/spatial-mode1.frag",
+      "path": "reference/color_adjust/shaders/spatial/spatial-mode1.frag",
+      "sha256": "417293776adf366808ac5724d7200ac92d8dbce9931e060b87cec31fb77bf111"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/spatial/joint-definition.frag",
+      "path": "reference/color_adjust/shaders/spatial/joint-definition.frag",
+      "sha256": "43bd4c581122c0c9de26848d4e84bf4ab885474cb775634302cc4b8906938693"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/shaders/spatial/spatial-mode3-point.frag",
+      "path": "reference/color_adjust/shaders/spatial/spatial-mode3-point.frag",
+      "sha256": "afaf2f44252af61e2370baa7f2b82819f6100b18eed7c7769a80d216db88db3e"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/helper/build.sh",
+      "path": "reference/color_adjust/helper/build.sh",
+      "sha256": "2fa7d65b8404553072ae0ca9883b82fcf91667b7d66c1cb6dabb1825bbc10317"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/helper/gles_api.h",
+      "path": "reference/color_adjust/helper/gles_api.h",
+      "sha256": "294ffcb606d54af06bd70e4591a8c7861253843cdaa8e0811a3b343a60a41862"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/helper/gles_runner.py",
+      "path": "reference/color_adjust/helper/gles_runner.py",
+      "sha256": "9634e0b4cad5cba92613742e143ba60bac9b53edac4c9228610b20b597ce5d0d"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/helper/probe.m",
+      "path": "reference/color_adjust/helper/probe.m",
+      "sha256": "88b5e2346a155973dc1f708fdc69844e49170a84ce8a1cdcd728e4449aaac8cf"
+    },
+    {
+      "source": "Paji-Web-Studio/color_adjust/helper/runner.m",
+      "path": "reference/color_adjust/helper/runner.m",
+      "sha256": "5bca3f51d94b077307ba6c2a4fa04188daaadc7431834066100de4fa54de00f2"
+    },
+    {
+      "source": "Paji-Web-Studio/native_import/add_lookup.frag",
+      "path": "reference/prewarp/add_lookup.frag",
+      "sha256": "314acbd6daff157ad99f9aed095336a64d8aa358528f4ede0889470d487a8f6b"
+    },
+    {
+      "source": "Paji-Web-Studio/native_import/add_lookup.vert",
+      "path": "reference/prewarp/add_lookup.vert",
+      "sha256": "b4ac99b9d0e00707c44e5045a03a1848d393f3f88b9e0564e01d6f45ad52b0d2"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/shaders/filter/image_adjust/editing/convert.frag",
+      "path": "evidence/extracted-editing-shaders/convert.frag",
+      "sha256": "bd57fab3cbda625f3b22e14f4b5d274a25519f3a277df8c61fad5b3466aaf24b"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/shaders/filter/image_adjust/editing/color.frag",
+      "path": "evidence/extracted-editing-shaders/color.frag",
+      "sha256": "50dfe42ae340385420ac8e431d81297d712ec4c4692c09835a63a5f3db8c3809"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/shaders/filter/image_adjust/editing/sharpen.frag",
+      "path": "evidence/extracted-editing-shaders/sharpen.frag",
+      "sha256": "d5be4e52c202d4ef93ad2bd2c9761553cda7e15e0027ce067c4a7b08269a6592"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/shaders/filter/image_adjust/editing/common.glsl",
+      "path": "evidence/extracted-editing-shaders/common.glsl",
+      "sha256": "4e16ec2f294eb7018d8c6d1d1f245edc2e0c7033d7f20b26a908f87b0dc6fa29"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/shaders/filter/image_adjust/editing/joint.frag",
+      "path": "evidence/extracted-editing-shaders/joint.frag",
+      "sha256": "1dfb54da2ce250c1326bfdade6fa27554e7cd127367cc1e416553187a5e4d9af"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/shaders/filter/image_adjust/editing/statistics_prepared.frag",
+      "path": "evidence/extracted-editing-shaders/statistics_prepared.frag",
+      "sha256": "0da74f761405e5dec0c62ddb1ac093ee291e050d1095e5d16561441cbc2c1702"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/shaders/filter/image_adjust/editing/gaussian.frag",
+      "path": "evidence/extracted-editing-shaders/gaussian.frag",
+      "sha256": "2d7c70ba868e7b6148f23c7f1d93d071f30078105d2eab5eb9b77e97c3110a9e"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/shaders/filter/image_adjust/editing/statistics_prepare.frag",
+      "path": "evidence/extracted-editing-shaders/statistics_prepare.frag",
+      "sha256": "26ae6614ced3a97dae2e1500b5dd6bbaf76b12b9b67ee84ba4a894160c46666d"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/shaders/filter/image_adjust/editing/fullscreen.vert",
+      "path": "evidence/extracted-editing-shaders/fullscreen.vert",
+      "sha256": "3523a4c460d7f5d5f35dcb4a0635c1adce3d8056b8a1d1c6abdd504a6df1f48f"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/shaders/filter/image_adjust/editing/spatial.frag",
+      "path": "evidence/extracted-editing-shaders/spatial.frag",
+      "sha256": "94d668013c3dca7363e967e1a593cfee8ac5807cd2270713ad4d0d400e90d082"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/global-three-fresh-holdout-20261103/fixture.png",
+      "path": "fixtures/historical/global-three-fresh-holdout-20261103.png",
+      "sha256": "9b071fc28b5caf74cb43f494c3c386dc3b5f1b94e6ac23293b4920087b0e635d"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/global-three-fresh-holdout-20261103/prediction/blackpoint-p1.png",
+      "path": "fixtures/historical/history-blackpoint-expected.png",
+      "sha256": "f6a228ac987f52bffa1d11848f566aae5a0f0e79881abb262f18426137b601cd"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/global-three-fresh-holdout-20261103/prediction/warmth-p1.png",
+      "path": "fixtures/historical/history-warmth-expected.png",
+      "sha256": "7a427cc7323c939932b1d0adf948db8c96464da233091b976979e5937ce057a6"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/global-three-fresh-holdout-20261103/prediction/tint-p1.png",
+      "path": "fixtures/historical/history-tint-expected.png",
+      "sha256": "dacdae331b3cb6e8ff98061626642aac51950f42e84539217f11d7d97b567146"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/brightness-fresh-holdout-20261103/fixture.png",
+      "path": "fixtures/historical/brightness-fresh-holdout-20261103.png",
+      "sha256": "768b308ec113fd999ebe19ddbaf1bd8b5b890ce88aab07c523fba604562e79d2"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/brightness-fresh-holdout-20261103/prediction/brightness-p1.png",
+      "path": "fixtures/historical/history-brightness-expected.png",
+      "sha256": "f044e4516e6412698896f10e7861724411017bb7b56865ebcd5a0f00339c4967"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/local-light-fresh-holdout-20261103/fixture.png",
+      "path": "fixtures/historical/local-light-fresh-holdout-20261103.png",
+      "sha256": "f3e6cfaad041360799cf415d4fd8b826cfebe440b6286a23f6d15e7da7ad3a9a"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/local-light-fresh-holdout-20261103/prediction/brilliance-p1.png",
+      "path": "fixtures/historical/history-brilliance-expected.png",
+      "sha256": "36c19663cead76b60498aad373776df285eefe7707780515671b704f124ebafd"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/local-light-fresh-holdout-20261103/prediction/shadows-p1.png",
+      "path": "fixtures/historical/history-shadows-expected.png",
+      "sha256": "5827c94b602050004946c96f09752e43b48f4c6023393d7a757324fcc460067a"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/global-combinations-fresh-holdout-20261103/fixture.png",
+      "path": "fixtures/historical/global-combinations-fresh-holdout-20261103.png",
+      "sha256": "f648530c35c6fef881fa09f6147dace0d17caf023ae88a38178529d5ff5516a7"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/global-combinations-fresh-holdout-20261103/prediction/a-samepass.png",
+      "path": "fixtures/historical/history-a-samepass-expected.png",
+      "sha256": "510a2cb0f961f8ad1cdcc803fd0fa0894451dad54bd6b7fd16d9cca01128f091"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/global-combinations-fresh-holdout-20261103/prediction/b-samepass.png",
+      "path": "fixtures/historical/history-b-samepass-expected.png",
+      "sha256": "80d4951b6374b1a9bcf9b839b012907d5bc20db726c56d8be2d998cfcaa82e70"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/global-combinations-fresh-holdout-20261103/prediction/c-samepass.png",
+      "path": "fixtures/historical/history-c-samepass-expected.png",
+      "sha256": "98dde8245a2696e8e6c6cc2641b728a4d6ef32383036dae071dd2bd0995515eb"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/sharp-portrait-holdout-20261102/fixtures/holdout-901x1187.png",
+      "path": "fixtures/historical/sharp-portrait-holdout-20261102.png",
+      "sha256": "42c7e8263ae371f0763f31bf872b16f787838e40ecc7624e11314ebda115785a"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/sharp-portrait-holdout-20261102/prediction/901x1187/whole.png",
+      "path": "fixtures/historical/history-sharpness-expected.png",
+      "sha256": "0d214ab3bb0fa1ac580bc1d552fba9cd176fdf4d5ffdb92d0da47c29b5101fdb"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/city-nature-multisize-holdout-20261103/fixtures/769x769.png",
+      "path": "fixtures/historical/city-nature-multisize-holdout-20261103.png",
+      "sha256": "4cf695de0c85e2b3236ef8e8627096f2ea4995538d2130fb24f02c80e361de49"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/city-nature-multisize-holdout-20261103/prediction/clarity/769x769/p1.png",
+      "path": "fixtures/historical/history-clarity-expected.png",
+      "sha256": "b15afbdadc08f82e27f15e8d1536aefd3a6170ebf4fccc465209a598596be445"
+    },
+    {
+      "source": "analysis-20261102/color-adjust-1.3.1/runtime-test/original-mixed-20261105/anonymous-results.json",
+      "path": "evidence/mac-installation-40-anonymous-results.json",
+      "sha256": "e598e5e598c20a9ba267e24811b7fe091cc1fdf81770ca585adff43cb3051d6e"
+    }
+  ]
+}

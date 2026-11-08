@@ -10,19 +10,21 @@ Swift / SwiftUI · AVFoundation · Core Image + Metal · iOS 17+ · iPhone 后�
 
 轻点左侧缩略图回看最近一张；长按可进入「全部照片」。回看左上垃圾桶会弹出删除确认：仅删除 App 内这一条原图及参数，已导出到系统相册的照片保留。保存/导出期间禁止重复操作，删除后刷新缩略图与列表，最后一张删除后显示空态。数据模型与存储目录结构不变。
 
-方向修复：用户已确认同一视频帧经 CGImage 对照显示正常，问题定位到 Metal 显示路径。当前移除图像手动 Y 翻转，由 `ImagePipeline.renderPreview` 统一通过 `CIRenderDestination.isFlipped = true` 指定输出行序；采集旋转、照片导出和参数存储不变。已恢复无诊断参数的 Metal 版本上机，用户已确认取景、回看和成片方向都正常（2026-11-08）。帧率、发热及其他清单项目仍须分别验收。
+### 当前方向验证：阶段 1，原生竖屏（2026-11-08）
 
-### 折叠内屏与四方向补修（2026-11-08，待真机确认）
+最新用户约束：只支持Portrait、只后置、仅保证当前取景屏竖持时的取景/实景/成片方向。此前四方向及窗口兼容尝试未通过用户验收，已停止；`Info.plist`只声明Portrait，不含`UIRequiresFullScreen`，不再使用iOS27/`effectiveGeometry`旋转特例，也不做横屏布局。
 
-用户随后补充：展开手机内屏、保持竖屏仍倒置，四个持机方向仅一个横屏正常。此前的方向确认不覆盖这个场景。现已改为视频连接固定0°，将真正进入window的MTK显示层绑定到系统RotationCoordinator；先按preview angle旋转，再执行裁切/滤镜，Metal输出行序保持原约定。照片在快门时冻结capture angle；与预览相差90°/270°时把照片裁切比例取倒数，以保持构图。
+目前默认进入 **阶段1 · 原生预览**，无须启动参数。由`NativeCameraPreview`的系统`AVCaptureVideoPreviewLayer`显示；等待session配置/启动完成、确认layer祖先链到当前window后才创建RotationCoordinator，并把其原始preview角直接设置到previewLayer.connection。后摄不镜像；此阶段不添加VideoDataOutput，不执行CI/Metal预览，滤镜控件和快门暂不可用，已有照片的回看不受影响。
 
-内外屏切换或重新挂载期间，方向未就绪时暂停预览并禁用快门。新增四方向非方图/四角位置及裁切比例回归；31项核心、35项iOS Simulator测试通过，签名修复版已安装。自动启动被手机锁屏拒绝，等待用户解锁打开后验收：合拢外屏与展开内屏分别旋转四个方向，检查带文字目标，再拍竖/横各一张比较回看与相册。此处不把测试或安装成功写成方向修复实测通过。
+**阶段1验收**：在iPhone Duo当前用于取景的屏幕上竖持，对准带“上↑ / 左←”的纸张；“上”朝天花板、文字可读、左右不镜像。冷启动与后台返回各检查一次。若不正，只检查session/layer挂载，暂不启用滤镜。
+
+**待用户确认阶段1正确后才实施阶段2**：删除`onPreviewRotation→FrameStore`动态角传递、`orientedPreviewSource`以及预览CI旋转，视频和照片connection均用支持检查后的90°/不镜像；CI/Metal只保留滤镜和aspect-fill。`CIRenderDestination.isFlipped`只解释CI与Metal行序，不能再叠角度。照片按EXIF解码一次，不增加二次旋转。阶段2须确认竖持取景、两张快门成片、回看重烘焙和相册方向一致；尚未宣称通过。
 
 ### 后摄倍率（2026-11-08）
 
-按用户追加要求，取景页在滤镜列表上方增加 **0.5× 广角 / 1× / 2×** 小按钮（具体广角倍率与入口按设备能力显示）。点选即切换采集倍率，选中态高亮；默认1×。主摄按钮重复轻点按 **1× → 35mm → 50mm → 1×** 循环，0.5×/2×独立保留；0.5×按钮不带“广角”文字。35/50mm使用iOS26+物理主摄的系统nominal等效焦距换算数字裁切；缺少此元数据的旧系统不伪造毫米档位，仍可选1×/2×。此处“广角”指超广角镜头，1×仍为主摄；2×可能是数字裁切，不宣称独立光学镜头。没有超广角的设备不显示虚假的0.5×。
+按用户追加要求，取景页在滤镜列表上方增加 **0.5× / 1× / 2×** 小按钮（具体广角倍率与入口按设备能力显示）。点选即切换采集倍率，选中态高亮；默认1×。主摄按钮重复轻点按 **1× → 35mm → 50mm → 1×** 循环，0.5×/2×独立保留；0.5×按钮不带“广角”文字。35/50mm使用iOS26+物理主摄的系统nominal等效焦距换算数字裁切；缺少此元数据的旧系统不伪造毫米档位，仍可选1×/2×。此处“广角”指超广角镜头，1×仍为主摄；2×可能是数字裁切，不宣称独立光学镜头。没有超广角的设备不显示虚假的0.5×。
 
-优先使用后置虚拟双广角/三摄，让AVFoundation协调镜头；按系统显示倍率换算 `videoZoomFactor`，不把虚拟设备原生1误标为主摄1×。快门处理期间禁止切换倍率。原图保存当前镜头/倍率实际采集到的完整图像；倍率是拍摄设置，不是可在旧原图上恢复视野的EditStack参数，原模型与存储目录不变。
+优先使用后置虚拟双广角/三摄，让AVFoundation协调镜头；按系统显示倍率换算 `videoZoomFactor`，不把虚拟设备原生1误标为主摄1×。35/50mm及其他倍率点选用AVFoundation原生ramp连续过渡（本App目标约0.25秒，非Apple私有动画参数）；变焦期间禁快门，停止/中断会取消并同步状态。快门处理期间禁止切换倍率。原图保存当前镜头/倍率实际采集到的完整图像；倍率是拍摄设置，不是可在旧原图上恢复视野的EditStack参数，原模型与存储目录不变。
 
 目标手机实读为DualWide，显示倍率乘数0.5：0.5×/1×/2×分别对应原生因子1/2/4；已安装并读到0.5×与1×切换。核心31项、iOS模拟器37项测试通过，不能代替三档成片构图、切镜稳定性或fps验收。方向最新反馈为“只有竖屏是对的”，BUG-005继续开放；日志版只增加诊断，没有再叠加旋转修正。
 
@@ -33,6 +35,10 @@ Swift / SwiftUI · AVFoundation · Core Image + Metal · iOS 17+ · iPhone 后�
 取景底栏选择「强度 / 色温 / 颗粒 / 褪色」，拖动下方滑杆即可实时更新视频流；快门保存当时的参数。返回同一相机的偏好页不会清掉本次调节，切换相机恢复该相机默认参数。回看同样边拖边刷新，不再等待停止滑动；只保持一个渲染任务在途，避免旧画面排队。
 
 新增 LUT 来自 `ColorStyleKit-iPhone-20261108.zip`，保留 65³、red-fastest Float32 RGBA 和四面体插值，文件名含版本 `colorstyle_20261108_`。完整 SHA 校验通过后加载；新配方通过 JSON 配置，旧配方/原图/拍摄快照和 Metal 显示方向边界不变。详见 [接入合同与验证](docs/colorstyle/README.md)。
+
+## 13 项调色（2026-11-08）
+
+取景与回看增加「风格 / 调色」切换，调色提供13项选择与单滑杆；重置只清除这13项。参数写入现有tweaks命名空间，原图与拍摄快照不变。阶段1系统预览期间，取景调色暂不可用，回看与演示可用。来源、实现与跨GPU精度界限见 [13项接入说明](docs/color13/README.md)。核心38项、iOS模拟器52项通过，不代表真机实时性能与大图导出已验收。
 
 ## 用 Xcode 跑真机
 
@@ -145,8 +151,9 @@ xcodebuild -project OKMoment.xcodeproj -scheme OKMoment \
 
 代码仓库：[KhyronLu/ok-moment](https://github.com/KhyronLu/ok-moment)（私有，访问需要相应权限）。
 
-### 方向兼容复测与焦距循环（2026-11-08）
 
-四方向日志显示旧preview角由90降为0后保持，而capture角依次变化为180/270/0，renderer准确收到0。iOS27的UIRequiresFullScreen离散缩放与固定portrait窗口下，改用实际windowScene.effectiveGeometry.interfaceOrientation向系统videoRotationAngleRelative(toDeviceOrientation:)查询预览角；不硬编码90、不把capture角套到preview，照片仍用gravity capture角。旧系统保留原coordinator路径，显示层必须确实连到当前window.layer。此为有证据的兼容候选，尚待本次真机四方向反馈。[Apple TN3192](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key)描述此模式；[相似开发者报告](https://developer.apple.com/forums/thread/850056)不是Apple已确认根因。
+## 新增 13 项调色（阶段1原生预览暂不显示效果）
 
-本次41项模拟器测试、签名构建/校验/安装通过，真实主摄nominal=26mm，35/50mm分别约1.346×/1.923×。取景屏幕比例另有居中裁切，毫米标签指主摄名义等效焦距。13项新调色包正在移植，尚未包含在这次上机版本。
+取景/回看增加“风格 / 调色”切换；调色横向选择曝光、鲜明、高光、阴影、对比度、亮度、黑点、饱和度、自然饱和度、色温、色调、锐度、清晰度，再拖同一滑杆。“清空调色”只清13项；“恢复拍摄时参数”恢复整个capturedStack。阶段1只显示原生相机，所以取景调色入口暂禁用；回看和演示模式可以验证这套算法，待方向通过再开实时Metal。
+
+参数用原EditStack.tweaks里的`paji13.*`保存，11颜色项p=0.5中性、锐度/清晰度p=0，原键与旧记录含义不变。共用Metal多pass在recipe/个人beauty/旧tweaks之后执行，从固定原图或当前帧重算。实现、来源、跨GPU精度边界见[13项调色接入说明](docs/color13/README.md)。不宣称与原厂Paji逐像素全等，未新增RAW或云处理。

@@ -7,13 +7,19 @@ struct CameraScreen: View {
     @State private var showingHistory = false
     @State private var showingSettings = false
     @State private var adjustment: LiveAdjustment = .strength
+    @State private var showsColorAdjustments = false
+    private var nativeDiagnosticPreview: Bool {
+        // Stage 1 is the default, including cold launch without debug arguments.
+        // Re-enable the filtered path only AFTER portrait native preview is verified.
+        CameraController.usesNativePreview
+    }
 
     var body: some View {
         GeometryReader { geometry in
             let previewSize = CGSize(width: geometry.size.width,
                 height: geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom)
                 VStack(spacing: 0) {
-                    Text(model.isDemo ? "OK MOMENT · 演示" : "OK MOMENT")
+                    Text(model.isDemo ? "OK MOMENT · 演示" : (nativeDiagnosticPreview ? "阶段 1 · 原生预览" : "OK MOMENT"))
                         .font(.system(.caption2, design: .monospaced).weight(.medium))
                         .tracking(3).padding(.top, 6)
                     Spacer()
@@ -34,9 +40,20 @@ struct CameraScreen: View {
                     }
                     VStack(spacing: 12) {
                         RecipeStrip(recipes: model.recipes, selectedID: model.selectedRecipe.id, select: model.select)
-                            .disabled(model.busy)
-                        liveAdjustments
-                            .disabled(model.busy || model.recipes.isEmpty)
+                            .disabled(model.busy || (nativeDiagnosticPreview && !model.isDemo))
+                        VStack(spacing: 4) {
+                            HStack(spacing: 6) {
+                                adjustmentTab("风格", color: false)
+                                adjustmentTab("调色", color: true)
+                                Spacer()
+                            }.padding(.horizontal, 23)
+                            if showsColorAdjustments {
+                                ColorAdjustmentControls(stack: model.stack,
+                                    onChange: model.setPajiAdjustment,
+                                    onReset: model.resetPajiAdjustments)
+                                    .padding(.horizontal, 23)
+                            } else { liveAdjustments }
+                        }.disabled(model.busy || model.recipes.isEmpty || (nativeDiagnosticPreview && !model.isDemo))
                         HStack {
                             Button {
                                 if let latest = model.records.first { model.reviewing = latest }
@@ -84,14 +101,14 @@ struct CameraScreen: View {
                         if model.isDemo, let image = model.demoImage {
                             Image(uiImage: image).resizable().scaledToFill()
                                 .frame(width: previewSize.width, height: previewSize.height).clipped()
+                        } else if nativeDiagnosticPreview {
+                            NativeCameraPreview(session: camera.session, isRunning: camera.isRunning)
                         } else {
                             FilteredCameraPreview(frames: model.frames,
                                 isActive: camera.isRunning && camera.isRotationReady
                                     && scenePhase == .active && model.reviewing == nil
                                     && !showingHistory && !showingSettings,
-                                onPreviewLayer: { layer, orientation in
-                                    camera.setPreviewLayer(layer, interfaceOrientation: orientation)
-                                })
+                                onPreviewLayer: camera.setPreviewLayer)
                         }
                         LinearGradient(colors: [.black.opacity(0.32), .clear, .clear, .black.opacity(0.25)],
                             startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
@@ -103,6 +120,12 @@ struct CameraScreen: View {
         .foregroundStyle(.white)
         .tint(CameraPalette.accent)
         .task {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
+                print("OK_PREVIEW_MODE native=\(nativeDiagnosticPreview) demo=\(model.isDemo)")
+                fflush(stdout)
+            }
+            #endif
             camera.onFrame = { [frames = model.frames] buffer in frames.updateFrame(buffer) }
             camera.onPreviewRotation = { [frames = model.frames] angle in frames.updatePreviewRotation(angle) }
             if !model.isDemo { camera.start() }
@@ -167,7 +190,8 @@ struct CameraScreen: View {
                         .background(selected ? Color.white.opacity(0.16) : Color.clear, in: Capsule())
                 }.buttonStyle(.plain)
                     .accessibilityLabel(option.isUltraWide ? "超广角，\(option.title)" : "\(option.title)倍率")
-                    .accessibilityHint(option.isMainCamera ? "轻点循环切换一倍、35毫米、50毫米裁切" : "")
+                    .accessibilityHint(option.isMainCamera && camera.mainCameraZoomOptions.count > 1
+                        ? "轻点切换下一个主摄裁切档位" : "")
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
@@ -203,6 +227,16 @@ struct CameraScreen: View {
             ParameterSlider(title: adjustment.rawValue, value: liveValue, range: adjustment.range)
                 .accessibilityHint("拖动时实时更新取景效果")
         }.padding(.horizontal, 23)
+    }
+
+    private func adjustmentTab(_ title: String, color: Bool) -> some View {
+        Button { showsColorAdjustments = color } label: {
+            Text(title).font(.caption.weight(.semibold))
+                .padding(.horizontal, 16).frame(minHeight: 44)
+                .foregroundStyle(showsColorAdjustments == color ? CameraPalette.accent : .white.opacity(0.6))
+                .background(showsColorAdjustments == color ? Color.white.opacity(0.1) : .clear, in: Capsule())
+        }.buttonStyle(.plain)
+            .accessibilityAddTraits(showsColorAdjustments == color ? .isSelected : [])
     }
 
     private var liveValue: Binding<Float> {

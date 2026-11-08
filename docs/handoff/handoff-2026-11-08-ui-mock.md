@@ -74,3 +74,11 @@ BUG-005保持开放，用户“只有竖屏是对的”是最新方向结论。�
 用户已转完四方向。旧日志确认preview90→0后不恢复，capture180/270/0继续更新、renderer准确传0。TN3192/论坛850056与当前portrait+UIRequiresFullScreen离散窗口模式相符；不是Metal翻转根因确认。现在iOS27+该模式按实际windowScene方向向系统查询静态sensor角；旧iOS和照片gravity不改。新日志 `/tmp/okmoment-window-angle-console.log` 读到preview90/horizonPreview0/capture0，真实界面变化时preview也更新。41项模拟器测试通过，签名build/校验/install/启动成功（日志同前缀），已询问用户再次四方向确认，未获验收。
 
 用户追加1×→35mm→50mm→1×循环及0.5去“广角”字样已实现/上机；物理主摄nominal26mm，raw2/2.6923/3.8462，2×仍raw4；旧系统缺nominal不伪造焦距。13项ZIP已安全检查SHA并开始完整Metal移植，尚未接入该安装包。pipeline负责参数/GPU，storage负责golden测试，basic_memory负责回看/共享控件，我负责取景/工程/验证，避免文件冲突。
+
+## 最新交接：Portrait阶段1已安装，旧方向策略停止（2026-11-08）
+
+最新用户约束优先于上文历史：只Portrait/后置/当前屏幕，不再测四方向。CameraController.usesNativePreview=true，session不添加VideoDataOutput；NativeCameraPreview等isRunning且完整layer祖先链到window后创建coordinator，只写previewLayer.connection原始preview角。移除UIRequiresFullScreen、effectiveGeometry、iOS27方向分支，未启用横屏UI。Stage1实时滤镜/快门禁用，回看可用。
+
+签名build/codesign/install成功，日志/tmp/okmoment-portrait-stage1-{device.log,install.json}。自动启动Locked，已请用户解锁打开，顶部应见“阶段 1 · 原生预览”，只确认竖持文本正向且不镜像。收到成功反馈前不得启用Stage2。Stage2须删除现有未启用FilteredCameraPreview/FrameStore/ImagePipeline动态角链，改video/photo connection90，禁止另加旋转。
+
+13项Metal移植/UI/模型和zoom ramp已合入，38核心/52模拟器通过；详见docs/color13精度审计，不声称逐像素全等或真机性能通过。用户已确认焦距循环，ramp手感未确认。工作区pbxproj个人签名保留；暂存通用工程不能被git add覆盖。远端访问此前失败，未同步。

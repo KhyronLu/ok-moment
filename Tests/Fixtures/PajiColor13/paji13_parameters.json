@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "controls": [
+    {
+      "field": "exposure",
+      "label": "曝光",
+      "legacy_bridge_key": "slider_color_exposure",
+      "ui_min": -100,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0.5
+    },
+    {
+      "field": "brilliance",
+      "label": "鲜明",
+      "legacy_bridge_key": "slider_color_brilliance",
+      "ui_min": -100,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0.5
+    },
+    {
+      "field": "highlights",
+      "label": "高光",
+      "legacy_bridge_key": "slider_color_highlights",
+      "ui_min": -100,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0.5
+    },
+    {
+      "field": "shadows",
+      "label": "阴影",
+      "legacy_bridge_key": "slider_color_shadows",
+      "ui_min": -100,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0.5
+    },
+    {
+      "field": "contrast",
+      "label": "对比度",
+      "legacy_bridge_key": "slider_color_contrast",
+      "ui_min": -100,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0.5
+    },
+    {
+      "field": "brightness",
+      "label": "亮度",
+      "legacy_bridge_key": "slider_color_brightness",
+      "ui_min": -100,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0.5
+    },
+    {
+      "field": "blackPoint",
+      "label": "黑点",
+      "legacy_bridge_key": "slider_color_black_point",
+      "ui_min": -100,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0.5
+    },
+    {
+      "field": "saturation",
+      "label": "饱和度",
+      "legacy_bridge_key": "slider_color_saturation",
+      "ui_min": -100,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0.5
+    },
+    {
+      "field": "vibrance",
+      "label": "自然饱和度",
+      "legacy_bridge_key": "slider_color_vibrance",
+      "ui_min": -100,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0.5
+    },
+    {
+      "field": "warmth",
+      "label": "色温",
+      "legacy_bridge_key": "slider_color_temperature",
+      "ui_min": -100,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0.5
+    },
+    {
+      "field": "tint",
+      "label": "色调",
+      "legacy_bridge_key": "slider_color_tint",
+      "ui_min": -100,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0.5
+    },
+    {
+      "field": "sharpness",
+      "label": "锐度",
+      "legacy_bridge_key": "slider_color_sharpness",
+      "ui_min": 0,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0
+    },
+    {
+      "field": "clarity",
+      "label": "清晰度",
+      "legacy_bridge_key": "slider_color_definition",
+      "ui_min": 0,
+      "ui_max": 100,
+      "p_min": 0,
+      "p_max": 1,
+      "p_neutral": 0
+    }
+  ],
+  "cpu_type": "float32 after validation",
+  "unknown_fields": "reject",
+  "invalid_values": "reject",
+  "omitted_fields": "use neutral",
+  "input_contract": "opaque sRGB RGBA8 orientation up"
+}

@@ -1,0 +1,3192 @@
+[
+  {
+    "values": {},
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "exposure": 0.0
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 3212836864,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1048576000,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "exposure": 0.5
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "exposure": 1.0
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 1065353216,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1082130432,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "brilliance": 0.0
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 3212836864,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "brilliance": 0.5
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "brilliance": 1.0
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 1065353216,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "highlights": 0.0
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 3212836864,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1059793561,
+      1065353215,
+      1073692698,
+      1079615679
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "highlights": 0.5
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "highlights": 1.0
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 1065353216,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1068133044,
+      1065353215,
+      1002431488,
+      3232604785
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "shadows": 0.0
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 3212836864,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "shadows": 0.5
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "shadows": 1.0
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 1065353216,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "contrast": 0.0
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 3212836864,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "contrast": 0.5
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "contrast": 1.0
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 1065353216,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "brightness": 0.0
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 3212836864,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "brightness": 0.5
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "brightness": 1.0
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 1065353216,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "blackPoint": 0.0
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 3212836864,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1064554302,
+      3175287858
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "blackPoint": 0.5
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "blackPoint": 1.0
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 1065353216,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065794722,
+      1029149750
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "saturation": 0.0
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 3212836864,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "saturation": 0.5
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "saturation": 1.0
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 1065353216,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "vibrance": 0.0
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 3212836864,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "vibrance": 0.5
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "vibrance": 1.0
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 1065353216,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "warmth": 0.0
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 3212836864,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "warmth": 0.5
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "warmth": 1.0
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 1065353216,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "tint": 0.0
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 3212836864
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "tint": 0.5
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "tint": 1.0
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 1065353216
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "sharpness": 0.0
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "sharpness": 0.5
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 1059760811,
+    "sharpPadding": 24,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "sharpness": 1.0
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 1062261500,
+    "sharpPadding": 4,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "clarity": 0.0
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 0
+  },
+  {
+    "values": {
+      "clarity": 0.5
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 1065353216
+  },
+  {
+    "values": {
+      "clarity": 1.0
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 0,
+      "brilliance": 0,
+      "highlights": 0,
+      "shadows": 0,
+      "contrast": 0,
+      "brightness": 0,
+      "blackPoint": 0,
+      "saturation": 0,
+      "vibrance": 0,
+      "warmth": 0,
+      "tint": 0
+    },
+    "exposureBits": [
+      1065353216,
+      0
+    ],
+    "highlightBits": [
+      1065353216,
+      1045220557,
+      1065353216,
+      1065353216
+    ],
+    "shadowBits": 1065353216,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 0,
+    "sharpPadding": 0,
+    "definitionBits": 1073741824
+  },
+  {
+    "values": {
+      "exposure": 0.9519087958688119,
+      "brilliance": 0.7013570811123891,
+      "highlights": 0.10189179840650864,
+      "shadows": 0.8876704260394763,
+      "contrast": 0.396604941600316,
+      "brightness": 0.4396815935361462,
+      "blackPoint": 0.20182382857704595,
+      "saturation": 0.44934097951476315,
+      "vibrance": 0.7259482607977306,
+      "warmth": 0.9412559493536564,
+      "tint": 0.7345977852737824,
+      "sharpness": 0.8721947091296746,
+      "clarity": 0.8355218432590247
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 1063739542,
+      "brilliance": 1053700236,
+      "highlights": 3209417942,
+      "shadows": 1061584060,
+      "contrast": 3193159880,
+      "brightness": 3187085424,
+      "blackPoint": 3206064780,
+      "saturation": 3184492504,
+      "vibrance": 1055350524,
+      "warmth": 1063382092,
+      "tint": 1055930984
+    },
+    "exposureBits": [
+      1078648359,
+      3183579567
+    ],
+    "highlightBits": [
+      1061045608,
+      1058515371,
+      1071814628,
+      1078290595
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 1061825513,
+    "sharpPadding": 4,
+    "definitionBits": 1070982338
+  },
+  {
+    "values": {
+      "exposure": 0.5454075633549395,
+      "brilliance": 0.45312030671144743,
+      "highlights": 0.9620983760243824,
+      "shadows": 0.9382683541381938,
+      "contrast": 0.11095155394478917,
+      "brightness": 0.9200084708599647,
+      "blackPoint": 0.8374660048877449,
+      "saturation": 0.5001011489988767,
+      "vibrance": 0.7027616565770343,
+      "warmth": 0.8620865154038079,
+      "tint": 0.7274803317707783,
+      "sharpness": 0.43367049817542613,
+      "clarity": 0.3459784987400689
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 1035599168,
+      "brilliance": 3183477992,
+      "highlights": 1064081448,
+      "shadows": 1063281846,
+      "contrast": 3209113948,
+      "brightness": 1062669146,
+      "blackPoint": 1059899480,
+      "saturation": 961814528,
+      "vibrance": 1053794496,
+      "warmth": 1060725608,
+      "tint": 1055453340
+    },
+    "exposureBits": [
+      1066857306,
+      1025704606
+    ],
+    "highlightBits": [
+      1067919428,
+      1062809679,
+      1034449728,
+      3231135240
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 1059098148,
+    "sharpPadding": 5,
+    "definitionBits": 1060185112
+  },
+  {
+    "values": {
+      "exposure": 0.9089383131218448,
+      "brilliance": 0.36285444248762544,
+      "highlights": 0.2932247395331876,
+      "shadows": 0.545106641304166,
+      "contrast": 0.11350887837202595,
+      "brightness": 0.7749379838459621,
+      "blackPoint": 0.5595994709646555,
+      "saturation": 0.48258966087779076,
+      "vibrance": 0.8872890500874467,
+      "warmth": 0.4324840396866664,
+      "tint": 0.36107581796637644,
+      "sharpness": 0.8489557396068054,
+      "clarity": 0.7156927927041711
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 1062297692,
+      "brilliance": 3196874722,
+      "highlights": 3201547492,
+      "shadows": 1035518400,
+      "contrast": 3209028138,
+      "brightness": 1057801388,
+      "blackPoint": 1039408784,
+      "saturation": 3171852320,
+      "vibrance": 1061571264,
+      "warmth": 3188344272,
+      "tint": 3196994084
+    },
+    "exposureBits": [
+      1078632952,
+      1016763713
+    ],
+    "highlightBits": [
+      1063813813,
+      1045220557,
+      1067662320,
+      1073394372
+    ],
+    "shadowBits": 1062899870,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 1061737085,
+    "sharpPadding": 7,
+    "definitionBits": 1068971941
+  },
+  {
+    "values": {
+      "exposure": 0.839072417947188,
+      "brilliance": 0.7630168028675307,
+      "highlights": 0.7246977032580344,
+      "shadows": 0.3420832663935721,
+      "contrast": 0.13268337751530168,
+      "brightness": 0.8138939820246788,
+      "blackPoint": 0.07118839753294537,
+      "saturation": 0.7941428649895104,
+      "vibrance": 0.24392873515107438,
+      "warmth": 0.1037095565960916,
+      "tint": 0.8976082990548533,
+      "sharpness": 0.7156689033190948,
+      "clarity": 0.16321105683380632
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 1059953382,
+      "brilliance": 1057401380,
+      "highlights": 1055266600,
+      "shadows": 3198268652,
+      "contrast": 3208384748,
+      "brightness": 1059108534,
+      "blackPoint": 3210448178,
+      "saturation": 1058445796,
+      "vibrance": 3204651974,
+      "warmth": 3209356949,
+      "tint": 1061917520
+    },
+    "exposureBits": [
+      1075029402,
+      3184171459
+    ],
+    "highlightBits": [
+      1066244339,
+      1045220557,
+      1060006478,
+      3204201848
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 1061156355,
+    "sharpPadding": 24,
+    "definitionBits": 1051140301
+  },
+  {
+    "values": {
+      "exposure": 0.31327447971695976,
+      "brilliance": 0.5187598535370757,
+      "highlights": 0.3786643046854904,
+      "shadows": 0.272423518609757,
+      "contrast": 0.733303432478111,
+      "brightness": 0.15294880932045318,
+      "blackPoint": 0.8167198446089934,
+      "saturation": 0.2187214266139057,
+      "vibrance": 0.4411173445279307,
+      "warmth": 0.11276001675087066,
+      "tint": 0.00612051808328018,
+      "sharpness": 0.9505602030810535,
+      "clarity": 0.8095751504955979
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 3200201978,
+      "brilliance": 1025093184,
+      "highlights": 3195567832,
+      "shadows": 3202943440,
+      "contrast": 1055844120,
+      "brightness": 3207704754,
+      "blackPoint": 1059203354,
+      "saturation": 3205497791,
+      "vibrance": 3186700016,
+      "warmth": 3209053266,
+      "tint": 3212631493
+    },
+    "exposureBits": [
+      1058765541,
+      1016960095
+    ],
+    "highlightBits": [
+      1064783092,
+      1045220557,
+      1066208402,
+      1068603510
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 1062101990,
+    "sharpPadding": 4,
+    "definitionBits": 1070547025
+  },
+  {
+    "values": {
+      "exposure": 0.1309000193010702,
+      "brilliance": 0.8796650706180462,
+      "highlights": 0.5857704319976654,
+      "shadows": 0.10729797228650839,
+      "contrast": 0.597556110350606,
+      "brightness": 0.5031665381295451,
+      "blackPoint": 0.20808279818238262,
+      "saturation": 0.1396358207516697,
+      "vibrance": 0.22400691293367614,
+      "warmth": 0.2236509188314585,
+      "tint": 0.6446693741622976,
+      "sharpness": 0.7304821272179101,
+      "clarity": 0.9746124235791748
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 3208444588,
+      "brilliance": 1061315446,
+      "highlights": 1043310696,
+      "shadows": 3209236542,
+      "contrast": 1044892544,
+      "brightness": 1003456000,
+      "blackPoint": 3205854764,
+      "saturation": 3208151464,
+      "vibrance": 3205320440,
+      "warmth": 3205332384,
+      "tint": 1049895988
+    },
+    "exposureBits": [
+      1052121137,
+      3156875730
+    ],
+    "highlightBits": [
+      1065498456,
+      1045220557,
+      1064481776,
+      1061775878
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 1061228193,
+    "sharpPadding": 5,
+    "definitionBits": 1073315891
+  },
+  {
+    "values": {
+      "exposure": 0.8088718839368045,
+      "brilliance": 0.2978154479652626,
+      "highlights": 0.10324824698788304,
+      "shadows": 0.340937286454967,
+      "contrast": 0.42212731026946315,
+      "brightness": 0.4204150265501736,
+      "blackPoint": 0.41468886601238586,
+      "saturation": 0.7225568483435609,
+      "vibrance": 0.9721527470161053,
+      "warmth": 0.275056262986915,
+      "tint": 0.22721140467078538,
+      "sharpness": 0.47520281873852555,
+      "clarity": 0.275543076968668
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 1058940020,
+      "brilliance": 3201239416,
+      "highlights": 3209372428,
+      "shadows": 3198345558,
+      "contrast": 3189734328,
+      "brightness": 3189964148,
+      "blackPoint": 3190732700,
+      "saturation": 1055122928,
+      "vibrance": 1064418818,
+      "warmth": 3202766758,
+      "tint": 3205212914
+    },
+    "exposureBits": [
+      1075034685,
+      3164688604
+    ],
+    "highlightBits": [
+      1061064305,
+      1058424343,
+      1071786582,
+      1078267514
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 1059533702,
+    "sharpPadding": 7,
+    "definitionBits": 1057821691
+  },
+  {
+    "values": {
+      "exposure": 0.17628771464305248,
+      "brilliance": 0.383683905402061,
+      "highlights": 0.6401703483664567,
+      "shadows": 0.13585617716111886,
+      "contrast": 0.9369663088488237,
+      "brightness": 0.7263261273816977,
+      "blackPoint": 0.05482222575376694,
+      "saturation": 0.9191776752052495,
+      "vibrance": 0.7616198694620884,
+      "warmth": 0.027075013109061352,
+      "tint": 0.8999237301440545,
+      "sharpness": 0.19288780954374352,
+      "clarity": 0.13658947529980792
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 3206921630,
+      "brilliance": 3194894112,
+      "highlights": 1049594064,
+      "shadows": 3208278287,
+      "contrast": 1063238156,
+      "brightness": 1055375880,
+      "blackPoint": 3210997335,
+      "saturation": 1062641268,
+      "vibrance": 1057354506,
+      "warmth": 3211928377,
+      "tint": 1061995214
+    },
+    "exposureBits": [
+      1053619743,
+      3163684262
+    ],
+    "highlightBits": [
+      1065728758,
+      1045220557,
+      1063099964,
+      1054468792
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 1043315585,
+    "sharpPadding": 24,
+    "definitionBits": 1049353757
+  },
+  {
+    "values": {
+      "exposure": 0.27753994989229436,
+      "brilliance": 0.4317845273897044,
+      "highlights": 0.3091373515102944,
+      "shadows": 0.5956764215737554,
+      "contrast": 0.899219454570498,
+      "brightness": 0.740657048206933,
+      "blackPoint": 0.4555998819678645,
+      "saturation": 0.6498855136962448,
+      "vibrance": 0.18445588219894538,
+      "warmth": 0.7068091845620106,
+      "tint": 0.6729165820011574,
+      "sharpness": 0.9099830019199765,
+      "clarity": 0.628686277884579
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 3202600082,
+      "brilliance": 3188438156,
+      "highlights": 3200479616,
+      "shadows": 1044640256,
+      "contrast": 1061971582,
+      "brightness": 1056337612,
+      "blackPoint": 3182812392,
+      "saturation": 1050246040,
+      "vibrance": 3206647552,
+      "warmth": 1054066120,
+      "tint": 1051791628
+    },
+    "exposureBits": [
+      1057608581,
+      3139217606
+    ],
+    "highlightBits": [
+      1064020102,
+      1045220557,
+      1067352887,
+      1072448039
+    ],
+    "shadowBits": 1057182470,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 1061962764,
+    "sharpPadding": 4,
+    "definitionBits": 1067512213
+  },
+  {
+    "values": {
+      "exposure": 0.28200253422957977,
+      "brilliance": 0.3079227282050332,
+      "highlights": 0.9237949569695942,
+      "shadows": 0.39516787741464254,
+      "contrast": 0.9316347456416693,
+      "brightness": 0.30072986883201525,
+      "blackPoint": 0.9644986349089698,
+      "saturation": 0.9941212093434263,
+      "vibrance": 0.19561061705716476,
+      "warmth": 0.03385891497175586,
+      "tint": 0.23797697569150567,
+      "sharpness": 0.9767273506839155,
+      "clarity": 0.02712604299958432
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 3202300602,
+      "brilliance": 3200561128,
+      "highlights": 1062796200,
+      "shadows": 3193352760,
+      "contrast": 1063059258,
+      "brightness": 3201043832,
+      "blackPoint": 1064161988,
+      "saturation": 1065155956,
+      "vibrance": 3206273261,
+      "warmth": 3211700747,
+      "tint": 3204851682
+    },
+    "exposureBits": [
+      1057981663,
+      1020613496
+    ],
+    "highlightBits": [
+      1067679648,
+      1060239183,
+      1043073280,
+      3229555941
+    ],
+    "shadowBits": 1054827328,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 1062187717,
+    "sharpPadding": 5,
+    "definitionBits": 1029584751
+  },
+  {
+    "values": {
+      "exposure": 0.997453010208813,
+      "brilliance": 0.6005631282723591,
+      "highlights": 0.1232655591842986,
+      "shadows": 0.30701214075238503,
+      "contrast": 0.8509310282943682,
+      "brightness": 0.028494895448862967,
+      "blackPoint": 0.24258049891807565,
+      "saturation": 0.16239637614694125,
+      "vibrance": 0.780417164750099,
+      "warmth": 0.4715528935785914,
+      "tint": 0.44439799381450706,
+      "sharpness": 0.9941656135872284,
+      "clarity": 0.5406531926504099
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 1065267754,
+      "brilliance": 1045296136,
+      "highlights": 3208700758,
+      "shadows": 3200622236,
+      "contrast": 1060351292,
+      "brightness": 3211880734,
+      "blackPoint": 3204697213,
+      "saturation": 3207387746,
+      "vibrance": 1057985238,
+      "warmth": 3177777632,
+      "tint": 3185819376
+    },
+    "exposureBits": [
+      1080467083,
+      3183343757
+    ],
+    "highlightBits": [
+      1061345004,
+      1057081003,
+      1071365534,
+      1077908321
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 1062243212,
+    "sharpPadding": 7,
+    "definitionBits": 1066035263
+  },
+  {
+    "values": {
+      "exposure": 0.350361383542943,
+      "brilliance": 0.28886045440898567,
+      "highlights": 0.4064321518869104,
+      "shadows": 0.2863252347895259,
+      "contrast": 0.8093624088875865,
+      "brightness": 0.6558315767144014,
+      "blackPoint": 0.2899171396735868,
+      "saturation": 0.07605231079099495,
+      "vibrance": 0.8264259164498706,
+      "warmth": 0.5712743186709414,
+      "tint": 0.16370502500901984,
+      "sharpness": 0.35666601157300537,
+      "clarity": 0.047807880291315774
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 3197713118,
+      "brilliance": 3201840376,
+      "highlights": 3191840896,
+      "shadows": 3202010510,
+      "contrast": 1058956480,
+      "brightness": 1050645072,
+      "blackPoint": 3201769462,
+      "saturation": 3210284972,
+      "vibrance": 1059529036,
+      "warmth": 1041365064,
+      "tint": 3207343835
+    },
+    "exposureBits": [
+      1059504309,
+      3160421443
+    ],
+    "highlightBits": [
+      1065008799,
+      1045220557,
+      1065869842,
+      1067356950
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 1057998326,
+    "sharpPadding": 24,
+    "definitionBits": 1036243506
+  },
+  {
+    "values": {
+      "exposure": 0.9591765034095058,
+      "brilliance": 0.47201893982157783,
+      "highlights": 0.7709153790929685,
+      "shadows": 0.8861324393155174,
+      "contrast": 0.06247358398493774,
+      "brightness": 0.3776720415233472,
+      "blackPoint": 0.20896890673588253,
+      "saturation": 0.13772452653669887,
+      "vibrance": 0.5280369341742722,
+      "warmth": 0.3478981026629191,
+      "tint": 0.43268989027857807,
+      "sharpness": 0.39614142443684563,
+      "clarity": 0.8913429980446178
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 1063983406,
+      "brilliance": 3177527440,
+      "highlights": 1057666412,
+      "shadows": 1061532454,
+      "contrast": 3210740598,
+      "brightness": 3195701012,
+      "blackPoint": 3205825031,
+      "saturation": 3208215596,
+      "vibrance": 1030073792,
+      "warmth": 3197878426,
+      "tint": 3188316640
+    },
+    "exposureBits": [
+      1078924232,
+      3183532504
+    ],
+    "highlightBits": [
+      1066575966,
+      1045220557,
+      1058016716,
+      3214263939
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 1058623595,
+    "sharpPadding": 4,
+    "definitionBits": 1071918862
+  },
+  {
+    "values": {
+      "exposure": 0.27108060452625726,
+      "brilliance": 0.06705015143891568,
+      "highlights": 0.18907938268168367,
+      "shadows": 0.3270947298290192,
+      "contrast": 0.859455494372773,
+      "brightness": 0.0948784190746198,
+      "blackPoint": 0.037352634332646684,
+      "saturation": 0.5987375652026642,
+      "vibrance": 0.8729512690295721,
+      "warmth": 0.2500190108718352,
+      "tint": 0.7309146820560882,
+      "sharpness": 0.2499912982605279,
+      "clarity": 0.9026234085295689
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 3203033560,
+      "brilliance": 3210587034,
+      "highlights": 3206492412,
+      "shadows": 3199274516,
+      "contrast": 1060637324,
+      "brightness": 3209653272,
+      "blackPoint": 3211583518,
+      "saturation": 1045051112,
+      "vibrance": 1061090168,
+      "warmth": 3204446980,
+      "tint": 1055683812
+    },
+    "exposureBits": [
+      1057256626,
+      3166968028
+    ],
+    "highlightBits": [
+      1062311823,
+      1048152029,
+      1069915306,
+      1076476894
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 1051370681,
+    "sharpPadding": 5,
+    "definitionBits": 1072108116
+  },
+  {
+    "values": {
+      "exposure": 0.0555932296591809,
+      "brilliance": 0.8644244038874731,
+      "highlights": 0.8088373750244161,
+      "shadows": 0.29947766825498656,
+      "contrast": 0.5120156401701504,
+      "brightness": 0.40485018843550347,
+      "blackPoint": 0.7520058706868692,
+      "saturation": 0.296645565767762,
+      "vibrance": 0.4372183505576013,
+      "warmth": 0.049110672931681254,
+      "tint": 0.2747857610078682,
+      "sharpness": 0.8284826938169255,
+      "clarity": 0.1251592725802032
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 3210971465,
+      "brilliance": 1060804054,
+      "highlights": 1058938862,
+      "shadows": 3201127866,
+      "contrast": 1019534656,
+      "brightness": 3192053224,
+      "blackPoint": 1057031914,
+      "saturation": 3201317926,
+      "vibrance": 3187708844,
+      "warmth": 3211188983,
+      "tint": 3202784912
+    },
+    "exposureBits": [
+      1050046433,
+      1005756776
+    ],
+    "highlightBits": [
+      1066858338,
+      1047592813,
+      1055680360,
+      3219589653
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 1061656422,
+    "sharpPadding": 7,
+    "definitionBits": 1048586689
+  },
+  {
+    "values": {
+      "exposure": 0.15912893058318944,
+      "brilliance": 0.9573711603007489,
+      "highlights": 0.05303424422914771,
+      "shadows": 0.7136975550852388,
+      "contrast": 0.6452198412236331,
+      "brightness": 0.031145540005409034,
+      "blackPoint": 0.7811746355014644,
+      "saturation": 0.06957606492452373,
+      "vibrance": 0.2595085785076814,
+      "warmth": 0.8214665154466523,
+      "tint": 0.8340373255841683,
+      "sharpness": 0.545441690831431,
+      "clarity": 0.804838442661599
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 3207497383,
+      "brilliance": 1063922830,
+      "highlights": 3211057330,
+      "shadows": 1054528392,
+      "contrast": 1049932932,
+      "brightness": 3211791793,
+      "blackPoint": 1058010656,
+      "saturation": 3210502279,
+      "vibrance": 3203810146,
+      "warmth": 1059362626,
+      "tint": 1059784432
+    },
+    "exposureBits": [
+      1053372149,
+      1010107454
+    ],
+    "highlightBits": [
+      1060404816,
+      1061794147,
+      1072775816,
+      1079021103
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 1060128791,
+    "sharpPadding": 24,
+    "definitionBits": 1070467556
+  },
+  {
+    "values": {
+      "exposure": 0.9219303342769337,
+      "brilliance": 0.05110681325037203,
+      "highlights": 0.927650794443386,
+      "shadows": 0.9109859181429478,
+      "contrast": 0.8079893219969687,
+      "brightness": 0.2902317667429789,
+      "blackPoint": 0.557302281394874,
+      "saturation": 0.5184555133418526,
+      "vibrance": 0.5561649755815822,
+      "warmth": 0.8312526714404471,
+      "tint": 0.8432543007260629,
+      "sharpness": 0.6826080757129132,
+      "clarity": 0.8526413955287688
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 1062733632,
+      "brilliance": 3211122004,
+      "highlights": 1062925580,
+      "shadows": 1062366400,
+      "contrast": 1058910406,
+      "brightness": 3201748348,
+      "blackPoint": 1038792144,
+      "saturation": 1024929792,
+      "vibrance": 1038486848,
+      "warmth": 1059690996,
+      "tint": 1060093704
+    },
+    "exposureBits": [
+      1079119177,
+      1016729871
+    ],
+    "highlightBits": [
+      1067704789,
+      1060497943,
+      1042469896,
+      3229742750
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 1060987921,
+    "sharpPadding": 4,
+    "definitionBits": 1071269557
+  },
+  {
+    "values": {
+      "exposure": 0.15479170355696792,
+      "brilliance": 0.7831962080541488,
+      "highlights": 0.15447425518906222,
+      "shadows": 0.5693921659409342,
+      "contrast": 0.857705053543455,
+      "brightness": 0.5279515514343551,
+      "blackPoint": 0.708118865257128,
+      "saturation": 0.999837451663064,
+      "vibrance": 0.7991728666078641,
+      "warmth": 0.2137249725386926,
+      "tint": 0.16591227568801614,
+      "sharpness": 0.6662698376215453,
+      "clarity": 0.3659167044751236
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 3207642916,
+      "brilliance": 1058078488,
+      "highlights": 3207653568,
+      "shadows": 1041112440,
+      "contrast": 1060578590,
+      "brightness": 1030027936,
+      "blackPoint": 1054154012,
+      "saturation": 1065347762,
+      "vibrance": 1058614576,
+      "warmth": 3205665444,
+      "tint": 3207269772
+    },
+    "exposureBits": [
+      1053175993,
+      1006894505
+    ],
+    "highlightBits": [
+      1061797407,
+      1053008638,
+      1070686930,
+      1077277410
+    ],
+    "shadowBits": 1060465901,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 1060900163,
+    "sharpPadding": 5,
+    "definitionBits": 1060854127
+  },
+  {
+    "values": {
+      "exposure": 0.985021747276139,
+      "brilliance": 0.6607221398219489,
+      "highlights": 0.4764714984834909,
+      "shadows": 0.12129653211065727,
+      "contrast": 0.5060873796482948,
+      "brightness": 0.5376068798274761,
+      "blackPoint": 0.051121258218708165,
+      "saturation": 0.7805558713118443,
+      "vibrance": 0.31206320438121005,
+      "warmth": 0.39201601050500123,
+      "tint": 0.1610323072573665,
+      "sharpness": 0.5558722495385463,
+      "clarity": 0.15914121607846277
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 1064850630,
+      "brilliance": 1050973272,
+      "highlights": 3175136992,
+      "shadows": 3208766828,
+      "contrast": 1011316864,
+      "brightness": 1033505200,
+      "blackPoint": 3211121519,
+      "saturation": 1057989892,
+      "vibrance": 3200283264,
+      "warmth": 3193775796,
+      "tint": 3207433516
+    },
+    "exposureBits": [
+      1079083038,
+      3189143272
+    ],
+    "highlightBits": [
+      1065330959,
+      1045220557,
+      1065386602,
+      1065486492
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 1060205931,
+    "sharpPadding": 7,
+    "definitionBits": 1050867178
+  },
+  {
+    "values": {
+      "exposure": 0.7433067500185175,
+      "brilliance": 0.7265394995765082,
+      "highlights": 0.43199433937469933,
+      "shadows": 0.7362726483707489,
+      "contrast": 0.964133142973923,
+      "brightness": 0.807409150260346,
+      "blackPoint": 0.09448058289656025,
+      "saturation": 0.22011898898182114,
+      "vibrance": 0.3251194054747517,
+      "warmth": 0.8782306851049615,
+      "tint": 0.8725762328508325,
+      "sharpness": 0.4134390747153698,
+      "clarity": 0.30510997571633325
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 1056515432,
+      "brilliance": 1055390200,
+      "highlights": 3188409996,
+      "shadows": 1056043380,
+      "contrast": 1064149724,
+      "brightness": 1058890940,
+      "blackPoint": 3209666622,
+      "saturation": 3205450896,
+      "vibrance": 3199407078,
+      "warmth": 1061267316,
+      "tint": 1061077584
+    },
+    "exposureBits": [
+      1072218913,
+      3180791291
+    ],
+    "highlightBits": [
+      1065169276,
+      1045220557,
+      1065629126,
+      1066438838
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 1058853883,
+    "sharpPadding": 24,
+    "definitionBits": 1058813792
+  },
+  {
+    "values": {
+      "exposure": 0.6475588723000638,
+      "brilliance": 0.5087320032674607,
+      "highlights": 0.4349767370578612,
+      "shadows": 0.8860105799476005,
+      "contrast": 0.6881628719495125,
+      "brightness": 0.6692011746875365,
+      "blackPoint": 0.49177187657779087,
+      "saturation": 0.9627769498556377,
+      "vibrance": 0.7775393950873921,
+      "warmth": 0.9657734488415287,
+      "tint": 0.7108061303781348,
+      "sharpness": 0.42933409618063423,
+      "clarity": 0.44205822336333855
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 1050089900,
+      "brilliance": 1016008896,
+      "highlights": 3188009708,
+      "shadows": 1061528366,
+      "contrast": 1052814788,
+      "brightness": 1051542292,
+      "blackPoint": 3162951488,
+      "saturation": 1064104218,
+      "vibrance": 1057888676,
+      "warmth": 1064204764,
+      "tint": 1054334352
+    },
+    "exposureBits": [
+      1069577969,
+      3131189687
+    ],
+    "highlightBits": [
+      1065184878,
+      1045220557,
+      1065605723,
+      1066348144
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 1059047821,
+    "sharpPadding": 4,
+    "definitionBits": 1063409013
+  },
+  {
+    "values": {
+      "exposure": 0.6865002642137473,
+      "brilliance": 0.9940747305590312,
+      "highlights": 0.42155315929766335,
+      "shadows": 0.904653869259801,
+      "contrast": 0.9308330979116797,
+      "brightness": 0.7987857139372765,
+      "blackPoint": 0.5410992446674225,
+      "saturation": 0.5784035778389054,
+      "vibrance": 0.5989108708411102,
+      "warmth": 0.4290171946562398,
+      "tint": 0.27981893248348166,
+      "sharpness": 0.5667643296547877,
+      "clarity": 0.7449480395289332
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 1052703212,
+      "brilliance": 1065154396,
+      "highlights": 3189811388,
+      "shadows": 1062153930,
+      "contrast": 1063032360,
+      "brightness": 1058601584,
+      "blackPoint": 1034442672,
+      "saturation": 1042321936,
+      "vibrance": 1045074376,
+      "warmth": 3188809584,
+      "tint": 3202447142
+    },
+    "exposureBits": [
+      1071131105,
+      1004760894
+    ],
+    "highlightBits": [
+      1065109449,
+      1045220557,
+      1065718866,
+      1066784249
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 1060283951,
+    "sharpPadding": 5,
+    "definitionBits": 1069462762
+  },
+  {
+    "values": {
+      "exposure": 0.7645837087462523,
+      "brilliance": 0.3610182826860864,
+      "highlights": 0.9579592943053005,
+      "shadows": 0.9289770442442501,
+      "contrast": 0.9238806893091869,
+      "brightness": 0.9268607923580424,
+      "blackPoint": 0.725835348059069,
+      "saturation": 0.7277464572170022,
+      "vibrance": 0.5262691910452661,
+      "warmth": 0.11998147984835417,
+      "tint": 0.7861840178586997,
+      "sharpness": 0.49318906604703283,
+      "clarity": 0.5637934262706535
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 1057453956,
+      "brilliance": 3196997946,
+      "highlights": 1063942564,
+      "shadows": 1062970082,
+      "contrast": 1062799076,
+      "brightness": 1062899072,
+      "blackPoint": 1055342944,
+      "saturation": 1055471200,
+      "vibrance": 1029124736,
+      "warmth": 3208810954,
+      "tint": 1058178742
+    },
+    "exposureBits": [
+      1074519041,
+      1028269357
+    ],
+    "highlightBits": [
+      1067894629,
+      1062531911,
+      1035640080,
+      3230970110
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 1059700517,
+    "sharpPadding": 7,
+    "definitionBits": 1066423492
+  },
+  {
+    "values": {
+      "exposure": 0.2742402822507164,
+      "brilliance": 0.3835609768264493,
+      "highlights": 0.9277972582270325,
+      "shadows": 0.19953664839529117,
+      "contrast": 0.30120503609920113,
+      "brightness": 0.9707938210018118,
+      "blackPoint": 0.781198943571461,
+      "saturation": 0.5480665250973185,
+      "vibrance": 0.3288576634996858,
+      "warmth": 0.08731828850388001,
+      "tint": 0.5093375179113905,
+      "sharpness": 0.18976099680796554,
+      "clarity": 0.4025925745179124
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 3202821518,
+      "brilliance": 3194910612,
+      "highlights": 1062930494,
+      "shadows": 3206141525,
+      "contrast": 3201011944,
+      "brightness": 1064373220,
+      "blackPoint": 1058011470,
+      "saturation": 1036312928,
+      "vibrance": 3199156208,
+      "warmth": 3209906948,
+      "tint": 1016659072
+    },
+    "exposureBits": [
+      1057684741,
+      1014637107
+    ],
+    "highlightBits": [
+      1067705739,
+      1060507771,
+      1042447096,
+      3229748734
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 1042964178,
+    "sharpPadding": 24,
+    "definitionBits": 1062084765
+  },
+  {
+    "values": {
+      "exposure": 0.6657681148620034,
+      "brilliance": 0.22698563316386344,
+      "highlights": 0.4054742229733955,
+      "shadows": 0.219347303093533,
+      "contrast": 0.5444158627707393,
+      "brightness": 0.2477079068654866,
+      "blackPoint": 0.2439149387788221,
+      "saturation": 0.998739434980685,
+      "vibrance": 0.535450204737716,
+      "warmth": 0.9205768139057778,
+      "tint": 0.5743597630697173,
+      "sharpness": 0.7597267742227655,
+      "clarity": 0.02581608609169983
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 1051311900,
+      "brilliance": 3205220490,
+      "highlights": 3191969468,
+      "shadows": 3205476790,
+      "contrast": 1035332976,
+      "brightness": 3204525166,
+      "blackPoint": 3204652437,
+      "saturation": 1065310918,
+      "vibrance": 1032926272,
+      "warmth": 1062688216,
+      "tint": 1041779184
+    },
+    "exposureBits": [
+      1069729928,
+      3172966041
+    ],
+    "highlightBits": [
+      1065001878,
+      1045220557,
+      1065880223,
+      1067395946
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 1061364067,
+    "sharpPadding": 4,
+    "definitionBits": 1028881474
+  },
+  {
+    "values": {
+      "exposure": 0.7666434312771123,
+      "brilliance": 0.6582051513825709,
+      "highlights": 0.5182339055629984,
+      "shadows": 0.029691046492230755,
+      "contrast": 0.15180860576719268,
+      "brightness": 0.16459655555129027,
+      "blackPoint": 0.5500232979717051,
+      "saturation": 0.512996396674261,
+      "vibrance": 0.7436769903822069,
+      "warmth": 0.5793333736951093,
+      "tint": 0.09078328129363344,
+      "sharpness": 0.6451664289982366,
+      "clarity": 0.8467811681220737
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 1057523068,
+      "brilliance": 1050804360,
+      "highlights": 1024810816,
+      "shadows": 3211840598,
+      "contrast": 3207743012,
+      "brightness": 3207313920,
+      "blackPoint": 1036838208,
+      "saturation": 1020587712,
+      "vibrance": 1056540280,
+      "warmth": 1042446728,
+      "tint": 3209790682
+    },
+    "exposureBits": [
+      1074231003,
+      1009613218
+    ],
+    "highlightBits": [
+      1065359904,
+      1045220557,
+      1065313088,
+      1065192512
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 1060781903,
+    "sharpPadding": 5,
+    "definitionBits": 1071171239
+  },
+  {
+    "values": {
+      "exposure": 0.5517651493349133,
+      "brilliance": 0.26795752797462913,
+      "highlights": 0.500628135998776,
+      "shadows": 0.3336574798862385,
+      "contrast": 0.030874646769226022,
+      "brightness": 0.44159670560851927,
+      "blackPoint": 0.38397452807411414,
+      "saturation": 0.25192302980445547,
+      "vibrance": 0.5234546075675077,
+      "warmth": 0.3122485188252888,
+      "tint": 0.2669105805385493,
+      "sharpness": 0.39459596175436074,
+      "clarity": 0.11971404163115651
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 1037305776,
+      "brilliance": 3203243146,
+      "highlights": 983869440,
+      "shadows": 3198834098,
+      "contrast": 3211800883,
+      "brightness": 3186571336,
+      "blackPoint": 3194855108,
+      "saturation": 3204319204,
+      "vibrance": 1027613664,
+      "warmth": 3200270828,
+      "tint": 3203313406
+    },
+    "exposureBits": [
+      1066519887,
+      3159918794
+    ],
+    "highlightBits": [
+      1065353224,
+      1045220557,
+      1065353168,
+      1065353024
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 1058601917,
+    "sharpPadding": 7,
+    "definitionBits": 1047866531
+  },
+  {
+    "values": {
+      "exposure": 0.3300201512737434,
+      "brilliance": 0.13444701527567127,
+      "highlights": 0.08062117152582582,
+      "shadows": 0.5380273005518441,
+      "contrast": 0.8202565009789384,
+      "brightness": 0.7886866115205269,
+      "blackPoint": 0.7329561023155543,
+      "saturation": 0.5487070531359309,
+      "vibrance": 0.3645615958712515,
+      "warmth": 0.233017257579765,
+      "tint": 0.8114985646566321,
+      "sharpness": 0.6910450759539886,
+      "clarity": 0.5708496656590848
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 3199078194,
+      "brilliance": 3208325571,
+      "highlights": 3210131666,
+      "shadows": 1033618048,
+      "contrast": 1059322024,
+      "brightness": 1058262716,
+      "blackPoint": 1055820812,
+      "saturation": 1036484880,
+      "vibrance": 3196760158,
+      "warmth": 3205018102,
+      "tint": 1059028158
+    },
+    "exposureBits": [
+      1059202868,
+      1014088152
+    ],
+    "highlightBits": [
+      1060758458,
+      1059942819,
+      1072245353,
+      1078632259
+    ],
+    "shadowBits": 1063486293,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 1061032028,
+    "sharpPadding": 24,
+    "definitionBits": 1066541876
+  },
+  {
+    "values": {
+      "exposure": 0.602408336435935,
+      "brilliance": 0.5143147450845407,
+      "highlights": 0.6831280762984309,
+      "shadows": 0.00905171961122575,
+      "contrast": 0.6684842502346772,
+      "brightness": 0.2746544358156523,
+      "blackPoint": 0.16304169023700865,
+      "saturation": 0.31787631649611814,
+      "vibrance": 0.1384072369390611,
+      "warmth": 0.23524623648748888,
+      "tint": 0.5540575050864256,
+      "sharpness": 0.6746110879285137,
+      "clarity": 0.7200307898888013
+    },
+    "width": 385,
+    "height": 257,
+    "uniformBits": {
+      "exposure": 1045543800,
+      "brilliance": 1022003328,
+      "highlights": 1052476908,
+      "shadows": 3212533139,
+      "contrast": 1051494180,
+      "brightness": 3202793724,
+      "blackPoint": 3207366092,
+      "saturation": 3199893154,
+      "vibrance": 3208192688,
+      "warmth": 3204943310,
+      "tint": 1037921120
+    },
+    "exposureBits": [
+      1067630210,
+      3174005578
+    ],
+    "highlightBits": [
+      1065971448,
+      1045220557,
+      1061643824,
+      1012151552
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      1,
+      1
+    ],
+    "sharpAmountBits": 1060945363,
+    "sharpPadding": 4,
+    "definitionBits": 1069044720
+  },
+  {
+    "values": {
+      "exposure": 0.22608577568035104,
+      "brilliance": 0.003607197746417712,
+      "highlights": 0.5989227913333315,
+      "shadows": 0.42440825649636005,
+      "contrast": 0.8800977032256221,
+      "brightness": 0.10527390591274488,
+      "blackPoint": 0.14678223593417905,
+      "saturation": 0.40175741180565594,
+      "vibrance": 0.5150107880818247,
+      "warmth": 0.8520289723147579,
+      "tint": 0.15492782415558415,
+      "sharpness": 0.5868828052998405,
+      "clarity": 0.04843563845807852
+    },
+    "width": 768,
+    "height": 512,
+    "uniformBits": {
+      "exposure": 3205250684,
+      "brilliance": 3212715827,
+      "highlights": 1045075976,
+      "shadows": 3189428184,
+      "contrast": 1061329962,
+      "brightness": 3209304458,
+      "blackPoint": 3207911670,
+      "saturation": 3192468328,
+      "vibrance": 1022750656,
+      "warmth": 1060388132,
+      "tint": 3207638349
+    },
+    "exposureBits": [
+      1055633001,
+      3162845670
+    ],
+    "highlightBits": [
+      1065545176,
+      1045220557,
+      1064201456,
+      1060585610
+    ],
+    "shadowBits": 1059748768,
+    "sharpRadii": [
+      1,
+      1,
+      2
+    ],
+    "sharpAmountBits": 1060421785,
+    "sharpPadding": 5,
+    "definitionBits": 1036412019
+  },
+  {
+    "values": {
+      "exposure": 0.7990467550190515,
+      "brilliance": 0.6517938372066754,
+      "highlights": 0.006868400518273976,
+      "shadows": 0.99814344446079,
+      "contrast": 0.6345517316295364,
+      "brightness": 0.7760016839035497,
+      "blackPoint": 0.058881811184913424,
+      "saturation": 0.04540838639608735,
+      "vibrance": 0.7301317744689769,
+      "warmth": 0.6279155973777256,
+      "tint": 0.2012793368714002,
+      "sharpness": 0.6615979855638376,
+      "clarity": 0.032274781988578805
+    },
+    "width": 901,
+    "height": 1187,
+    "uniformBits": {
+      "exposure": 1058610344,
+      "brilliance": 1050374104,
+      "highlights": 3212606399,
+      "shadows": 1065290920,
+      "contrast": 1049217004,
+      "brightness": 1057837080,
+      "blackPoint": 3210861118,
+      "saturation": 3211313211,
+      "vibrance": 1055631272,
+      "warmth": 1048771664,
+      "tint": 3206083050
+    },
+    "exposureBits": [
+      1074081548,
+      3183214547
+    ],
+    "highlightBits": [
+      1059867293,
+      1064892285,
+      1073582100,
+      1079548907
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      1,
+      2,
+      3
+    ],
+    "sharpAmountBits": 1060874474,
+    "sharpPadding": 7,
+    "definitionBits": 1032073872
+  },
+  {
+    "values": {
+      "exposure": 0.7719175091623387,
+      "brilliance": 0.3308345344044593,
+      "highlights": 0.3051123495833422,
+      "shadows": 0.7190938580817199,
+      "contrast": 0.6053645367842215,
+      "brightness": 0.5294296402973157,
+      "blackPoint": 0.5666920740599775,
+      "saturation": 0.996931965278602,
+      "vibrance": 0.7205194660595687,
+      "warmth": 0.14010170449745674,
+      "tint": 0.6697347043813807,
+      "sharpness": 0.8749022117420001,
+      "clarity": 0.2284617577567023
+    },
+    "width": 3409,
+    "height": 5120,
+    "uniformBits": {
+      "exposure": 1057700038,
+      "brilliance": 3199023542,
+      "highlights": 3200749728,
+      "shadows": 1054890532,
+      "contrast": 1045940576,
+      "brightness": 1030821472,
+      "blackPoint": 1040750040,
+      "saturation": 1065250270,
+      "vibrance": 1054986204,
+      "warmth": 3208135831,
+      "tint": 1051578096
+    },
+    "exposureBits": [
+      1074395559,
+      1013682494
+    ],
+    "highlightBits": [
+      1063968836,
+      1045220557,
+      1067429786,
+      1072686790
+    ],
+    "shadowBits": 0,
+    "sharpRadii": [
+      3,
+      7,
+      13
+    ],
+    "sharpAmountBits": 1061835609,
+    "sharpPadding": 24,
+    "definitionBits": 1055519201
+  }
+]

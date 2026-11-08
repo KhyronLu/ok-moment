@@ -5,7 +5,7 @@ import SwiftUI
 struct FilteredCameraPreview: UIViewRepresentable {
     let frames: FrameStore
     var isActive = true
-    var onPreviewLayer: (CALayer?, UIInterfaceOrientation) -> Void = { _, _ in }
+    var onPreviewLayer: (CALayer?) -> Void = { _ in }
 
     func makeCoordinator() -> Renderer { Renderer(frames: frames) }
 
@@ -42,14 +42,14 @@ struct FilteredCameraPreview: UIViewRepresentable {
     static func dismantleUIView(_ uiView: MTKView, coordinator: Renderer) {
         uiView.isPaused = true
         uiView.delegate = nil
-        (uiView as? PreviewView)?.layerDidAttach?(nil, .unknown)
+        (uiView as? PreviewView)?.layerDidAttach?(nil)
         (uiView as? PreviewView)?.layerDidAttach = nil
     }
 
     /// makeUIView runs before attachment. RotationCoordinator needs the actual
     /// display layer inside a window, including after inner/outer screen changes.
     private final class PreviewView: MTKView {
-        var layerDidAttach: ((CALayer?, UIInterfaceOrientation) -> Void)?
+        var layerDidAttach: ((CALayer?) -> Void)?
         override func didMoveToWindow() {
             super.didMoveToWindow()
             reportAttachment()
@@ -59,17 +59,17 @@ struct FilteredCameraPreview: UIViewRepresentable {
             reportAttachment()
         }
         private func reportAttachment() {
-            guard let window, let scene = window.windowScene else {
-                layerDidAttach?(nil, .unknown)
+            guard let window else {
+                layerDidAttach?(nil)
                 return
             }
             var ancestor: CALayer? = layer
             while let current = ancestor, current !== window.layer { ancestor = current.superlayer }
             guard ancestor === window.layer else {
-                layerDidAttach?(nil, .unknown)
+                layerDidAttach?(nil)
                 return
             }
-            layerDidAttach?(layer, scene.effectiveGeometry.interfaceOrientation)
+            layerDidAttach?(layer)
         }
     }
 
@@ -115,8 +115,7 @@ struct FilteredCameraPreview: UIViewRepresentable {
             var source = CIImage(cvPixelBuffer: frame.pixelBuffer, options: options)
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
-                let interface = view.window?.windowScene?.effectiveGeometry.interfaceOrientation.rawValue ?? 0
-                let geometry = "renderAngle=\(frame.previewRotationAngle) raw=\(source.extent) interface=\(interface) bounds=\(view.bounds) transform=\(view.layer.transform)"
+                let geometry = "renderAngle=\(frame.previewRotationAngle) raw=\(source.extent) bounds=\(view.bounds)"
                 if geometry != lastDiagnosticGeometry {
                     lastDiagnosticGeometry = geometry
                     print("OK_ORIENTATION \(geometry)")

@@ -1,0 +1,755 @@
+{
+  "schema": 1,
+  "status": "reported",
+  "validation_scope": "macOS synthetic regression only; not iPhone validation",
+  "source": "/tmp/okmoment-paji13-three-way-audit.json",
+  "source_sha256": "f62ca315cc841b4b9d4192da8123c5cdc27313400e9c70a293934580e267198e",
+  "recorded_at": "2026-11-08",
+  "host": {
+    "system": "27.2",
+    "architecture": "x86_64"
+  },
+  "interpretation": "Original package goldens are unchanged. Fresh original GLES on this Mac also differs from the package; passing documented bounds does not mean byte-exact equivalence. iPhone acceptance is pending.",
+  "acceptance": {
+    "known_synthetic_cases_only": true,
+    "size": [
+      385,
+      257
+    ],
+    "default_29_cases": {
+      "maximum_code_difference": 1,
+      "maximum_rgb_mae": 0.001,
+      "minimum_exact_pixel_fraction": 0.9997
+    },
+    "synthetic_all13": {
+      "maximum_code_difference": 14,
+      "maximum_rgb_mae": 0.001,
+      "minimum_exact_pixel_fraction": 0.998
+    },
+    "alpha_differences": 0,
+    "cpu_coefficients_neutral_and_restore": "exact",
+    "strict_audit_environment": "PAJI_REQUIRE_EXACT=1"
+  },
+  "cases": [
+    {
+      "id": "synthetic-neutral",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-exposure-0",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-exposure-1",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-brilliance-0",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 3.0319874677851333e-05,
+        "differing_pixels": 9,
+        "exact_pixel_fraction": 0.9999090403759664,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 3.0319874677851333e-05,
+        "differing_pixels": 9,
+        "exact_pixel_fraction": 0.9999090403759664,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 3.3688749642057034e-05,
+        "differing_pixels": 10,
+        "exact_pixel_fraction": 0.9998989337510739,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-brilliance-1",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 2.6950999713645628e-05,
+        "differing_pixels": 8,
+        "exact_pixel_fraction": 0.999919147000859,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 2.0213249785234222e-05,
+        "differing_pixels": 6,
+        "exact_pixel_fraction": 0.9999393602506443,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 2.0213249785234222e-05,
+        "differing_pixels": 6,
+        "exact_pixel_fraction": 0.9999393602506443,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-highlights-0",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 6.737749928411407e-06,
+        "differing_pixels": 2,
+        "exact_pixel_fraction": 0.9999797867502148,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 6.737749928411407e-06,
+        "differing_pixels": 2,
+        "exact_pixel_fraction": 0.9999797867502148,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-highlights-1",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-shadows-0",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-shadows-1",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 3.0319874677851333e-05,
+        "differing_pixels": 8,
+        "exact_pixel_fraction": 0.999919147000859,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 3.0319874677851333e-05,
+        "differing_pixels": 9,
+        "exact_pixel_fraction": 0.9999090403759664,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 2.6950999713645628e-05,
+        "differing_pixels": 7,
+        "exact_pixel_fraction": 0.9999292536257517,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-contrast-0",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 3.3688749642057035e-06,
+        "differing_pixels": 1,
+        "exact_pixel_fraction": 0.9999898933751074,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 3.3688749642057035e-06,
+        "differing_pixels": 1,
+        "exact_pixel_fraction": 0.9999898933751074,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-contrast-1",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 1.0106624892617111e-05,
+        "differing_pixels": 3,
+        "exact_pixel_fraction": 0.9999696801253222,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 1.0106624892617111e-05,
+        "differing_pixels": 3,
+        "exact_pixel_fraction": 0.9999696801253222,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 6.737749928411407e-06,
+        "differing_pixels": 2,
+        "exact_pixel_fraction": 0.9999797867502148,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-brightness-0",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 1.0106624892617111e-05,
+        "differing_pixels": 3,
+        "exact_pixel_fraction": 0.9999696801253222,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 1.3475499856822814e-05,
+        "differing_pixels": 4,
+        "exact_pixel_fraction": 0.9999595735004295,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 3.3688749642057035e-06,
+        "differing_pixels": 1,
+        "exact_pixel_fraction": 0.9999898933751074,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-brightness-1",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-blackPoint-0",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-blackPoint-1",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-saturation-0",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-saturation-1",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-vibrance-0",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 6.737749928411407e-06,
+        "differing_pixels": 2,
+        "exact_pixel_fraction": 0.9999797867502148,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 3.3688749642057035e-06,
+        "differing_pixels": 1,
+        "exact_pixel_fraction": 0.9999898933751074,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 3.3688749642057035e-06,
+        "differing_pixels": 1,
+        "exact_pixel_fraction": 0.9999898933751074,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-vibrance-1",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-warmth-0",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 2.3582124749439923e-05,
+        "differing_pixels": 7,
+        "exact_pixel_fraction": 0.9999292536257517,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 1.0106624892617111e-05,
+        "differing_pixels": 3,
+        "exact_pixel_fraction": 0.9999696801253222,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 2.6950999713645628e-05,
+        "differing_pixels": 8,
+        "exact_pixel_fraction": 0.999919147000859,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-warmth-1",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 2.6950999713645628e-05,
+        "differing_pixels": 8,
+        "exact_pixel_fraction": 0.999919147000859,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 1.3475499856822814e-05,
+        "differing_pixels": 4,
+        "exact_pixel_fraction": 0.9999595735004295,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 2.6950999713645628e-05,
+        "differing_pixels": 8,
+        "exact_pixel_fraction": 0.999919147000859,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-tint-0",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 1.6844374821028517e-05,
+        "differing_pixels": 5,
+        "exact_pixel_fraction": 0.9999494668755369,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 6.737749928411407e-06,
+        "differing_pixels": 2,
+        "exact_pixel_fraction": 0.9999797867502148,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 2.3582124749439923e-05,
+        "differing_pixels": 7,
+        "exact_pixel_fraction": 0.9999292536257517,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-tint-1",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 2.3582124749439923e-05,
+        "differing_pixels": 7,
+        "exact_pixel_fraction": 0.9999292536257517,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 3.3688749642057035e-06,
+        "differing_pixels": 1,
+        "exact_pixel_fraction": 0.9999898933751074,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 2.6950999713645628e-05,
+        "differing_pixels": 8,
+        "exact_pixel_fraction": 0.999919147000859,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-sharpness-0",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-sharpness-1",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 3.3688749642057034e-05,
+        "differing_pixels": 6,
+        "exact_pixel_fraction": 0.9999393602506443,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 3.3688749642057034e-05,
+        "differing_pixels": 6,
+        "exact_pixel_fraction": 0.9999393602506443,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 6.737749928411407e-06,
+        "differing_pixels": 2,
+        "exact_pixel_fraction": 0.9999797867502148,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-clarity-0",
+      "metal_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 0,
+        "rgb_mae": 0.0,
+        "differing_pixels": 0,
+        "exact_pixel_fraction": 1.0,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-clarity-1",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 6.737749928411407e-06,
+        "differing_pixels": 2,
+        "exact_pixel_fraction": 0.9999797867502148,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 6.737749928411407e-06,
+        "differing_pixels": 2,
+        "exact_pixel_fraction": 0.9999797867502148,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 6.737749928411407e-06,
+        "differing_pixels": 2,
+        "exact_pixel_fraction": 0.9999797867502148,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-all13",
+      "metal_vs_package": {
+        "max": 14,
+        "rgb_mae": 0.0007950544915525461,
+        "differing_pixels": 139,
+        "exact_pixel_fraction": 0.9985951791399262,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 14,
+        "rgb_mae": 0.0004985934947024441,
+        "differing_pixels": 78,
+        "exact_pixel_fraction": 0.9992116832583758,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 5,
+        "rgb_mae": 0.0006737749928411407,
+        "differing_pixels": 149,
+        "exact_pixel_fraction": 0.9984941128910001,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-colors11",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 9.432849899775969e-05,
+        "differing_pixels": 28,
+        "exact_pixel_fraction": 0.9997170145030068,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 2.6950999713645628e-05,
+        "differing_pixels": 8,
+        "exact_pixel_fraction": 0.999919147000859,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 8.759074906934829e-05,
+        "differing_pixels": 26,
+        "exact_pixel_fraction": 0.999737227752792,
+        "alpha_differences": 0
+      }
+    },
+    {
+      "id": "synthetic-spatial-both",
+      "metal_vs_package": {
+        "max": 1,
+        "rgb_mae": 6.400862431990837e-05,
+        "differing_pixels": 12,
+        "exact_pixel_fraction": 0.9998787205012886,
+        "alpha_differences": 0
+      },
+      "gles_vs_package": {
+        "max": 1,
+        "rgb_mae": 5.0533124463085555e-05,
+        "differing_pixels": 9,
+        "exact_pixel_fraction": 0.9999090403759664,
+        "alpha_differences": 0
+      },
+      "metal_vs_current_gles": {
+        "max": 1,
+        "rgb_mae": 2.6950999713645628e-05,
+        "differing_pixels": 5,
+        "exact_pixel_fraction": 0.9999494668755369,
+        "alpha_differences": 0
+      }
+    }
+  ]
+}

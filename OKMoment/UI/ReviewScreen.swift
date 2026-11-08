@@ -6,6 +6,7 @@ struct ReviewScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var closing = false
     @State private var confirmDelete = false
+    @State private var showsColorAdjustments = false
 
     init(record: CaptureRecord, store: CaptureStore, capture: CaptureModel) {
         _editor = StateObject(wrappedValue: ReviewModel(record: record, store: store, changed: capture.recordChanged))
@@ -38,11 +39,22 @@ struct ReviewScreen: View {
                                 Text(editor.rendering ? "实时更新中…" : editor.saveStatus)
                                     .multilineTextAlignment(.trailing)
                             }.font(.caption2).foregroundStyle(.secondary).padding(.bottom, 8)
-                            ParameterSlider(title: "强度", value: Binding(
-                                get: { editor.record.stack.recipeStrength }, set: editor.setStrength))
-                            ParameterSlider(title: "色温", value: tweak("warmth"), range: -1...1)
-                            ParameterSlider(title: "颗粒", value: tweak("grain"))
-                            ParameterSlider(title: "褪色", value: tweak("fade"))
+                            HStack(spacing: 6) {
+                                adjustmentTab("风格", color: false)
+                                adjustmentTab("调色", color: true)
+                                Spacer()
+                            }.padding(.bottom, 8)
+                            if showsColorAdjustments {
+                                ColorAdjustmentControls(stack: editor.record.stack,
+                                    onChange: editor.setPajiAdjustment,
+                                    onReset: editor.resetPajiAdjustments)
+                            } else {
+                                ParameterSlider(title: "强度", value: Binding(
+                                    get: { editor.record.stack.recipeStrength }, set: editor.setStrength))
+                                ParameterSlider(title: "风格色温", value: tweak("warmth"), range: -1...1)
+                                ParameterSlider(title: "颗粒", value: tweak("grain"))
+                                ParameterSlider(title: "褪色", value: tweak("fade"))
+                            }
                             Button("恢复拍摄时参数", systemImage: "arrow.uturn.backward") { editor.restore() }
                                 .font(.footnote).foregroundStyle(.secondary).frame(minHeight: 44)
                                 .disabled(editor.record.stack == editor.record.capturedStack)
@@ -112,5 +124,16 @@ struct ReviewScreen: View {
 
     private func tweak(_ key: String) -> Binding<Float> {
         Binding(get: { editor.record.stack.tweaks[key] ?? 0 }, set: { editor.setTweak(key, $0) })
+    }
+
+    private func adjustmentTab(_ title: String, color: Bool) -> some View {
+        Button { showsColorAdjustments = color } label: {
+            Text(title).font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 18).frame(minHeight: 44)
+                .foregroundStyle(showsColorAdjustments == color ? CameraPalette.background : .white)
+                .background(showsColorAdjustments == color ? CameraPalette.accent : CameraPalette.panel,
+                            in: Capsule())
+        }.buttonStyle(.plain)
+            .accessibilityAddTraits(showsColorAdjustments == color ? .isSelected : [])
     }
 }

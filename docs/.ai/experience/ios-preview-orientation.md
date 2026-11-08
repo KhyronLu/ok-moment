@@ -30,3 +30,9 @@ updated: 2026-11-08
 - 2026-11-08：新增折叠内屏反馈与动态角度/冻结构图经验；不覆盖此前历史验收记录。
 
 - 2026-11-08 后续反馈：动态角度补修后用户仍说“只有竖屏是对的”，故BUG-005未关闭。初始preview/capture/render均90°只证明初值传递，不能证明其他物理方向正确。固定portrait界面下preview角不必随capture重力角一起变化；继续记录有效interfaceOrientation和实际渲染角，不凭合成测试反号。
+
+## 最新适用边界：Portrait两阶段（2026-11-08）
+
+上文动态四方向及静态窗口角未获用户验收，仅作历史。用户现锁定Portrait、后摄与当前屏幕，禁止iOS27/fullscreen/effectiveGeometry及内外屏补偿。系统PreviewLayer要等待session运行及真实window挂载后绑定coordinator；先实测，再把视频/照片角集中到connection90并删去CI方向链。isFlipped只管行序，EXIF只解码一次。当前生命周期修改待用户确认，不称为已证实根因。
+
+- 2026-11-08：停止四方向和折叠适配；阶段1已安装但锁屏阻止启动，待竖持确认。

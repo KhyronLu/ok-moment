@@ -77,3 +77,9 @@ description: >
 用户已转完四方向。旧日志确认preview90→0后不恢复，capture180/270/0继续更新、renderer准确传0。TN3192/论坛850056与当前portrait+UIRequiresFullScreen离散窗口模式相符；不是Metal翻转根因确认。现在iOS27+该模式按实际windowScene方向向系统查询静态sensor角；旧iOS和照片gravity不改。新日志 `/tmp/okmoment-window-angle-console.log` 读到preview90/horizonPreview0/capture0，真实界面变化时preview也更新。41项模拟器测试通过，签名build/校验/install/启动成功（日志同前缀），已询问用户再次四方向确认，未获验收。
 
 用户追加1×→35mm→50mm→1×循环及0.5去“广角”字样已实现/上机；物理主摄nominal26mm，raw2/2.6923/3.8462，2×仍raw4；旧系统缺nominal不伪造焦距。13项ZIP已安全检查SHA并开始完整Metal移植，尚未接入该安装包。pipeline负责参数/GPU，storage负责golden测试，basic_memory负责回看/共享控件，我负责取景/工程/验证，避免文件冲突。
+
+## 2026-11-08 BUG-005：停止四方向策略，重新隔离阶段1
+
+静态窗口角和旧原生PreviewLayer仍被用户报告方向错误，不能把问题全部归因为Metal。最新约束仅Portrait；默认系统PreviewLayer，session运行且layer确实挂到window才绑定coordinator；不添加VideoDataOutput，不执行CI/Metal预览。生命周期修改尚未得到真机结果，不能称为已证实根因。最新签名安装成功，但自动启动被Locked拒绝，日志/tmp/okmoment-portrait-stage1-console.log。
+
+13项移植发现shader生成误把ifdef当define，造成局部pass误用nearest；已修成仅实际define选择采样。iOS首次失败来自fixture读取器拒绝不透明noneSkipLast；已接受该布局且仍逐字节检查alpha255。38核心/52模拟器通过；跨GPU差异边界见docs/color13，未修改golden。

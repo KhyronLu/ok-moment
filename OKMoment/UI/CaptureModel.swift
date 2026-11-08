@@ -76,6 +76,24 @@ final class CaptureModel: ObservableObject {
         updateFrames()
     }
 
+    func setPajiAdjustment(_ field: PajiAdjustment, _ value: Float) {
+        guard !busy, value.isFinite else { return }
+        stack.tweaks["paji13." + field.rawValue] = min(1, max(0, value))
+        updateFrames()
+    }
+
+    func resetPajiAdjustments() {
+        guard !busy else { return }
+        var updated = stack
+        // Absence is the pipeline's neutral default. Commit all 13 changes once,
+        // preserving cropAspect, style tweaks, strength, and personal beauty.
+        for field in PajiAdjustment.allCases {
+            updated.tweaks.removeValue(forKey: "paji13." + field.rawValue)
+        }
+        stack = updated
+        updateFrames()
+    }
+
     func setAspect(_ size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
         stack.tweaks["cropAspect"] = Float(size.width / size.height)

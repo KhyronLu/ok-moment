@@ -6,14 +6,6 @@ import XCTest
 @testable import OKMoment
 
 final class LiveAdjustmentTests: XCTestCase {
-    func testWindowOrientationMapsWithoutPhysicalDeviceLeftRightInversion() {
-        XCTAssertEqual(CameraController.captureOrientation(for: .portrait), .portrait)
-        XCTAssertEqual(CameraController.captureOrientation(for: .portraitUpsideDown), .portraitUpsideDown)
-        XCTAssertEqual(CameraController.captureOrientation(for: .landscapeLeft), .landscapeLeft)
-        XCTAssertEqual(CameraController.captureOrientation(for: .landscapeRight), .landscapeRight)
-        XCTAssertNil(CameraController.captureOrientation(for: .unknown))
-    }
-
     func testZoomChoicesUseHardwareDisplayScaleAndRealUltraWideCapability() {
         let wideOnly = CameraController.zoomOptions(displayMultiplier: 1,
             ultraWideVideoZoomFactor: nil, minimum: 1, maximum: 8)
@@ -155,6 +147,39 @@ final class LiveAdjustmentTests: XCTestCase {
         XCTAssertNil(model.preferences.errorMessage)
     }
 
+    func testZoomRampRateUsesLogarithmicDistanceInEitherDirection() throws {
+        // The same perceived travel gets the same rate on a physical or virtual
+        // raw scale. Constant-rate duration excludes AVFoundation's easing.
+        for (from, to): (CGFloat, CGFloat) in [(26, 35), (35, 50), (26, 50)] {
+            let expected = Float(log2(Double(to / from)) / 0.25)
+            let forward = try XCTUnwrap(CameraController.zoomRampRate(from: from, to: to))
+            let reverse = try XCTUnwrap(CameraController.zoomRampRate(from: to, to: from))
+            let virtual = try XCTUnwrap(CameraController.zoomRampRate(from: from * 2, to: to * 2))
+            XCTAssertEqual(forward, expected, accuracy: 0.00001)
+            XCTAssertEqual(reverse, forward, accuracy: 0.00001)
+            XCTAssertEqual(virtual, forward, accuracy: 0.00001)
+            XCTAssertEqual(log2(Double(to / from)) / Double(forward), 0.25, accuracy: 0.00001)
+        }
+        XCTAssertEqual(CameraController.zoomRampRate(from: 1, to: 1.001), 0.5)
+        XCTAssertEqual(CameraController.zoomRampRate(from: 1, to: 16), 4)
+        XCTAssertEqual(CameraController.zoomRampRate(from: 16, to: 1), 4)
+    }
+
+    func testZoomRampRateSkipsSameFactorLabelsAndRejectsInvalidValues() throws {
+        let options = CameraController.zoomOptions(displayMultiplier: 0.5,
+            ultraWideVideoZoomFactor: 1, minimum: 1, maximum: 12,
+            wideNominalFocalLength: 25, wideVideoZoomFactor: 2)
+        let fifty = try XCTUnwrap(options.first { $0.id == "wide50" })
+        let two = try XCTUnwrap(options.first { $0.id == "two" })
+        XCTAssertNotEqual(fifty.id, two.id)
+        XCTAssertNil(CameraController.zoomRampRate(from: fifty.videoZoomFactor, to: two.videoZoomFactor))
+        XCTAssertEqual(CameraController.nextMainCameraZoomOption(in: options, selectedID: fifty.id)?.id, "wide")
+        for invalid: CGFloat in [0, -1, 0.5, .nan, .infinity, -.infinity] {
+            XCTAssertNil(CameraController.zoomRampRate(from: invalid, to: 2))
+            XCTAssertNil(CameraController.zoomRampRate(from: 2, to: invalid))
+        }
+    }
+
     @MainActor
     func testReviewPublishesNewImagesWhileSliderIsStillMoving() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -192,6 +217,150 @@ final class LiveAdjustmentTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(imagesWhileDragging.count, 2)
         XCTAssertNil(model.errorMessage)
         _ = await model.flush() // Drain work before removing this test's directory.
+    }
+
+    @MainActor
+    func testCapturePajiAdjustmentsReachFramesImmediatelyAndResetPreservesStyle() throws {
+        let model = CaptureModel()
+        model.frames.updateFrame(try tinyPixelBuffer())
+        model.frames.updatePreviewRotation(0)
+        model.setAspect(CGSize(width: 385, height: 257))
+        model.setStrength(0.43)
+        model.setTweak("warmth", -0.2)
+        model.setTweak("grain", 0.15)
+        model.setTweak("fade", 0.1)
+        let style = model.stack
+
+        for (index, field) in PajiAdjustment.allCases.enumerated() {
+            let value = Float(index + 1) / 20
+            model.setPajiAdjustment(field, value)
+            let snapshot = try XCTUnwrap(model.frames.snapshot())
+            XCTAssertEqual(snapshot.stack.tweaks["paji13." + field.rawValue], value,
+                           "Live frames must receive \(field.rawValue) without an async hop")
+            XCTAssertEqual(snapshot.stack, model.stack)
+        }
+        let adjusted = model.stack
+        for invalid: Float in [.nan, .infinity, -.infinity] {
+            model.setPajiAdjustment(.exposure, invalid)
+            XCTAssertEqual(model.stack, adjusted)
+            XCTAssertEqual(try XCTUnwrap(model.frames.snapshot()).stack, adjusted)
+        }
+        model.resetPajiAdjustments()
+        XCTAssertEqual(model.stack, style, "Reset must preserve strength, beauty, legacy tweaks and crop")
+        XCTAssertEqual(try XCTUnwrap(model.frames.snapshot()).stack, style)
+        XCTAssertTrue(try PajiAdjustments(tweaks: model.stack.tweaks).isNeutral)
+    }
+
+    @MainActor
+    func testReviewPajiFlushResetAndRestorePreserveOriginalAndCaptureSnapshot() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = try CaptureStore(root: root)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = pajiPNG()
+        let recipe = CameraRecipe.neutral
+        let captured = EditStack(recipeId: recipe.id, recipeStrength: 0.43,
+            beauty: BeautyParams(smooth: 0, slimFace: 0.1, brighten: 0),
+            tweaks: ["warmth": -0.2, "grain": 0.15, "fade": 0.1,
+                     "cropAspect": 385 / Float(257), "paji13.exposure": 0.6,
+                     "paji13.sharpness": 0.2])
+        let record = try await store.save(original: original, stack: captured, recipe: recipe)
+        let model = ReviewModel(record: record, store: store, changed: { _ in })
+        await model.load()
+        for (index, field) in PajiAdjustment.allCases.enumerated() {
+            let value = Float(index + 1) / 20
+            model.setPajiAdjustment(field, value)
+            XCTAssertEqual(model.record.stack.tweaks["paji13." + field.rawValue], value)
+        }
+        let edited = model.record.stack
+        for invalid: Float in [.nan, .infinity, -.infinity] {
+            model.setPajiAdjustment(.exposure, invalid)
+            XCTAssertEqual(model.record.stack, edited)
+        }
+        let editedSaved = await model.flush()
+        XCTAssertTrue(editedSaved)
+        // A fresh store reads JSON from disk, rather than inspecting the editor alone.
+        let reopened = try CaptureStore(root: root)
+        let editedRecords = try await reopened.records()
+        let persisted = try XCTUnwrap(editedRecords.first)
+        XCTAssertEqual(persisted.stack, edited)
+        XCTAssertEqual(persisted.capturedStack, captured)
+        XCTAssertEqual(persisted.recipeSnapshot, recipe)
+        let editedOriginal = try await reopened.original(for: persisted)
+        XCTAssertEqual(editedOriginal, original)
+
+        model.resetPajiAdjustments()
+        var resetExpected = captured
+        for field in PajiAdjustment.allCases {
+            resetExpected.tweaks.removeValue(forKey: "paji13." + field.rawValue)
+        }
+        XCTAssertEqual(model.record.stack, resetExpected)
+        XCTAssertTrue(try PajiAdjustments(tweaks: model.record.stack.tweaks).isNeutral)
+        let resetSaved = await model.flush()
+        XCTAssertTrue(resetSaved)
+        let resetRecords = try await reopened.records()
+        let reset = try XCTUnwrap(resetRecords.first)
+        XCTAssertEqual(reset.stack, resetExpected)
+        XCTAssertEqual(reset.capturedStack, captured)
+
+        model.restore()
+        XCTAssertEqual(model.record.stack, captured, "Restore must recover the shot's 13-control values")
+        let restoredSaved = await model.flush()
+        XCTAssertTrue(restoredSaved)
+        let restoredRecords = try await reopened.records()
+        let restored = try XCTUnwrap(restoredRecords.first)
+        XCTAssertEqual(restored.stack, captured)
+        XCTAssertEqual(restored.capturedStack, captured)
+        XCTAssertEqual(restored.recipeSnapshot, recipe)
+        let restoredOriginal = try await reopened.original(for: restored)
+        XCTAssertEqual(restoredOriginal, original)
+        XCTAssertNil(model.errorMessage)
+    }
+
+    @MainActor
+    func testDeletedReviewRejectsPajiEditsAndResetWithoutResurrectingCapture() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = try CaptureStore(root: root)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let recipe = CameraRecipe.neutral
+        let stack = EditStack(recipeId: recipe.id, tweaks: ["paji13.exposure": 0.6])
+        let record = try await store.save(original: pajiPNG(), stack: stack, recipe: recipe)
+        let model = ReviewModel(record: record, store: store, changed: { _ in })
+        await model.load()
+        model.setPajiAdjustment(.shadows, 0.7)
+        model.setPajiAdjustment(.clarity, 0.25)
+        let deleted = await model.delete() // Must drain any in-flight parameter/render work.
+        XCTAssertTrue(deleted)
+        let terminalRecord = model.record
+        for field in PajiAdjustment.allCases { model.setPajiAdjustment(field, 0.9) }
+        model.resetPajiAdjustments()
+        model.restore()
+        await model.load()
+        let flushed = await model.flush()
+        XCTAssertFalse(flushed)
+        XCTAssertEqual(model.record, terminalRecord)
+        XCTAssertNil(model.image)
+        XCTAssertFalse(model.rendering)
+        let reopened = try CaptureStore(root: root)
+        let remaining = try await reopened.records()
+        XCTAssertTrue(remaining.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root
+            .appendingPathComponent("Captures").appendingPathComponent(record.id.uuidString).path))
+        XCTAssertNil(model.errorMessage)
+    }
+
+    @MainActor
+    private func pajiPNG() -> Data {
+        // Odd dimensions large enough for the local-light pyramid, while keeping
+        // model/persistence tests inexpensive. Existing tiny fixtures stay unchanged.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: 385, height: 257), format: format).pngData { context in
+            UIColor(red: 0.55, green: 0.4, blue: 0.35, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 385, height: 257))
+            UIColor(red: 0.2, green: 0.45, blue: 0.7, alpha: 1).setFill()
+            context.fill(CGRect(x: 97, y: 65, width: 193, height: 129))
+        }
     }
 
     private func tinyPixelBuffer() throws -> CVPixelBuffer {
