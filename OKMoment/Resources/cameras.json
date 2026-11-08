@@ -1,0 +1,20 @@
+[
+  {
+    "id": "nichi_magazine", "name": "日杂", "lutName": null,
+    "warmth": 0.25, "contrast": -0.1, "fade": 0.15,
+    "grain": 0.08, "vignette": 0.1, "defaultStrength": 0.65,
+    "beauty": { "smooth": 0.15, "slimFace": 0, "brighten": 0 }
+  },
+  {
+    "id": "cool_cyan", "name": "冷青", "lutName": null,
+    "warmth": -0.2, "contrast": 0.1, "fade": 0.05,
+    "grain": 0.03, "vignette": 0.05, "defaultStrength": 0.6,
+    "beauty": { "smooth": 0, "slimFace": 0, "brighten": 0 }
+  },
+  {
+    "id": "warm_film", "name": "暖胶片", "lutName": null,
+    "warmth": 0.35, "contrast": -0.05, "fade": 0.2,
+    "grain": 0.22, "vignette": 0.25, "defaultStrength": 0.7,
+    "beauty": { "smooth": 0, "slimFace": 0, "brighten": 0 }
+  }
+]
