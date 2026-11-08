@@ -6,6 +6,39 @@ import XCTest
 @testable import OKMoment
 
 final class LiveAdjustmentTests: XCTestCase {
+    func testZoomChoicesUseHardwareDisplayScaleAndRealUltraWideCapability() {
+        let wideOnly = CameraController.zoomOptions(displayMultiplier: 1,
+            ultraWideVideoZoomFactor: nil, minimum: 1, maximum: 8)
+        XCTAssertEqual(wideOnly.map(\.id), ["wide", "two"])
+        XCTAssertEqual(wideOnly.map(\.videoZoomFactor), [1, 2])
+        XCTAssertFalse(wideOnly.contains(where: \.isUltraWide))
+
+        let dualWide = CameraController.zoomOptions(displayMultiplier: 0.5,
+            ultraWideVideoZoomFactor: 1, minimum: 1, maximum: 12)
+        XCTAssertEqual(dualWide.map(\.displayFactor), [0.5, 1, 2])
+        XCTAssertEqual(dualWide.map(\.videoZoomFactor), [1, 2, 4])
+        XCTAssertEqual(dualWide.filter(\.isUltraWide).count, 1)
+
+        // A future device need not use the familiar 0.5× ultra-wide ratio.
+        let differentScale = CameraController.zoomOptions(displayMultiplier: 0.6,
+            ultraWideVideoZoomFactor: 1, minimum: 1, maximum: 10)
+        XCTAssertEqual(differentScale[0].displayFactor, 0.6, accuracy: 0.0001)
+        XCTAssertEqual(differentScale[1].videoZoomFactor, 1 / 0.6, accuracy: 0.0001)
+        XCTAssertEqual(differentScale[2].videoZoomFactor, 2 / 0.6, accuracy: 0.0001)
+    }
+
+    func testZoomChoicesNeverOfferUnsupportedOrInvalidFactors() {
+        let capped = CameraController.zoomOptions(displayMultiplier: 0.5,
+            ultraWideVideoZoomFactor: 1, minimum: 2, maximum: 3)
+        XCTAssertEqual(capped.map(\.id), ["wide"])
+        for multiplier: CGFloat in [0, -1, .nan, .infinity] {
+            XCTAssertTrue(CameraController.zoomOptions(displayMultiplier: multiplier,
+                ultraWideVideoZoomFactor: 1, minimum: 1, maximum: 10).isEmpty)
+        }
+        XCTAssertTrue(CameraController.zoomOptions(displayMultiplier: 1,
+            ultraWideVideoZoomFactor: nil, minimum: 4, maximum: 2).isEmpty)
+    }
+
     @MainActor
     func testCaptureAdjustmentsImmediatelyReachFramesAndSettingsPreserveThem() throws {
         let model = CaptureModel()

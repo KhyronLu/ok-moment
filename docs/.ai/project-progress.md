@@ -18,7 +18,7 @@ description: >
 ## 当前状态
 
 - **当前分支**：codex/ui-mock-20261108
-- **阶段**：取景强度实时调整用户确认正常；折叠内屏方向补修已安装，待解锁打开验收
+- **阶段**：取景实时强度已确认；后摄倍率已安装并读到切换；四方向仍仅竖屏正确，待旋转诊断
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
 - **最后更新**：2026-11-08 取景实时强度确认、折叠内屏方向问题重新打开
@@ -72,9 +72,19 @@ description: >
   - `origin` 已核实为用户指定的 `KhyronLu/ok-moment` 私有仓库；提交与远端内容以 Git 历史为准。
 - **最后更新**：2026-11-07 完成 V0 基础实现，保留真机验收边界
   - 主 agent 已验证核心测试全通过、iOS Simulator Debug 和 generic iPhone Release 无签名构建通过；正在构建 simulator XCTest 测试产物，尚未运行 iOS 测试。当前环境缺少可运行的 iOS 模拟器 Runtime。
-- **下一步**：等待折叠内屏方向补修的解锁/四方向反馈；随后复核外屏、两张照片/回看/导出，fps/发热等仍独立待测。
+- **下一步**：收集内屏四方向诊断与用户画面反馈，定位非竖屏错误；核对三档倍率的取景/成片与切镜稳定性，再外屏/回看/导出及fps/发热。
 - **本阶段禁止**：Agent UI、云端、账号、社区、重度美颜、Android、RAW、Live Photo
 
 ### ColorStyle 提交与同步状态（2026-11-08）
 
 实现提交 `2c60e32` 已保存在本地。安装/启动 JSON 均为 success，launch arguments为空。再次推送 `origin HEAD` 返回 `Repository not found`，GitHub尚未同步；不更改凭证，不将本地提交描述为已推送。工作区仅保留个人签名工程差异。Basic Memory项目 `ok-moment` 已记录接入决策与验证。
+
+## 2026-11-08 追加：后摄倍率上机，方向未关闭
+
+用户反馈上一方向版只有竖屏正确，不能把31/35自动化通过写成四方向修好。随后明确追加1×、2×、广角入口，覆盖原V0不做多镜切换的这一项限制。
+
+CameraController选择后置虚拟双广角/三摄，按系统显示乘数与硬件界限建立选项；缺少虚拟设备或不可解析倍率时回退wide。倍率写入与快门互斥在sessionQueue；拍摄互斥保持到didFinishCapture。CameraScreen加入胶囊按钮与失败提示，捕获期间禁用。FilteredCameraPreview仅增加Debug renderAngle/rawextent/有效界面方向/layer变换日志，旋转算法保持5b9e3db；LiveAdjustmentTests增加倍率映射和非法/越界回归。没有新增源码、资源或改变模型/原始记录。
+
+验证：核心31项、iOS Simulator37项全通过，签名build、严格codesign、install通过；日志前缀 `/tmp/okmoment-zoom-`。真机日志确认DualWide、display multiplier=0.5，默认1×raw2，0.5×raw1/2×raw4选项；收到0.5×→1×实际切换。仅证明配置与采集倍率赋值，尚不代表三档成片构图/稳定性/性能通过。
+
+手机初次Locked，随后诊断启动成功。初始内屏bounds466×678、原始帧1864×1398、interface=portrait、preview/capture/render均90°、MTK自身transform恒等；未取得四方向完整日志/反馈。当前以 `--orientation-diagnostics` 运行，仍为真实Metal预览，不是CG对照。GitHub此前Repository not found未解除，个人签名pbxproj保留，不纳入提交。

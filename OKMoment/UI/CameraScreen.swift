@@ -29,6 +29,9 @@ struct CameraScreen: View {
                         }.padding(24).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24)).padding(24)
                         Spacer()
                     }
+                    if !model.isDemo, !camera.availableZoomOptions.isEmpty {
+                        zoomControls.padding(.bottom, 12)
+                    }
                     VStack(spacing: 12) {
                         RecipeStrip(recipes: model.recipes, selectedID: model.selectedRecipe.id, select: model.select)
                             .disabled(model.busy)
@@ -60,7 +63,7 @@ struct CameraScreen: View {
                                 }
                             }.buttonStyle(.plain)
                                 .disabled(model.busy || model.store == nil || model.recipes.isEmpty
-                                    || ((!camera.isRunning || !camera.isRotationReady) && !model.isDemo))
+                                    || ((!camera.isRunning || !camera.isRotationReady || camera.isSwitchingZoom) && !model.isDemo))
                                 .opacity(camera.isRunning || model.isDemo ? 1 : 0.4)
                                 .accessibilityLabel(model.isDemo ? "试拍演示样片" : "拍照")
                             Spacer()
@@ -139,6 +142,33 @@ struct CameraScreen: View {
         .alert("提示", isPresented: Binding(get: { model.errorMessage != nil && model.reviewing == nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("知道了", role: .cancel) { model.errorMessage = nil }
         } message: { Text(model.errorMessage ?? "") }
+        .alert("镜头切换失败", isPresented: Binding(get: { camera.zoomError != nil },
+            set: { if !$0 { camera.clearZoomError() } })) {
+            Button("知道了", role: .cancel) { camera.clearZoomError() }
+        } message: { Text(camera.zoomError ?? "") }
+    }
+
+    private var zoomControls: some View {
+        HStack(spacing: 8) {
+            ForEach(camera.availableZoomOptions) { option in
+                let selected = camera.selectedZoomID == option.id
+                Button { camera.selectZoom(option) } label: {
+                    Text(option.title)
+                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
+                        .monospacedDigit()
+                        .frame(minWidth: 44, minHeight: 44)
+                        .padding(.horizontal, option.isUltraWide ? 8 : 0)
+                        .foregroundStyle(selected ? CameraPalette.accent : .white)
+                        .background(selected ? Color.white.opacity(0.16) : Color.clear, in: Capsule())
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(option.isUltraWide ? "超广角，\(option.title)" : "\(option.title)倍率")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().stroke(.white.opacity(0.12), lineWidth: 1))
+        .disabled(model.busy || !camera.isRunning || camera.isSwitchingZoom)
     }
 
     private var liveAdjustments: some View {

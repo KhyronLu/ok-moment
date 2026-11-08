@@ -68,6 +68,7 @@ struct FilteredCameraPreview: UIViewRepresentable {
         #if DEBUG
         let compareCGPreview = ProcessInfo.processInfo.arguments.contains("--compare-cg-preview")
         weak var referencePreview: UIImageView?
+        private var lastDiagnosticGeometry: String?
         #endif
 
         init(frames: FrameStore) {
@@ -99,6 +100,17 @@ struct FilteredCameraPreview: UIViewRepresentable {
             let options: [CIImageOption: Any] = ColorStyleLUTCache.handles(frame.recipe.lutName)
                 ? [:] : [.colorSpace: pipeline.colorSpace]
             var source = CIImage(cvPixelBuffer: frame.pixelBuffer, options: options)
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
+                let interface = view.window?.windowScene?.effectiveGeometry.interfaceOrientation.rawValue ?? 0
+                let geometry = "renderAngle=\(frame.previewRotationAngle) raw=\(source.extent) interface=\(interface) bounds=\(view.bounds) transform=\(view.layer.transform)"
+                if geometry != lastDiagnosticGeometry {
+                    lastDiagnosticGeometry = geometry
+                    print("OK_ORIENTATION \(geometry)")
+                    fflush(stdout)
+                }
+            }
+            #endif
             source = pipeline.orientedPreviewSource(source, angle: frame.previewRotationAngle)
             let downsample = min(1, 1440 / max(source.extent.width, source.extent.height))
             if downsample < 1 {

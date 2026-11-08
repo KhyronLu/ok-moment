@@ -28,3 +28,5 @@ updated: 2026-11-08
 参考：[Apple RotationCoordinator](https://developer.apple.com/documentation/avfoundation/avcapturedevice/rotationcoordinator)、[自定义预览避免动态重配video connection](https://developer.apple.com/documentation/avfoundation/avcapturedevice/rotationcoordinator/videorotationangleforhorizonlevelpreview)。
 
 - 2026-11-08：新增折叠内屏反馈与动态角度/冻结构图经验；不覆盖此前历史验收记录。
+
+- 2026-11-08 后续反馈：动态角度补修后用户仍说“只有竖屏是对的”，故BUG-005未关闭。初始preview/capture/render均90°只证明初值传递，不能证明其他物理方向正确。固定portrait界面下preview角不必随capture重力角一起变化；继续记录有效interfaceOrientation和实际渲染角，不凭合成测试反号。

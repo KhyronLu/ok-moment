@@ -3,12 +3,27 @@ import Combine
 import Foundation
 import QuartzCore
 
+/// Display factors are relative to the wide camera's 1× field of view, not the
+/// virtual capture device's raw videoZoomFactor (whose native view may be ultra-wide).
+struct CameraZoomOption: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let displayFactor: CGFloat
+    let videoZoomFactor: CGFloat
+    let isUltraWide: Bool
+}
+
 final class CameraController: NSObject, ObservableObject {
     let session = AVCaptureSession()
     @Published private(set) var isRunning = false
     @Published private(set) var permissionDenied = false
     @Published private(set) var isRotationReady = false
     @Published private(set) var message: String?
+    @Published private(set) var availableZoomOptions: [CameraZoomOption] = []
+    @Published private(set) var selectedZoomID = "wide"
+    @Published private(set) var currentDisplayZoomFactor: CGFloat = 1
+    @Published private(set) var isSwitchingZoom = false
+    @Published private(set) var zoomError: String?
     var onFrame: ((CVPixelBuffer) -> Void)?
     @MainActor var onPreviewRotation: ((CGFloat) -> Void)?
     @MainActor private var rotationDevice: AVCaptureDevice?
@@ -23,6 +38,10 @@ final class CameraController: NSObject, ObservableObject {
     private var wantsRunning = false
     private var rotationReadyForCapture = false // sessionQueue only
     private var photoHandler: ((Result<Data, Error>) -> Void)?
+    // These fields, configuration, and photo/zoom exclusion live on sessionQueue.
+    private var photoCaptureInFlight = false
+    private var zoomDevice: AVCaptureDevice?
+    private var zoomObservations: [NSKeyValueObservation] = []
 
     override init() {
         super.init()
@@ -86,7 +105,7 @@ final class CameraController: NSObject, ObservableObject {
         // Retry-safe if device configuration was interrupted or failed midway.
         session.inputs.forEach { session.removeInput($0) }
         session.outputs.forEach { session.removeOutput($0) }
-        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
+        guard let device = Self.rearDevice() else {
             throw CameraError.unavailable
         }
         let input = try AVCaptureDeviceInput(device: device)
@@ -129,10 +148,152 @@ final class CameraController: NSObject, ObservableObject {
             device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
             device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
         }
+        try configureZoom(device) // device remains locked by configure()
         configured = true
         DispatchQueue.main.async {
             self.rotationDevice = device
             self.rebuildRotationCoordinator()
+        }
+    }
+
+    // Prefer the virtual device so AVFoundation coordinates physical cameras
+    // without tearing down the session, its outputs, or the rotation coordinator.
+    private static func rearDevice() -> AVCaptureDevice? {
+        for type: AVCaptureDevice.DeviceType in [.builtInDualWideCamera, .builtInTripleCamera, .builtInWideAngleCamera] {
+            if let device = AVCaptureDevice.default(type, for: .video, position: .back),
+               displayMultiplier(for: device) != nil {
+                return device
+            }
+        }
+        return nil
+    }
+
+    private static func nativeZoomFactor(for type: AVCaptureDevice.DeviceType,
+                                         in device: AVCaptureDevice) -> CGFloat? {
+        guard device.isVirtualDevice else { return device.deviceType == type ? 1 : nil }
+        guard let index = device.constituentDevices.firstIndex(where: { $0.deviceType == type }) else { return nil }
+        if index == 0 { return 1 }
+        let factors = device.virtualDeviceSwitchOverVideoZoomFactors
+        guard index - 1 < factors.count else { return nil }
+        let value = CGFloat(truncating: factors[index - 1])
+        return value.isFinite && value >= 1 ? value : nil
+    }
+
+    private static func displayMultiplier(for device: AVCaptureDevice) -> CGFloat? {
+        if #available(iOS 18.0, *) {
+            let multiplier = device.displayVideoZoomFactorMultiplier
+            if multiplier.isFinite, multiplier > 0 { return multiplier }
+        }
+        // iOS 17: switch-over factors correspond, in order, to each next
+        // constituent's full field of view. Never assume ultra-wide means 0.5×.
+        guard let wide = nativeZoomFactor(for: .builtInWideAngleCamera, in: device) else { return nil }
+        return 1 / wide
+    }
+
+    /// Pure mapping for UI/tests. 2× is allowed to be digital; it is not advertised
+    /// as an optical lens. Only the real ultra-wide constituent creates that option.
+    static func zoomOptions(displayMultiplier: CGFloat, ultraWideVideoZoomFactor: CGFloat?,
+                            minimum: CGFloat, maximum: CGFloat) -> [CameraZoomOption] {
+        guard displayMultiplier.isFinite, displayMultiplier > 0,
+              minimum.isFinite, maximum.isFinite, minimum >= 1, maximum >= minimum else { return [] }
+        var options: [CameraZoomOption] = []
+        func append(id: String, factor: CGFloat, raw: CGFloat, ultraWide: Bool) {
+            guard raw.isFinite, raw >= minimum, raw <= maximum else { return }
+            let title = String(format: "%.2g×", Double(factor)) + (ultraWide ? " 广角" : "")
+            options.append(CameraZoomOption(id: id, title: title, displayFactor: factor,
+                                            videoZoomFactor: raw, isUltraWide: ultraWide))
+        }
+        if let raw = ultraWideVideoZoomFactor, raw.isFinite,
+           raw * displayMultiplier < 1 {
+            append(id: "ultraWide", factor: raw * displayMultiplier, raw: raw, ultraWide: true)
+        }
+        append(id: "wide", factor: 1, raw: 1 / displayMultiplier, ultraWide: false)
+        append(id: "two", factor: 2, raw: 2 / displayMultiplier, ultraWide: false)
+        return options
+    }
+
+    private static func zoomOptions(for device: AVCaptureDevice) -> [CameraZoomOption] {
+        guard let multiplier = displayMultiplier(for: device) else { return [] }
+        return zoomOptions(displayMultiplier: multiplier,
+            ultraWideVideoZoomFactor: nativeZoomFactor(for: .builtInUltraWideCamera, in: device),
+            minimum: device.minAvailableVideoZoomFactor,
+            maximum: min(device.maxAvailableVideoZoomFactor, device.activeFormat.videoMaxZoomFactor))
+    }
+
+    private func configureZoom(_ device: AVCaptureDevice) throws {
+        guard let wide = Self.zoomOptions(for: device).first(where: { $0.id == "wide" }) else {
+            throw CameraError.unavailable
+        }
+        device.videoZoomFactor = wide.videoZoomFactor
+        zoomDevice = device
+        zoomObservations.forEach { $0.invalidate() }
+        zoomObservations = [
+            device.observe(\.minAvailableVideoZoomFactor, options: .new) { [weak self] _, _ in
+                self?.refreshZoomOptions()
+            },
+            device.observe(\.maxAvailableVideoZoomFactor, options: .new) { [weak self] _, _ in
+                self?.refreshZoomOptions()
+            }
+        ]
+        if #available(iOS 18.0, *) {
+            zoomObservations.append(device.observe(\.displayVideoZoomFactorMultiplier, options: .new) { [weak self] _, _ in
+                self?.refreshZoomOptions()
+            })
+        }
+        publishZoomState(device)
+    }
+
+    private func refreshZoomOptions() {
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.zoomDevice else { return }
+            self.publishZoomState(device)
+        }
+    }
+
+    private func publishZoomState(_ device: AVCaptureDevice) {
+        let options = Self.zoomOptions(for: device)
+        let raw = device.videoZoomFactor
+        let multiplier = Self.displayMultiplier(for: device) ?? 1
+        let display = raw * multiplier
+        let selected = options.first { abs($0.videoZoomFactor - raw) < 0.001 }?.id ?? ""
+        DispatchQueue.main.async {
+            self.availableZoomOptions = options
+            self.selectedZoomID = selected
+            self.currentDisplayZoomFactor = display
+        }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
+            let labels = options.map { "\($0.id):\($0.displayFactor)x(raw=\($0.videoZoomFactor))" }.joined(separator: ",")
+            print("OK_ZOOM device=\(device.deviceType.rawValue) raw=\(raw) display=\(display) multiplier=\(multiplier) options=[\(labels)]")
+            fflush(stdout)
+        }
+        #endif
+    }
+
+    @MainActor func clearZoomError() { zoomError = nil }
+
+    @MainActor func selectZoom(_ option: CameraZoomOption) {
+        guard isRunning, !isSwitchingZoom, availableZoomOptions.contains(option),
+              selectedZoomID != option.id else { return }
+        isSwitchingZoom = true
+        zoomError = nil
+        sessionQueue.async {
+            defer { DispatchQueue.main.async { self.isSwitchingZoom = false } }
+            guard self.wantsRunning, self.session.isRunning, !self.photoCaptureInFlight,
+                  let device = self.zoomDevice else { return }
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                // Recompute after acquiring the lock: available bounds and the
+                // display multiplier can change after the UI rendered its options.
+                guard let current = Self.zoomOptions(for: device).first(where: { $0.id == option.id }) else {
+                    throw CameraError.zoomUnavailable
+                }
+                device.videoZoomFactor = current.videoZoomFactor
+                self.publishZoomState(device)
+            } catch {
+                DispatchQueue.main.async { self.zoomError = "倍率切换失败：\(error.localizedDescription)" }
+            }
         }
     }
 
@@ -231,7 +392,7 @@ final class CameraController: NSObject, ObservableObject {
 
     func capture(rotationAngle: CGFloat, completion: @escaping (Result<Data, Error>) -> Void) {
         sessionQueue.async {
-            guard self.session.isRunning, self.photoHandler == nil, self.rotationReadyForCapture,
+            guard self.session.isRunning, self.photoHandler == nil, !self.photoCaptureInFlight, self.rotationReadyForCapture,
                   rotationAngle.isFinite, let connection = self.photoOutput.connection(with: .video),
                   connection.isVideoRotationAngleSupported(rotationAngle) else {
                 DispatchQueue.main.async { completion(.failure(CameraError.notReady)) }
@@ -246,6 +407,7 @@ final class CameraController: NSObject, ObservableObject {
             }
             #endif
             self.photoHandler = completion
+            self.photoCaptureInFlight = true
             let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
             settings.flashMode = .off
             settings.photoQualityPrioritization = .balanced
@@ -287,7 +449,16 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         finishCapture(result)
     }
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) {
-        if let error { finishCapture(.failure(error)) }
+        sessionQueue.async {
+            // Release exclusion and finish any error atomically, so a new shutter
+            // cannot install its handler between this capture's two final actions.
+            self.photoCaptureInFlight = false
+            if let error {
+                let handler = self.photoHandler
+                self.photoHandler = nil
+                DispatchQueue.main.async { handler?(.failure(error)) }
+            }
+        }
     }
     private func finishCapture(_ result: Result<Data, Error>) {
         sessionQueue.async {
@@ -299,12 +470,13 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
 }
 
 enum CameraError: LocalizedError {
-    case unavailable, notReady, invalidPhoto
+    case unavailable, notReady, invalidPhoto, zoomUnavailable
     var errorDescription: String? {
         switch self {
         case .unavailable: return "没有可用的后置相机。请在 iPhone 真机上拍摄。"
         case .notReady: return "相机尚未就绪，请稍后重试。"
         case .invalidPhoto: return "未能读取照片，请重拍。"
+        case .zoomUnavailable: return "当前拍摄配置不支持这个倍率。"
         }
     }
 }

@@ -62,3 +62,9 @@ macOS 21 项、iOS Simulator 23 项通过；签名真机构建及安装成功，
 本轮代码：CameraController绑定真实MTK layer的RotationCoordinator，video0°不镜像；FrameStore增加非持久化previewAngle，CI旋转一次再crop/style；快门冻结captureAngle并调整cropAspect。原图/记录模型和Metal输出行序不变。核心31、iOS Simulator35项通过；最终签名构建、签名校验、安装成功。设备锁屏拒绝自动启动，未读取到新版本实际角度或画面，等待用户解锁打开后内屏4方向反馈。日志前缀 `/tmp/okmoment-fold-rotation-`。
 
 本轮没有新增源文件，无须重生成工程；个人签名pbxproj差异继续保留不提交。GitHub先前Repository not found阻塞尚未解除，不重复请求授权或更改凭证。下一步先验证新安装版本，再外屏4方向与两张照片/回看/相册构图核对；强度实时手感已由用户确认，fps/热度未测。
+
+## 同日最新追加：三档后摄倍率已上机，四方向仍未解决
+
+用户反馈上版仅竖屏正确，并追加1×、2×、广角选项；已接入真实CameraController虚拟双广角/三摄倍率与CameraScreen胶囊按钮。目标机实读DualWide、乘数0.5，0.5/1/2对应raw1/2/4；手机已收到0.5与1切换。核心31、模拟器37、签名构建/codesign/install全过；当前以 `--orientation-diagnostics` 启动，真实Metal不变。详见DEC-009、project-progress最新追加。
+
+BUG-005保持开放，用户“只有竖屏是对的”是最新方向结论。日志 `/tmp/okmoment-zoom-console.log` 初始内屏466×678、raw1864×1398、interfaceportrait，系统preview/capture及FrameStore render90；当前只有初始角，需用户依次旋转4方向停3秒并描述实际画面，再定位。不要再声称折叠四方向已修好。记录模型/旧照片/滤镜不改；原个人签名工程差异保留，GitHub未同步。倍率是采集设置，不能在旧原图中恢复未捕获的广角视野；2×不承诺光学。
