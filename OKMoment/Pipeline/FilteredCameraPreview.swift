@@ -20,6 +20,16 @@ struct FilteredCameraPreview: UIViewRepresentable {
         view.backgroundColor = .black
         view.isOpaque = true
         view.accessibilityLabel = "实时相机预览"
+        #if DEBUG
+        if context.coordinator.compareCGPreview {
+            let reference = UIImageView(frame: view.bounds)
+            reference.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            reference.contentMode = .scaleAspectFill
+            reference.clipsToBounds = true
+            view.addSubview(reference)
+            context.coordinator.referencePreview = reference
+        }
+        #endif
         return view
     }
 
@@ -37,6 +47,10 @@ struct FilteredCameraPreview: UIViewRepresentable {
         private let pipeline = ImagePipeline.shared
         private let commandQueue: MTLCommandQueue?
         private let inFlight = DispatchSemaphore(value: 2)
+        #if DEBUG
+        let compareCGPreview = ProcessInfo.processInfo.arguments.contains("--compare-cg-preview")
+        weak var referencePreview: UIImageView?
+        #endif
 
         init(frames: FrameStore) {
             self.frames = frames
@@ -69,6 +83,15 @@ struct FilteredCameraPreview: UIViewRepresentable {
                 source = source.transformed(by: CGAffineTransform(scaleX: downsample, y: downsample))
             }
             let filtered = pipeline.process(source, recipe: frame.recipe, stack: frame.stack)
+            #if DEBUG
+            if compareCGPreview {
+                if let cgImage = pipeline.context.createCGImage(filtered, from: filtered.extent) {
+                    referencePreview?.image = UIImage(cgImage: cgImage)
+                }
+                inFlight.signal()
+                return
+            }
+            #endif
             let translated = pipeline.imageForMetalDrawable(filtered, size: size)
             pipeline.context.render(translated, to: drawable.texture, commandBuffer: commandBuffer,
                                     bounds: CGRect(origin: .zero, size: size),

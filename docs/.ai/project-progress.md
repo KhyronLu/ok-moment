@@ -28,6 +28,8 @@ description: >
   - Simulator 手动检查了取景页、偏好展开/返回、演示拍摄、拒绝相册后回看保留、删除提示及取消。未删除手机上的用户照片。
   - `devicectl` 确认手机经 localNetwork 配对连接；最终版已安装并成功启动，证据 `/tmp/okmoment-ui-install.json`、`/tmp/okmoment-ui-launch.json`。临时日志可能被清理。
   - 用户仍反馈真实预览反向，并明确“竖着拿，取景是 180 度旋转”。本次 UI 提交未改 Camera/Pipeline，方向问题继续独立修复，未声称真机方向或 fps 达标。
+  - UI 提交 `096dfcd` 后加临时 Debug 方向诊断：真机推荐竖屏角度为 90°，视频/照片连接未镜像。手机当前运行 `--compare-cg-preview`，把同一视频帧经 CGImage 显示以定位采集与 Metal 边界；等待用户反馈是否转正。这不是正式方向修复。
+  - 新增真实 BGRA CVPixelBuffer 四角非对称回归（红/绿/蓝/黄），覆盖 Metal 纹理读回与 CGImage 对照。最新 macOS 21 项、iOS Simulator 23 项全部通过，日志 `/tmp/okmoment-four-corner-core.log`、`/tmp/okmoment-direction-ios-tests.log`。仍不替代真实相机及 drawable 显示验收。
 - **最后更新**：2026-11-08 交付静态取景/回看/偏好示意与删除确认
   - 用户反馈已可真机拍摄，但取景倒置、成片正确，且回看缺少删除按钮。按后续明确的“先出示意、方向 bug 另任务”要求，本轮交付静态设计，不改业务代码。
   - `docs/ui-mock/` 包含独立 SwiftUI 渲染脚本、四张 1170×2532 PNG、总览、离线 HTML 图册和逐页说明；插画为固定占位，不访问相机或记录。README 已加索引和带文字/四色角标的真机方向清单。

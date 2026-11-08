@@ -5,6 +5,18 @@ project: OK Moment
 updated: 2026-11-08
 ---
 
+## 最新进展：UI 已接入，方向正在分段诊断
+
+用户在静态稿后追加“先接入 app 看一下”，已覆盖下文原先的实施顺序。UI 和实际删除已在本地提交 `096dfcd`，macOS 核心 20 项、iOS Simulator 22 项测试通过；签名真机构建、无线安装及启动成功。设备连接为 localNetwork。最近缩略图轻点直接回看、长按打开全部照片；删除等待旧任务链并在成功后阻止编辑器复活记录。
+
+用户安装后仍反馈“竖着拿，取景是 180 度旋转”。读取真机调试输出：RotationCoordinator 的 portraitRecommended=90.0；视频连接配置前 angle=0/mirror=false/autoMirror=false，照片连接配置前 angle=90/mirror=false/autoMirror=false；随后原有代码统一设 90。不能据此直接改为 270。
+
+当前手机已安装并启动 Debug `--compare-cg-preview`，用同一份视频 filtered CIImage 经 createCGImage → UIImageView 显示，绕过 Metal drawable。已向用户询问是否转正，尚待反馈。`CameraController.swift` 有 `--orientation-diagnostics` 的 Debug 日志；`FilteredCameraPreview.swift` 有 Debug CG 对照分支。两者作为开发诊断单独提交，均不进入 Release；不带参数仍走原有 MTK 管线。未确认方向修复，不要误称真机验收通过；正式交付应切回不带诊断参数的启动。
+
+随后新增 `PipelineTests.testBGRAPixelBufferPreservesAllFourCornersInMetalAndCGImage`：真实 CVPixelBuffer、BGRA GPU纹理四角非对称回归。最新 macOS 21 项 / iOS Simulator 23 项通过，仍未覆盖真机捕获与 CAMetalDrawable present。下一步依赖用户报告 CG 对照版是否正常，不能依据测试结果直接删 Y 翻转或改连接270°。
+
+下方为前一阶段历史状态，GitHub 推送访问问题仍待处理。
+
 用户已反馈 V0 可真机拍摄，但预览倒、导出正；当前 UI 不合格且缺少删除。后续明确要求先出至少三张静态界面，方向 bug 另任务。本轮已交付 `docs/ui-mock/`：四张竖屏 PNG（取景、回看、偏好、删除确认）、总览、离线 index.html、独立 SwiftUI render.swift 与说明。没有改动 App 业务源码、存储结构或个人签名配置。
 
 ## 后续顺序

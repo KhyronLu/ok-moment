@@ -92,6 +92,20 @@ final class CameraController: NSObject, ObservableObject {
         }
         session.addOutput(video)
         session.addOutput(photoOutput)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
+            if #available(iOS 27.0, *) {
+                let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+                print("OK_ORIENTATION portraitRecommended=\(coordinator.videoRotationAngleRelative(toDeviceOrientation: .portrait))")
+            }
+            for (label, output) in [("video", video as AVCaptureOutput), ("photo", photoOutput as AVCaptureOutput)] {
+                if let connection = output.connection(with: .video) {
+                    print("OK_ORIENTATION \(label) beforeAngle=\(connection.videoRotationAngle) mirror=\(connection.isVideoMirrored) autoMirror=\(connection.automaticallyAdjustsVideoMirroring)")
+                }
+            }
+            fflush(stdout)
+        }
+        #endif
         for connection in [video.connection(with: .video), photoOutput.connection(with: .video)] {
             if let connection, connection.isVideoRotationAngleSupported(90) {
                 connection.videoRotationAngle = 90

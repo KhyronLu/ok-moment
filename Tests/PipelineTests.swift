@@ -1,4 +1,5 @@
 import CoreImage
+import CoreVideo
 import Metal
 import XCTest
 @testable import OKMoment
@@ -62,6 +63,86 @@ final class PipelineTests: XCTestCase {
         XCTAssertEqual(Array(textureBytes[0..<4]), Array(cgBytes[0..<4]))
         XCTAssertEqual(Array(textureBytes[8..<12]),
                        Array(cgBytes[cgImage.bytesPerRow..<cgImage.bytesPerRow + 4]))
+    }
+
+    func testBGRAPixelBufferPreservesAllFourCornersInMetalAndCGImage() throws {
+        // Raw buffer rows are top-to-bottom. Four different corners distinguish
+        // 180-degree rotation, vertical reflection, and horizontal reflection.
+        // This exercises real Core Video storage and a real GPU texture, but does
+        // not stand in for AVCaptureVideoDataOutput or CAMetalDrawable presentation.
+        let width = 8, height = 6
+        let bgra: [[UInt8]] = [
+            [0, 0, 255, 255],     // top-left: red
+            [0, 255, 0, 255],     // top-right: green
+            [255, 0, 0, 255],     // bottom-left: blue
+            [0, 255, 255, 255]    // bottom-right: yellow
+        ]
+        var createdBuffer: CVPixelBuffer?
+        let attributes: [CFString: Any] = [
+            kCVPixelBufferMetalCompatibilityKey: true,
+            kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]
+        ]
+        let creationStatus = CVPixelBufferCreate(kCFAllocatorDefault, width, height,
+            kCVPixelFormatType_32BGRA, attributes as CFDictionary, &createdBuffer)
+        XCTAssertEqual(creationStatus, kCVReturnSuccess)
+        let buffer = try XCTUnwrap(createdBuffer)
+        let lockStatus = CVPixelBufferLockBaseAddress(buffer, [])
+        XCTAssertEqual(lockStatus, kCVReturnSuccess)
+        guard lockStatus == kCVReturnSuccess else { return }
+        do {
+            defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+            let address = try XCTUnwrap(CVPixelBufferGetBaseAddress(buffer))
+                .assumingMemoryBound(to: UInt8.self)
+            let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+            for y in 0..<height {
+                for x in 0..<width {
+                    let color = bgra[(y < height / 2 ? 0 : 2) + (x < width / 2 ? 0 : 1)]
+                    let offset = y * rowBytes + x * 4
+                    for channel in 0..<4 { address[offset + channel] = color[channel] }
+                }
+            }
+        }
+        let source = CIImage(cvPixelBuffer: buffer, options: [.colorSpace: pipeline.colorSpace])
+        let stack = EditStack(recipeId: CameraRecipe.neutral.id, recipeStrength: 0,
+                              beauty: .zero, tweaks: [:])
+        let filtered = pipeline.process(source, recipe: .neutral, stack: stack)
+        let device = try XCTUnwrap(pipeline.device, "This regression check requires real Metal access")
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+        descriptor.usage = [.shaderRead, .shaderWrite, .renderTarget]
+        descriptor.storageMode = .shared
+        let texture = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let command = try XCTUnwrap(queue.makeCommandBuffer())
+        let drawableImage = pipeline.imageForMetalDrawable(filtered,
+            size: CGSize(width: width, height: height))
+        pipeline.context.render(drawableImage, to: texture, commandBuffer: command,
+                                bounds: drawableImage.extent, colorSpace: pipeline.colorSpace)
+        command.commit()
+        command.waitUntilCompleted()
+        XCTAssertNil(command.error)
+        var textureBytes = [UInt8](repeating: 0, count: width * height * 4)
+        textureBytes.withUnsafeMutableBytes {
+            texture.getBytes($0.baseAddress!, bytesPerRow: width * 4,
+                             from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        }
+        let cgImage = try XCTUnwrap(pipeline.context.createCGImage(
+            filtered, from: filtered.extent, format: .RGBA8, colorSpace: pipeline.colorSpace))
+        let cgBytes = try XCTUnwrap(cgImage.dataProvider?.data) as Data
+        let corners = [(0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)]
+        for (index, corner) in corners.enumerated() {
+            let (x, y) = corner
+            let textureOffset = (y * width + x) * 4
+            let cgOffset = y * cgImage.bytesPerRow + x * 4
+            let expectedRGBA = [bgra[index][2], bgra[index][1], bgra[index][0], bgra[index][3]]
+            let textureRGBA = [textureBytes[textureOffset + 2], textureBytes[textureOffset + 1],
+                               textureBytes[textureOffset], textureBytes[textureOffset + 3]]
+            let stillRGBA = Array(cgBytes[cgOffset..<cgOffset + 4])
+            XCTAssertEqual(textureRGBA, expectedRGBA, "Metal corner \(index) moved or reflected")
+            XCTAssertEqual(stillRGBA, expectedRGBA, "CGImage corner \(index) moved or reflected")
+            XCTAssertEqual(textureRGBA, stillRGBA, "Preview and still differ at corner \(index)")
+        }
+        withExtendedLifetime(buffer) {}
     }
 
     func testPersonalBeautyAndTweaksRemainActiveAtZeroRecipeStrength() {
