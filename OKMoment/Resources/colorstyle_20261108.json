@@ -1,0 +1,94 @@
+{
+  "schema": "iphone-display-look-1",
+  "version": "2026.11.08-trial.1",
+  "input": "display_sRGB_encoded_0_1",
+  "output": "display_sRGB_encoded_0_1",
+  "order": "red_fastest_rgba_float32_le",
+  "interpolation": "tetrahedral",
+  "dimension": 65,
+  "release": "outputs/style_release/srgb_input_v2_20261021_provisional",
+  "status": "Trial engineering handoff; original model remains provisional, not accepted production color model",
+  "iphone_applicability": "approximate_display_look_not_camera_reproduction",
+  "styles": [
+    {
+      "id": "fuji_nc",
+      "dimension": 65,
+      "file": "colorstyle_20261108_fuji_nc.rgba32f",
+      "sha256": "6a470c3fca68b28d533ad6971c81559d110f0af3ff25a79ec4ce746fe20e6397",
+      "source_cube": "outputs/style_release/srgb_input_v2_20261021_provisional/models/fuji_classic_neg_from_provia_srgb/fuji_classic_neg_from_provia_srgb_65.cube",
+      "source_sha256": "658866111ab7931505bd88bd4eba653075c1402d05ffe0f8649588abb35bb698",
+      "contract": {
+        "input": "display_sRGB_encoded_0_1",
+        "model_id": "fuji_classic_neg_from_provia_srgb",
+        "other_sources": "approximate: other cameras' standard modes are not PROVIA",
+        "output": "display_sRGB_encoded_0_1",
+        "reference_camera_make": "FUJIFILM",
+        "reference_rendering": "Fujifilm PROVIA/Standard (X-H2S, X RAW STUDIO)",
+        "schema": "srgb-look-cube-1",
+        "size": 65,
+        "target_look": "Fujifilm classic_neg",
+        "version": "srgb-input-2"
+      }
+    },
+    {
+      "id": "fuji_cc",
+      "dimension": 65,
+      "file": "colorstyle_20261108_fuji_cc.rgba32f",
+      "sha256": "abb38056156dd7b31de7b4a1f79ce8f1342e0a33f666c738bce8811613a127bb",
+      "source_cube": "outputs/style_release/srgb_input_v2_20261021_provisional/models/fuji_classic_chrome_from_provia_srgb/fuji_classic_chrome_from_provia_srgb_65.cube",
+      "source_sha256": "d3b774a84db82ca1fe365fe34b3084847f4594de9664461c67f5b3d0ac9f2f9c",
+      "contract": {
+        "input": "display_sRGB_encoded_0_1",
+        "model_id": "fuji_classic_chrome_from_provia_srgb",
+        "other_sources": "approximate: other cameras' standard modes are not PROVIA",
+        "output": "display_sRGB_encoded_0_1",
+        "reference_camera_make": "FUJIFILM",
+        "reference_rendering": "Fujifilm PROVIA/Standard (X-H2S, X RAW STUDIO)",
+        "schema": "srgb-look-cube-1",
+        "size": 65,
+        "target_look": "Fujifilm classic_chrome",
+        "version": "srgb-input-2"
+      }
+    },
+    {
+      "id": "ricoh_neg",
+      "dimension": 65,
+      "file": "colorstyle_20261108_ricoh_neg.rgba32f",
+      "sha256": "24ba600852e5ec9ef786d38e0d9d25fd0cc9cc8f3e624029aa40736e5382b7c1",
+      "source_cube": "outputs/style_release/srgb_input_v2_20261021_provisional/models/ricoh_negative_from_standard_srgb/ricoh_negative_from_standard_srgb_65.cube",
+      "source_sha256": "f362b20c92e0218078c166c02c7e040183aab65e1a089b0255e215caf1565046",
+      "contract": {
+        "input": "display_sRGB_encoded_0_1",
+        "model_id": "ricoh_negative_from_standard_srgb",
+        "other_sources": "approximate: other cameras' standard modes are not Ricoh Standard",
+        "output": "display_sRGB_encoded_0_1",
+        "reference_camera_make": "RICOH",
+        "reference_rendering": "Ricoh GR IIIx Standard, sliders {'key': 4, 'contrast': 4, 'shadow': 4, 'highlight': 5}",
+        "schema": "srgb-look-cube-1",
+        "size": 65,
+        "target_look": "Ricoh GR IIIx Negative Film",
+        "version": "srgb-input-2"
+      }
+    },
+    {
+      "id": "ricoh_posi",
+      "dimension": 65,
+      "file": "colorstyle_20261108_ricoh_posi.rgba32f",
+      "sha256": "f0b2666aa9967d54398d8b6b5f1b56ceea17086d64bae8da5942314b07bf8a77",
+      "source_cube": "outputs/style_release/srgb_input_v2_20261021_provisional/models/ricoh_positive_from_standard_srgb/ricoh_positive_from_standard_srgb_65.cube",
+      "source_sha256": "db17ce906b6fe2da0bcc38ade9da783daa7bd1e3ae9dd8f45ffb397288db4e33",
+      "contract": {
+        "input": "display_sRGB_encoded_0_1",
+        "model_id": "ricoh_positive_from_standard_srgb",
+        "other_sources": "approximate: other cameras' standard modes are not Ricoh Standard",
+        "output": "display_sRGB_encoded_0_1",
+        "reference_camera_make": "RICOH",
+        "reference_rendering": "Ricoh GR IIIx Standard, sliders {'key': 4, 'contrast': 4, 'shadow': 4, 'highlight': 5}",
+        "schema": "srgb-look-cube-1",
+        "size": 65,
+        "target_look": "Ricoh GR IIIx Positive Film",
+        "version": "srgb-input-2"
+      }
+    }
+  ]
+}

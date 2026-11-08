@@ -1,20 +1,114 @@
 [
   {
-    "id": "nichi_magazine", "name": "日杂", "lutName": null,
-    "warmth": 0.25, "contrast": -0.1, "fade": 0.15,
-    "grain": 0.08, "vignette": 0.1, "defaultStrength": 0.65,
-    "beauty": { "smooth": 0.15, "slimFace": 0, "brighten": 0 }
+    "id": "nichi_magazine",
+    "name": "日杂",
+    "lutName": null,
+    "warmth": 0.25,
+    "contrast": -0.1,
+    "fade": 0.15,
+    "grain": 0.08,
+    "vignette": 0.1,
+    "defaultStrength": 0.65,
+    "beauty": {
+      "smooth": 0.15,
+      "slimFace": 0,
+      "brighten": 0
+    }
   },
   {
-    "id": "cool_cyan", "name": "冷青", "lutName": null,
-    "warmth": -0.2, "contrast": 0.1, "fade": 0.05,
-    "grain": 0.03, "vignette": 0.05, "defaultStrength": 0.6,
-    "beauty": { "smooth": 0, "slimFace": 0, "brighten": 0 }
+    "id": "cool_cyan",
+    "name": "冷青",
+    "lutName": null,
+    "warmth": -0.2,
+    "contrast": 0.1,
+    "fade": 0.05,
+    "grain": 0.03,
+    "vignette": 0.05,
+    "defaultStrength": 0.6,
+    "beauty": {
+      "smooth": 0,
+      "slimFace": 0,
+      "brighten": 0
+    }
   },
   {
-    "id": "warm_film", "name": "暖胶片", "lutName": null,
-    "warmth": 0.35, "contrast": -0.05, "fade": 0.2,
-    "grain": 0.22, "vignette": 0.25, "defaultStrength": 0.7,
-    "beauty": { "smooth": 0, "slimFace": 0, "brighten": 0 }
+    "id": "warm_film",
+    "name": "暖胶片",
+    "lutName": null,
+    "warmth": 0.35,
+    "contrast": -0.05,
+    "fade": 0.2,
+    "grain": 0.22,
+    "vignette": 0.25,
+    "defaultStrength": 0.7,
+    "beauty": {
+      "smooth": 0,
+      "slimFace": 0,
+      "brighten": 0
+    }
+  },
+  {
+    "id": "colorstyle_20261108_fuji_nc",
+    "name": "富士 NC",
+    "lutName": "colorstyle_20261108_fuji_nc.rgba32f",
+    "grain": 0,
+    "fade": 0,
+    "contrast": 0,
+    "warmth": 0,
+    "vignette": 0,
+    "defaultStrength": 1,
+    "beauty": {
+      "smooth": 0,
+      "slimFace": 0,
+      "brighten": 0
+    }
+  },
+  {
+    "id": "colorstyle_20261108_fuji_cc",
+    "name": "富士 CC",
+    "lutName": "colorstyle_20261108_fuji_cc.rgba32f",
+    "grain": 0,
+    "fade": 0,
+    "contrast": 0,
+    "warmth": 0,
+    "vignette": 0,
+    "defaultStrength": 1,
+    "beauty": {
+      "smooth": 0,
+      "slimFace": 0,
+      "brighten": 0
+    }
+  },
+  {
+    "id": "colorstyle_20261108_ricoh_neg",
+    "name": "理光负片",
+    "lutName": "colorstyle_20261108_ricoh_neg.rgba32f",
+    "grain": 0,
+    "fade": 0,
+    "contrast": 0,
+    "warmth": 0,
+    "vignette": 0,
+    "defaultStrength": 1,
+    "beauty": {
+      "smooth": 0,
+      "slimFace": 0,
+      "brighten": 0
+    }
+  },
+  {
+    "id": "colorstyle_20261108_ricoh_posi",
+    "name": "理光正片",
+    "lutName": "colorstyle_20261108_ricoh_posi.rgba32f",
+    "grain": 0,
+    "fade": 0,
+    "contrast": 0,
+    "warmth": 0,
+    "vignette": 0,
+    "defaultStrength": 1,
+    "beauty": {
+      "smooth": 0,
+      "slimFace": 0,
+      "brighten": 0
+    }
   }
 ]

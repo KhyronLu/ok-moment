@@ -17,6 +17,7 @@ final class CaptureModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var status = "原图与参数 · 留在本机"
     private var demoGeneration = 0
+    private var demoTask: Task<Void, Never>?
     private var recordLoadGeneration = 0
 
     init() {
@@ -50,11 +51,28 @@ final class CaptureModel: ObservableObject {
 
     func applyPreferences() {
         let recipe = recipes.first(where: { $0.id == preferences.lastRecipeID }) ?? recipes.first ?? .neutral
-        let aspect = stack.tweaks["cropAspect"]
-        selectedRecipe = recipe
-        stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength,
-                          beauty: preferences.beauty ?? recipe.beauty)
-        stack.tweaks["cropAspect"] = aspect
+        if recipe.id != selectedRecipe.id {
+            let aspect = stack.tweaks["cropAspect"]
+            selectedRecipe = recipe
+            stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength,
+                              beauty: preferences.beauty ?? recipe.beauty)
+            stack.tweaks["cropAspect"] = aspect
+        } else {
+            // Opening settings must not discard the live adjustments just made.
+            stack.beauty = preferences.beauty ?? recipe.beauty
+        }
+        updateFrames()
+    }
+
+    func setStrength(_ value: Float) {
+        guard !busy, value.isFinite else { return }
+        stack.recipeStrength = min(1, max(0, value))
+        updateFrames()
+    }
+
+    func setTweak(_ key: String, _ value: Float) {
+        guard !busy, value.isFinite, ["warmth", "grain", "fade"].contains(key) else { return }
+        stack.tweaks[key] = min(1, max(key == "warmth" ? -1 : 0, value))
         updateFrames()
     }
 
@@ -137,11 +155,19 @@ final class CaptureModel: ObservableObject {
         frames.update(recipe: selectedRecipe, stack: stack)
         guard isDemo else { return }
         demoGeneration += 1
-        let generation = demoGeneration
-        let recipe = selectedRecipe, parameters = stack, data = SampleScene.data()
-        Task {
-            let image = try? await RenderWorker.shared.preview(data, recipe: recipe, stack: parameters)
-            if generation == demoGeneration { demoImage = image }
+        guard demoTask == nil else { return }
+        demoTask = Task {
+            let data = SampleScene.data()
+            repeat {
+                let generation = demoGeneration
+                let recipe = selectedRecipe, parameters = stack
+                if let image = try? await RenderWorker.shared.preview(data, recipe: recipe, stack: parameters) {
+                    demoImage = image
+                }
+                if generation == demoGeneration { break }
+                // One render at a time; intermediate slider values are replaced by the latest stack.
+            } while !Task.isCancelled
+            demoTask = nil
         }
     }
 }

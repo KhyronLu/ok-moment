@@ -14,6 +14,7 @@ final class ImagePipeline: @unchecked Sendable {
     let context: CIContext
     let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
     private let lutCache = CubeLUTCache()
+    private let colorStyles = ColorStyleLUTCache.shared
     private let noise: CIImage
 
     init() {
@@ -49,7 +50,12 @@ final class ImagePipeline: @unchecked Sendable {
         }
         let extent = original.extent
         var styled = original
-        if let name = recipe.lutName, let lut = lutCache.load(name: name) {
+        if let name = recipe.lutName, ColorStyleLUTCache.handles(name) {
+            // RecipeLibrary preflights all shipped styles before exposing the picker.
+            // The immutable atlas is shared by preview, review and export.
+            do { styled = try colorStyles.apply(to: original, name: name) }
+            catch { NSLog("ColorStyle render failed: %@", error.localizedDescription) }
+        } else if let name = recipe.lutName, let lut = lutCache.load(name: name) {
             styled = styled.applyingFilter("CIColorCubeWithColorSpace", parameters: [
                 "inputCubeDimension": lut.dimension,
                 "inputCubeData": lut.data,
@@ -98,7 +104,8 @@ final class ImagePipeline: @unchecked Sendable {
     }
 
     func jpegData(source: Data, recipe: CameraRecipe, stack: EditStack) throws -> Data {
-        let image = try decoded(source)
+        try validateSavedStyle(recipe)
+        let image = try decoded(source, preserveProfile: ColorStyleLUTCache.handles(recipe.lutName))
         let output = process(image, recipe: recipe, stack: stack)
         guard let data = context.jpegRepresentation(of: output, colorSpace: colorSpace,
             options: [CIImageRepresentationOption(rawValue:
@@ -142,7 +149,8 @@ final class ImagePipeline: @unchecked Sendable {
     #if canImport(UIKit)
     func preview(source: Data, recipe: CameraRecipe, stack: EditStack,
                  maxDimension: CGFloat = 1400) throws -> UIImage {
-        var image = try decoded(source)
+        try validateSavedStyle(recipe)
+        var image = try decoded(source, preserveProfile: ColorStyleLUTCache.handles(recipe.lutName))
         let scale = min(1, max(1, maxDimension) / max(image.extent.width, image.extent.height))
         if scale < 1 { image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) }
         let output = process(image, recipe: recipe, stack: stack)
@@ -154,9 +162,20 @@ final class ImagePipeline: @unchecked Sendable {
     }
     #endif
 
-    private func decoded(_ data: Data) throws -> CIImage {
-        guard let image = CIImage(data: data, options: [.applyOrientationProperty: true,
-                                                       .colorSpace: colorSpace]) else {
+    private func validateSavedStyle(_ recipe: CameraRecipe) throws {
+        // A historical snapshot may reference an asset absent from the current
+        // picker. Never export that record as an apparently valid unfiltered image.
+        if let name = recipe.lutName, ColorStyleLUTCache.handles(name) {
+            _ = try colorStyles.load(name: name)
+        }
+    }
+
+    private func decoded(_ data: Data, preserveProfile: Bool) throws -> CIImage {
+        // Keep original recipes' decoding behavior for immutable saved snapshots.
+        // New display LUTs must convert embedded profiles, never relabel P3 as sRGB.
+        var options: [CIImageOption: Any] = [.applyOrientationProperty: true]
+        if !preserveProfile { options[.colorSpace] = colorSpace }
+        guard let image = CIImage(data: data, options: options) else {
             throw PipelineError.invalidImage
         }
         return image

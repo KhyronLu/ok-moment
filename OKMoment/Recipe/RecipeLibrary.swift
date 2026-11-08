@@ -5,7 +5,15 @@ enum RecipeLibrary {
         guard let url = bundle.url(forResource: "cameras", withExtension: "json") else {
             throw RecipeError.invalid("缺少 cameras.json")
         }
-        return try decode(Data(contentsOf: url))
+        let recipes = try decode(Data(contentsOf: url))
+        // Missing or altered shipped styles must surface as a configuration error,
+        // not masquerade as a successfully selected, unfiltered camera.
+        let cache = bundle == ColorStyleLUTCache.resourceBundle
+            ? ColorStyleLUTCache.shared : ColorStyleLUTCache(bundle: bundle)
+        for recipe in recipes where ColorStyleLUTCache.handles(recipe.lutName) {
+            _ = try cache.load(name: recipe.lutName!)
+        }
+        return recipes
     }
     static func decode(_ data: Data) throws -> [CameraRecipe] {
         let recipes = try JSONDecoder().decode([CameraRecipe].self, from: data)

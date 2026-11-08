@@ -6,6 +6,7 @@ struct CameraScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showingHistory = false
     @State private var showingSettings = false
+    @State private var adjustment: LiveAdjustment = .strength
 
     var body: some View {
         GeometryReader { geometry in
@@ -28,9 +29,11 @@ struct CameraScreen: View {
                         }.padding(24).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24)).padding(24)
                         Spacer()
                     }
-                    VStack(spacing: 22) {
+                    VStack(spacing: 12) {
                         RecipeStrip(recipes: model.recipes, selectedID: model.selectedRecipe.id, select: model.select)
                             .disabled(model.busy)
+                        liveAdjustments
+                            .disabled(model.busy || model.recipes.isEmpty)
                         HStack {
                             Button {
                                 if let latest = model.records.first { model.reviewing = latest }
@@ -132,5 +135,48 @@ struct CameraScreen: View {
         .alert("提示", isPresented: Binding(get: { model.errorMessage != nil && model.reviewing == nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("知道了", role: .cancel) { model.errorMessage = nil }
         } message: { Text(model.errorMessage ?? "") }
+    }
+
+    private var liveAdjustments: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                ForEach(LiveAdjustment.allCases) { item in
+                    Button { adjustment = item } label: {
+                        Text(item.rawValue).font(.caption.weight(adjustment == item ? .semibold : .regular))
+                            .frame(maxWidth: .infinity).frame(minHeight: 32)
+                            .background(adjustment == item ? Color.white.opacity(0.13) : Color.clear, in: Capsule())
+                    }.buttonStyle(.plain)
+                        .foregroundStyle(adjustment == item ? CameraPalette.accent : .white.opacity(0.65))
+                        .accessibilityLabel("调整\(item.rawValue)")
+                        .accessibilityAddTraits(adjustment == item ? .isSelected : [])
+                }
+            }
+            ParameterSlider(title: adjustment.rawValue, value: liveValue, range: adjustment.range)
+                .accessibilityHint("拖动时实时更新取景效果")
+        }.padding(.horizontal, 23)
+    }
+
+    private var liveValue: Binding<Float> {
+        Binding {
+            if let key = adjustment.key { return model.stack.tweaks[key] ?? 0 }
+            return model.stack.recipeStrength
+        } set: { value in
+            if let key = adjustment.key { model.setTweak(key, value) }
+            else { model.setStrength(value) }
+        }
+    }
+}
+
+private enum LiveAdjustment: String, CaseIterable, Identifiable {
+    case strength = "强度", warmth = "色温", grain = "颗粒", fade = "褪色"
+    var id: String { rawValue }
+    var range: ClosedRange<Float> { self == .warmth ? -1...1 : 0...1 }
+    var key: String? {
+        switch self {
+        case .strength: nil
+        case .warmth: "warmth"
+        case .grain: "grain"
+        case .fade: "fade"
+        }
     }
 }

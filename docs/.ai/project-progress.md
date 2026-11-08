@@ -18,9 +18,17 @@ description: >
 ## 当前状态
 
 - **当前分支**：codex/ui-mock-20261108
-- **阶段**：新 UI、删除与方向修复已上机；方向用户实测通过，其余真机项目待验收
+- **阶段**：四款 ColorStyle 与取景/回看实时调节已上机；方向原修复已实测通过，新滤镜手感与性能待反馈
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
+- **最后更新**：2026-11-08 ColorStyle 四款与实时调节接入、安装成功
+  - 用户提供 ColorStyleKit ZIP 并要求实时流也可调强度。经全部来源 SHA 校验，新增版本化 65³ 富士 NC / CC、理光负片 / 正片，原三款、原图与参数快照不变。默认强度 1，额外数值和 beauty 默认 0。
+  - 新风格使用独立 Metal compute 四面体核，经 CIImageProcessorKernel 接入；只读 Float32 LUT buffer 缓存，CI 管理各帧纹理与 command buffer，输入输出 RGBAf。保留新输入 profile/相机附件做真实 sRGB 转换；旧配方和已验证的显示方向边界保持原路径。
+  - 取景新增四项参数选择+一条实时滑杆，setter 当场同步 FrameStore，快门记录当前 stack。回看移除取消式 65ms debounce，改单任务持续渲染最新值，删除/flush 继续排空在途任务。
+  - 最终 macOS 29项、iOS Simulator 33项全部通过；四款 96×64 黄金 PNG 误差均0；生产 Metal核10276个独立Float黄金点最大误差约6.86e-7。包含编码域半强度、P3、缺失/损坏LUT、非零裁剪、持续拖动、删除/flush回归。Float核验算与CI完整8bit图像验算分开，不声称iOS浮点图像导入逐值相同。
+  - 真机签名构建、严格 codesign 校验、安装及空参数启动成功。日志 `/tmp/okmoment-colorstyle-final-core.log`、`/tmp/okmoment-colorstyle-ios-tests.log`、`/tmp/okmoment-colorstyle-final-device.log`、`/tmp/okmoment-colorstyle-install.json`、`/tmp/okmoment-colorstyle-launch.json`。
+  - 新增源码/资源后已重新生成工程，提交通用工程引用；本机 Xcode 个人 Team、Bundle ID、原 scheme 参数通过备份合并保留，不提交个人签名。来源 LUT 约17.6MB，加入测试夹具与说明。
+  - Mac 锁屏阻止 CUA 检查新版布局；未绕过锁屏。已向用户询问手机上持续拖动的实际反馈；不把自动测试或启动成功当作真机 fps/发热/新滤镜审美验收。
 - **最后更新**：2026-11-08 Metal 显示边界修复已上机，方向实测通过
   - 用户确认 CG 对照版方向正常，同一视频帧已将问题缩小到 Metal 显示路径。保持后摄采集 90°、照片 EXIF/导出和存储不变。
   - `ImagePipeline.imageFittedForPreview` 只做归零、居中和 aspect-fill；新增 `renderPreview`，显式 `CIRenderDestination.isFlipped = true`。移除原有图像 Y 翻转，生产和两项纹理回归共用同一 render 方法；编码失败释放在途槽位。
@@ -58,5 +66,5 @@ description: >
   - `origin` 已核实为用户指定的 `KhyronLu/ok-moment` 私有仓库；提交与远端内容以 Git 历史为准。
 - **最后更新**：2026-11-07 完成 V0 基础实现，保留真机验收边界
   - 主 agent 已验证核心测试全通过、iOS Simulator Debug 和 generic iPhone Release 无签名构建通过；正在构建 simulator XCTest 测试产物，尚未运行 iOS 测试。当前环境缺少可运行的 iOS 模拟器 Runtime。
-- **下一步**：执行帧率/发热、权限恢复、重启持久化与删除等剩余真机验收；新 UI、删除已接入，方向链路用户实测通过。
+- **下一步**：等待新版手机持续拖动与滤镜效果反馈；执行帧率/发热、权限恢复、重启持久化与删除等剩余真机验收。
 - **本阶段禁止**：Agent UI、云端、账号、社区、重度美颜、Android、RAW、Live Photo

@@ -14,7 +14,7 @@ def add(name, text):
     return key
 def quoted(text): return json.dumps(str(text))
 def ids(values): return '(' + ', '.join(values) + (',' if values else '') + ')'
-app_sources, test_sources, resources, groups = [], [], [], {}
+app_sources, test_sources, resources, test_resources, groups = [], [], [], [], {}
 for folder in ['OKMoment', 'Tests']:
     refs = []
     for path in sorted((root / folder).rglob('*')):
@@ -34,6 +34,9 @@ for folder in ['OKMoment', 'Tests']:
         elif folder == 'OKMoment' and path.name != 'Info.plist':
             build = add('build:'+relative, f'{{isa = PBXBuildFile; fileRef = {ref}; }}')
             resources.append(build)
+        elif folder == 'Tests':
+            build = add('build:'+relative, f'{{isa = PBXBuildFile; fileRef = {ref}; }}')
+            test_resources.append(build)
     groups[folder] = add('group:'+folder, f'{{isa = PBXGroup; children = {ids(refs)}; name = {folder}; sourceTree = "<group>"; }}')
 app_product = add('app-product','{isa = PBXFileReference; explicitFileType = wrapper.application; path = OKMoment.app; sourceTree = BUILT_PRODUCTS_DIR; }')
 test_product = add('test-product','{isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = OKMomentTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; }')
@@ -41,7 +44,7 @@ products = add('products',f'{{isa = PBXGroup; children = {ids([app_product,test_
 main_group = add('main-group',f'{{isa = PBXGroup; children = {ids([*groups.values(), products])}; sourceTree = "<group>"; }}')
 def phase(name, isa, files): return add(name,f'{{isa = {isa}; buildActionMask = 2147483647; files = {ids(files)}; runOnlyForDeploymentPostprocessing = 0; }}')
 app_phases = [phase('app-sources','PBXSourcesBuildPhase', app_sources),phase('app-frameworks','PBXFrameworksBuildPhase',[]),phase('app-resources','PBXResourcesBuildPhase',resources)]
-test_phases = [phase('test-sources','PBXSourcesBuildPhase',test_sources),phase('test-frameworks','PBXFrameworksBuildPhase',[]),phase('test-resources','PBXResourcesBuildPhase',[])]
+test_phases = [phase('test-sources','PBXSourcesBuildPhase',test_sources),phase('test-frameworks','PBXFrameworksBuildPhase',[]),phase('test-resources','PBXResourcesBuildPhase',test_resources)]
 def configs(prefix, settings):
     entries=[]
     for mode in ['Debug','Release']:

@@ -17,20 +17,23 @@ let package = Package(
     name: "OKMoment",
     platforms: [.macOS(.v13)],
     products: [.library(name: "OKMoment", targets: ["OKMoment"])],
-    targets: [.target(name: "OKMoment"),
-              .testTarget(name: "OKMomentTests", dependencies: ["OKMoment"])]
+    targets: [.target(name: "OKMoment", resources: [.process("Resources")]),
+              .testTarget(name: "OKMomentTests", dependencies: ["OKMoment"],
+                          resources: [.process("Fixtures")])]
 )
 SWIFT
 
 for source in \
     Recipe/BeautyParams.swift Recipe/CameraRecipe.swift Recipe/EditStack.swift Recipe/RecipeLibrary.swift \
-    Pipeline/CubeLUTCache.swift Pipeline/ImagePipeline.swift \
+    Pipeline/CubeLUTCache.swift Pipeline/ColorStyleLUT.swift Pipeline/ImagePipeline.swift \
     Storage/CaptureStore.swift Storage/PreferenceStore.swift; do
     cp "$PROJECT_ROOT/OKMoment/$source" "$TEST_ROOT/Sources/OKMoment/"
 done
-for test_file in StorageTests.swift PipelineTests.swift RecipeLibraryTests.swift; do
+for test_file in StorageTests.swift PipelineTests.swift RecipeLibraryTests.swift ColorStyleTests.swift; do
     cp "$PROJECT_ROOT/Tests/$test_file" "$TEST_ROOT/Tests/OKMomentTests/"
 done
+cp -R "$PROJECT_ROOT/OKMoment/Resources" "$TEST_ROOT/Sources/OKMoment/Resources"
+cp -R "$PROJECT_ROOT/Tests/Fixtures" "$TEST_ROOT/Tests/OKMomentTests/Fixtures"
 
 export CLANG_MODULE_CACHE_PATH="$TEST_ROOT/ModuleCache"
 export SWIFTPM_MODULECACHE_OVERRIDE="$TEST_ROOT/ModuleCache"

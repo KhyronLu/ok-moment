@@ -59,40 +59,40 @@ final class ReviewModel: ObservableObject {
 
     private func scheduleRender() {
         guard canEdit else { return }
-        let previous = renderTask
-        previous?.cancel()
         generation += 1
         guard let original else { return }
-        let snapshot = record, expectedGeneration = generation
         rendering = true
         saveStatus = "正在保存参数…"
+        // Never debounce until dragging stops. Keep one render/write in flight and
+        // replace pending values with the current record instead of queuing tasks.
+        guard renderTask == nil else { return }
         renderTask = Task {
-            // Cancellation alone does not stop an update already submitted to the store.
-            // Chain tasks so waiting on the latest also drains all older writes.
-            await previous?.value
-            do {
-                try Task.checkCancellation()
-                // Coalesce quick slider movements; closing the sheet always flushes immediately.
-                try await Task.sleep(for: .milliseconds(65))
-                try Task.checkCancellation()
-                try await store.update(snapshot)
-                try Task.checkCancellation()
-                guard !deleted, !deleting, expectedGeneration == generation else { return }
-                saveStatus = "参数已保存在本机"
-                changed(snapshot)
-                let rendered = try await RenderWorker.shared.preview(original,
-                    recipe: snapshot.recipeSnapshot, stack: snapshot.stack)
-                try Task.checkCancellation()
-                guard !deleted, !deleting, expectedGeneration == generation else { return }
-                image = rendered
-                rendering = false
-            } catch is CancellationError {
-                // A newer stack owns the next image and status.
-            } catch {
-                guard !deleted, !deleting, expectedGeneration == generation else { return }
-                rendering = false
-                saveStatus = "修改未完成，请重试"
-                errorMessage = error.localizedDescription
+            defer { renderTask = nil; rendering = false }
+            while canEdit && !Task.isCancelled {
+                let snapshot = record, expectedGeneration = generation
+                do {
+                    try Task.checkCancellation()
+                    try await store.update(snapshot)
+                    try Task.checkCancellation()
+                    guard canEdit else { return }
+                    changed(snapshot)
+                    if expectedGeneration == generation { saveStatus = "参数已保存在本机" }
+                    let rendered = try await RenderWorker.shared.preview(original,
+                        recipe: snapshot.recipeSnapshot, stack: snapshot.stack)
+                    try Task.checkCancellation()
+                    guard canEdit else { return }
+                    // Show completed frames during a continuous drag. A newer value
+                    // is rendered next, so results cannot finish out of order.
+                    image = rendered
+                    if expectedGeneration == generation { return }
+                } catch is CancellationError {
+                    return
+                } catch {
+                    guard canEdit else { return }
+                    saveStatus = "修改未完成，请重试"
+                    errorMessage = error.localizedDescription
+                    return
+                }
             }
         }
     }

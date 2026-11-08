@@ -35,7 +35,7 @@ struct ReviewScreen: View {
                             HStack(alignment: .top) {
                                 Text("参数可回改 · 原图保留")
                                 Spacer(minLength: 8)
-                                Text(editor.rendering ? "更新中…" : editor.saveStatus)
+                                Text(editor.rendering ? "实时更新中…" : editor.saveStatus)
                                     .multilineTextAlignment(.trailing)
                             }.font(.caption2).foregroundStyle(.secondary).padding(.bottom, 8)
                             ParameterSlider(title: "强度", value: Binding(

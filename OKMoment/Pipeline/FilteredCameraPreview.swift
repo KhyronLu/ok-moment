@@ -76,8 +76,11 @@ struct FilteredCameraPreview: UIViewRepresentable {
                 return
             }
             // Process at screen resolution to keep the live pipeline inexpensive.
-            var source = CIImage(cvPixelBuffer: frame.pixelBuffer,
-                                 options: [.colorSpace: pipeline.colorSpace])
+            // ColorStyle inputs retain camera matrix/transfer attachments, then
+            // CI converts to the existing encoded-sRGB working space.
+            let options: [CIImageOption: Any] = ColorStyleLUTCache.handles(frame.recipe.lutName)
+                ? [:] : [.colorSpace: pipeline.colorSpace]
+            var source = CIImage(cvPixelBuffer: frame.pixelBuffer, options: options)
             let downsample = min(1, 1440 / max(source.extent.width, source.extent.height))
             if downsample < 1 {
                 source = source.transformed(by: CGAffineTransform(scaleX: downsample, y: downsample))

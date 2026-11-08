@@ -12,6 +12,14 @@ Swift / SwiftUI · AVFoundation · Core Image + Metal · iOS 17+ · iPhone 后�
 
 方向修复：用户已确认同一视频帧经 CGImage 对照显示正常，问题定位到 Metal 显示路径。当前移除图像手动 Y 翻转，由 `ImagePipeline.renderPreview` 统一通过 `CIRenderDestination.isFlipped = true` 指定输出行序；采集旋转、照片导出和参数存储不变。已恢复无诊断参数的 Metal 版本上机，用户已确认取景、回看和成片方向都正常（2026-11-08）。帧率、发热及其他清单项目仍须分别验收。
 
+## 新滤镜与实时调节（2026-11-08）
+
+相机列表新增 **富士 NC、富士 CC、理光负片、理光正片**，原来的日杂/冷青/暖胶片仍保留。左右滑动底部胶囊选择；四款新滤镜默认强度 100%，直接呈现交付包的风格。它们是用户提供的试用近似风格，不代表富士/理光原厂成片复现。
+
+取景底栏选择「强度 / 色温 / 颗粒 / 褪色」，拖动下方滑杆即可实时更新视频流；快门保存当时的参数。返回同一相机的偏好页不会清掉本次调节，切换相机恢复该相机默认参数。回看同样边拖边刷新，不再等待停止滑动；只保持一个渲染任务在途，避免旧画面排队。
+
+新增 LUT 来自 `ColorStyleKit-iPhone-20261108.zip`，保留 65³、red-fastest Float32 RGBA 和四面体插值，文件名含版本 `colorstyle_20261108_`。完整 SHA 校验通过后加载；新配方通过 JSON 配置，旧配方/原图/拍摄快照和 Metal 显示方向边界不变。详见 [接入合同与验证](docs/colorstyle/README.md)。
+
 ## 用 Xcode 跑真机
 
 1. 用支持目标 iOS 版本的 Xcode 打开 `OKMoment.xcodeproj`，选择 `OKMoment` scheme。
@@ -56,11 +64,11 @@ python3 scripts/generate_project.py
 | `fade` / `grain` / `vignette` | 0…1；褪色 / 颗粒 / 暗角 |
 | `defaultStrength` | 0…1；创建拍摄参数栈时的配方强度 |
 | `beauty` | 各项 0…1；配方默认值，个人覆盖另存 |
-| `lutName` | `null`，或 bundle 中 `.cube` 文件名 |
+| `lutName` | `null`、通用 `.cube`，或本次有版本与校验清单的 `.rgba32f` 文件名 |
 
-首批日杂、冷青、暖胶片均使用 `lutName: null`，以参数近似风格，正式 LUT 尚为占位。复制 JSON 对象并修改唯一 ID、名称和数值即可增加第四、第五台相机，无须改 Swift。缩略图会用同一幅合成样片按配方烘焙。
+首批日杂、冷青、暖胶片均使用 `lutName: null`，继续保留参数近似风格；新接入的四款另用实际 65³ LUT。复制 JSON 对象并修改唯一 ID、名称和数值即可增加第四、第五台相机，无须改 Swift。缩略图会用同一幅合成样片按配方烘焙。
 
-LUT 解析器支持 **32³ / 64³、输入 domain 为 0…1 的 `.cube`**，目前不支持 PNG LUT。将文件放入 `OKMoment/Resources/` 并重新生成工程，设置例如 `"lutName": "my-film-v1.cube"`。无效、缺失或不支持的 LUT 回退到参数效果。旧拍摄记录保存配方数值快照，快照不会复制 LUT 字节；更新 LUT 时使用新版本文件名并保留旧文件，避免旧照片重算时风格改变。
+LUT 解析器支持 **32³ / 64³、输入 domain 为 0…1 的 `.cube`**，目前不支持 PNG LUT。将文件放入 `OKMoment/Resources/` 并重新生成工程，设置例如 `"lutName": "my-film-v1.cube"`。通用 `.cube` 无效、缺失或不支持时回退到参数效果。本次 ColorStyle 资源另走严格校验：已知资源丢失或 SHA 不符时提示错误，历史记录的回看/导出同样校验。旧拍摄记录保存配方数值快照，快照不会复制 LUT 字节；更新 LUT 时使用新版本文件名并保留旧文件，避免旧照片重算时风格改变。
 
 `recipeStrength` 只混合配方效果；个人 beauty 与额外 tweaks 独立应用。将强度归零不会同时清除个人 beauty 或 tweaks。
 
@@ -104,10 +112,12 @@ xcodebuild -project OKMoment.xcodeproj -scheme OKMoment \
 
 2026-11-07 共享核心测试 18 项全部通过（包含真实 Metal GPU 方向回归）；iOS Simulator Debug、generic iPhone Release 无签名构建及 Simulator XCTest `build-for-testing` 均通过。构建环境尚无可运行的模拟器 Runtime，也未连接 iPhone；尚未运行 iOS 测试或验证 UI、真机采集和实际帧率。其余构建记录见 `docs/.ai/project-progress.md`。
 
+2026-11-08 新增滤镜与实时调节：macOS 核心 29 项、iOS Simulator 33 项通过，包含四款参考 PNG、实际 Metal 核 Float32 黄金点、sRGB 半强度、P3、非零裁剪和连续拖动更新；签名构建通过。以上自动化检查不代表真机 fps 或滤镜审美已验收。
+
 ### 真机验收清单
 
 - [ ] 首装中文权限说明；相机允许后预览正常，拒绝后有可恢复入口。
-- [ ] 连续切换三种配方，记录设备、系统、稳定 fps、发热和卡顿；达到至少 24 fps。
+- [ ] 在原三款与新四款间连续切换，并连续拖动强度/色温/颗粒/褪色时检查画面更新；记录设备、系统、稳定 fps、发热和卡顿；达到至少 24 fps。
 - [ ] 对照快门前构图与导出图，确认方向、裁切与风格近似一致。
 - [ ] 方向专项：竖持手机拍摄带「UP ↑ / LEFT ←」文字和四个不同颜色角标的目标；冷启动、后台返回及切换日杂/冷青/暖胶片后，取景文字、上下左右必须与实景一致，不镜像。连续拍两张，分别核对回看、修改参数后重烘焙与系统相册导出；记录 App 提交版本、设备、系统和失败阶段。当前尚未通过本项。
 - [ ] 拒绝相册权限后仍能回看本地照片；授权后可重新导出。

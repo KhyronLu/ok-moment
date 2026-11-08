@@ -1,5 +1,5 @@
 ---
-title: 静态 UI 示意与真机方向待修复交接
+title: UI、方向修复及滤镜实时调节交接
 type: handoff
 project: OK Moment
 updated: 2026-11-08
@@ -41,3 +41,12 @@ macOS 21 项、iOS Simulator 23 项通过；签名真机构建及安装成功，
 ## Git 同步状态
 
 静态稿本地提交 `94daf0f`，分支 `codex/ui-mock-20261108`。推送 `origin` 返回 Repository not found，未同步 GitHub。旧临时 gh 可执行文件已不存在；尝试恢复官方 CLI 时 GitHub API 返回 403、已知版本下载返回 404。未变更 Git 凭证，也未证明远端仓库被删除；后续核对 khyronlu 的私有仓库访问再推送。
+
+## 同日追加：ColorStyle 与实时调节已上机
+
+- 本次用户提供ZIP已接入4款65³试用LUT（富士NC/CC、理光负片/正片），加在原3款后，横向滑动可选；每款默认100%。原三款、模型/存储和已修复方向边界不改。
+- 取景新增强度/色温/颗粒/褪色的单滑杆切换，拖动直接更新FrameStore。回看改为单在途任务连续刷新，保持删除/flush不回写旧值。
+- 先读 `docs/colorstyle/README.md`、DEC-006/007、BUG-003/004。LUT用immutable Float32 MTLBuffer + CIImageProcessorKernel/Metal compute，不是CIColorCube，不要降精度或静默换表。
+- 最终macOS29项、iOS Simulator33项通过；四款PNG差0、10276个生产核黄金Float点最大约6.86e-7；真机签名构建/安装/无参数启动成功。日志前缀 `/tmp/okmoment-colorstyle-`，资源校验、实际CI图像链与数学核验证分开。
+- Mac锁屏阻止CUA视觉检查，未绕过。已询问用户在手机持续拖强度是否边拖边变；新滤镜fps/热度、视觉与新布局真机反馈仍待补，不要把启动成功写成验收通过。
+- 重新生成工程后，Git暂存是无个人Team的通用工程；工作区pbxproj合并保留个人签名/Bundle ID，scheme与先前一致。不要直接git add该文件覆盖当前精确暂存内容。原始个人工程备份 `/tmp/okmoment-before-colorstyle-project.pbxproj`。
