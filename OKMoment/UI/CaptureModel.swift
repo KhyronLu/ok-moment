@@ -99,7 +99,6 @@ final class CaptureModel: ObservableObject {
 
     func recordChanged(_ record: CaptureRecord) {
         if let index = records.firstIndex(where: { $0.id == record.id }) { records[index] = record }
-        Task { await loadRecords() }
     }
 
     private func updateFrames() {

@@ -4,6 +4,7 @@ struct CameraScreen: View {
     @StateObject private var camera = CameraController()
     @StateObject private var model = CaptureModel()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showingHistory = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -45,13 +46,13 @@ struct CameraScreen: View {
                         .disabled(model.busy)
                     HStack {
                         Button {
-                            model.reviewing = model.records.first
+                            showingHistory = true
                         } label: {
                             Group {
                                 if let image = model.lastImage { Image(uiImage: image).resizable().scaledToFill() }
                                 else { Image(systemName: "photo.on.rectangle").font(.title2).frame(maxWidth: .infinity, maxHeight: .infinity).background(.white.opacity(0.12)) }
                             }.frame(width: 48, height: 58).clipped().clipShape(RoundedRectangle(cornerRadius: 9))
-                        }.disabled(model.records.isEmpty).accessibilityLabel("回看最近拍摄")
+                        }.accessibilityLabel("本机拍摄记录")
                         Spacer()
                         Button { model.capture(using: camera) } label: {
                             ZStack {
@@ -80,24 +81,28 @@ struct CameraScreen: View {
             await model.loadRecords()
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active && model.reviewing == nil && !model.isDemo { camera.start() }
+            if phase == .active && model.reviewing == nil && !showingHistory && !model.isDemo { camera.start() }
             else if phase != .active { camera.stop() }
         }
         .onChange(of: model.reviewing?.id) { _, id in
             if id != nil { camera.stop() }
-            else if scenePhase == .active && !model.isDemo { camera.start() }
-        }
-        .sheet(item: $model.reviewing) { record in
-            NavigationStack {
-                VStack {
-                    if let image = model.lastImage { Image(uiImage: image).resizable().scaledToFit() }
-                    Text("原图与参数已保存在本机").font(.footnote)
-                }.navigationTitle("本次成片").toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("完成") { model.reviewing = nil } }
-                }
+            else {
+                if scenePhase == .active && !model.isDemo { camera.start() }
+                Task { await model.loadRecords() }
             }
         }
-        .alert("提示", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+        .onChange(of: showingHistory) { _, showing in
+            if showing { camera.stop() }
+            else {
+                if scenePhase == .active && !model.isDemo { camera.start() }
+                Task { await model.loadRecords() }
+            }
+        }
+        .sheet(isPresented: $showingHistory) { HistoryScreen(capture: model) }
+        .sheet(item: $model.reviewing) { record in
+            if let store = model.store { ReviewScreen(record: record, store: store, capture: model) }
+        }
+        .alert("提示", isPresented: Binding(get: { model.errorMessage != nil && model.reviewing == nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("知道了", role: .cancel) { model.errorMessage = nil }
         } message: { Text(model.errorMessage ?? "") }
     }
