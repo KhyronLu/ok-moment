@@ -18,7 +18,7 @@ description: >
 ## 当前状态
 
 - **当前分支**：codex/ui-mock-20261108
-- **阶段**：用户已授权系统角只写connection，滤镜版已安装；手机锁屏阻止启动，待新版实际方向反馈
+- **阶段**：系统角connection滤镜版已获真机确认：预览、回看、相册方向均正常；BUG-005按当前竖持范围关闭
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
 - **最后更新**：2026-11-08 取景实时强度确认、折叠内屏方向问题重新打开
@@ -72,7 +72,7 @@ description: >
   - `origin` 已核实为用户指定的 `KhyronLu/ok-moment` 私有仓库；提交与远端内容以 Git 历史为准。
 - **最后更新**：2026-11-07 完成 V0 基础实现，保留真机验收边界
   - 主 agent 已验证核心测试全通过、iOS Simulator Debug 和 generic iPhone Release 无签名构建通过；正在构建 simulator XCTest 测试产物，尚未运行 iOS 测试。当前环境缺少可运行的 iOS 模拟器 Runtime。
-- **下一步**：核对当前屏幕竖持的滤镜预览、两张快门照片、参数回看和相册同向；仍只Portrait，不做四方向适配。
+- **下一步**：方向本次已确认；其余README性能、发热、持久化与后台恢复清单按实际证据继续，不重复已通过的方向诊断。
 - **本阶段禁止**：Agent UI、云端、账号、社区、重度美颜、Android、RAW、Live Photo
 
 ### ColorStyle 提交与同步状态（2026-11-08）
@@ -128,3 +128,7 @@ CameraController选择后置虚拟双广角/三摄，按系统显示乘数与硬
 补充独立只读审查后增加：videoQueue清旧缓存并等当前revision首帧才ready；main检查revision/isRunning拒绝迟到ready；previewSourceID隔离旧view的解绑nil。后台重启清角请求并重新应用，未发现同步队列死锁或卡住路径。硬件在途帧实际方向仍不能用队列检查代替实测。
 
 验证：37核心、51 iOS Simulator全过，EXIF一次解码回归扩展1/3/6/8（导出/再导出/回看）。最终签名build、strict codesign、install成功；自动launch再次被Locked拒绝。日志/tmp/okmoment-system-connection-{core.log,ios.log,device.log,install.json,console.log}。已请用户解锁打开，竖持切滤镜/拖强度并拍两张核对回看/相册；尚未收到这一版实际方向反馈，无fps/发热验收。个人签名pbxproj仍仅本地，远端此前访问失败未恢复。
+
+## 2026-11-08 最新验收：滤镜版方向通过
+
+用户对已安装提交70a8b7e明确回复“预览、回看、相册都正常”。本次系统角只写connection的滤镜方向修复获得真实用户确认，BUG-005按当前取景屏竖持范围关闭。保留系统角→connection、CI/Metal不旋转的实现，不再改角度策略。37核心/51模拟器为独立回归证据；fps、发热、全部内外屏组合与后台恢复没有额外验收证据。本轮仅更新文档和记忆，不改代码、不重新安装、不重复跑测试。

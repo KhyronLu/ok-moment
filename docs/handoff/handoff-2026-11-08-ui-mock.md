@@ -108,3 +108,7 @@ BUG-005保持开放，用户“只有竖屏是对的”是最新方向结论。�
 用户已批准“按系统角度修复滤镜”，覆盖此前固定90/禁coordinator；详见DEC-014。FilteredCameraPreview在session运行+真实window挂载后用coordinator提供preview角；CameraController只在connection转video，快门同角设置photo EXIF；CI/Metal和FrameStore不接收角度。无Duo/iOS特例，无新文件，个人签名pbxproj不提交。
 
 独立审查后加入首帧revision门槛、videoQueue清旧帧、旧view sourceID隔离；后台同角恢复重新apply。37核心/51模拟器通过，最终签名build/codesign/install成功。自动启动因Locked拒绝，日志/tmp/okmoment-system-connection-console.log；用户待解锁手动打开。默认真实Metal，不需--native-preview或CG参数；--orientation-diagnostics只日志。应观察OK_DISPLAY→OK_CONNECTION(system/video/photo同角)→firstFrameReady，再请用户当前屏竖持、切滤镜/拖强度、两张拍摄回看/相册核对。没有新版实机验收，不测四方向、不盲改flip。
+
+## 最新交接：方向真机已确认，无需继续诊断（2026-11-08）
+
+用户对系统角connection版70a8b7e明确回复“预览、回看、相册都正常”，覆盖上文锁屏待验收状态。BUG-005按当前屏竖持范围关闭，默认真实Metal滤镜已恢复。不要再次要求相同方向对照或回退固定90/CI旋转。37核心/51模拟器已过，本轮只记验收，无新代码或构建。剩余性能、发热、后台恢复和全部内外屏状态不视为通过；个人签名pbxproj仍仅本地，远端此前访问问题未解除。

@@ -117,3 +117,7 @@ description: >
 - **决策**：FilteredCameraPreview仅在session运行、真实MTK layer完整挂到window后创建系统coordinator，将原始preview角交给CameraController；sessionQueue检查两路支持后旋转video connection，照片在快门冻结同一已应用角。FrameStore和图像渲染不接收角，CI不oriented，isFlipped仅行序，无设备/iOS分支。原生对照作为Debug开关保留。
 - **生命周期**：角度尚未应用时禁拍/暂停显示，revision拒绝旧ready回调；stop/中断清空角度，重启重新应用。正在拍摄的photo connection不被后续preview角更新修改。快门按sessionQueue确认过的视频角设置EXIF，回看只解码一次。
 - **验证**：EXIF回归扩展为1/3/6/8，覆盖导出/再导出/回看无二次旋转，37核心/51模拟器通过；签名build/codesign通过。实机安装/日志/画面验收见最新进度，不以测试代替实测。
+
+### DEC-014 验收补充（2026-11-08）
+
+用户对已安装70a8b7e回复“预览、回看、相册都正常”，确认系统角仅写connection的滤镜版方向通过。保持该方案，BUG-005按当前屏竖持范围关闭；不扩展为横屏或性能验收。
