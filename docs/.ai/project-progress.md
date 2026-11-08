@@ -88,3 +88,9 @@ CameraController选择后置虚拟双广角/三摄，按系统显示乘数与硬
 验证：核心31项、iOS Simulator37项全通过，签名build、严格codesign、install通过；日志前缀 `/tmp/okmoment-zoom-`。真机日志确认DualWide、display multiplier=0.5，默认1×raw2，0.5×raw1/2×raw4选项；收到0.5×→1×实际切换。仅证明配置与采集倍率赋值，尚不代表三档成片构图/稳定性/性能通过。
 
 手机初次Locked，随后诊断启动成功。初始内屏bounds466×678、原始帧1864×1398、interface=portrait、preview/capture/render均90°、MTK自身transform恒等；未取得四方向完整日志/反馈。当前以 `--orientation-diagnostics` 运行，仍为真实Metal预览，不是CG对照。GitHub此前Repository not found未解除，个人签名pbxproj保留，不纳入提交。
+
+## 2026-11-08 追加：方向兼容候选与35/50mm已上机
+
+用户已转完四方向。旧日志确认preview90→0后不恢复，capture180/270/0继续更新、renderer准确传0。TN3192/论坛850056与当前portrait+UIRequiresFullScreen离散窗口模式相符；不是Metal翻转根因确认。现在iOS27+该模式按实际windowScene方向向系统查询静态sensor角；旧iOS和照片gravity不改。新日志 `/tmp/okmoment-window-angle-console.log` 读到preview90/horizonPreview0/capture0，真实界面变化时preview也更新。41项模拟器测试通过，签名build/校验/install/启动成功（日志同前缀），已询问用户再次四方向确认，未获验收。
+
+用户追加1×→35mm→50mm→1×循环及0.5去“广角”字样已实现/上机；物理主摄nominal26mm，raw2/2.6923/3.8462，2×仍raw4；旧系统缺nominal不伪造焦距。13项ZIP已安全检查SHA并开始完整Metal移植，尚未接入该安装包。pipeline负责参数/GPU，storage负责golden测试，basic_memory负责回看/共享控件，我负责取景/工程/验证，避免文件冲突。

@@ -71,3 +71,9 @@ description: >
 - **修复**：ImagePipeline.imageForMetalDrawable 统一非零裁切原点归零、aspect-fill 和 Y 翻转；FilteredCameraPreview 使用同一 helper。
 - **验证限制**：真实 macOS Metal GPU 回归与全部 18 项核心测试通过；iOS 相机实际方向仍需真机验证。
 - **教训**：静态像素测试不能替代 drawable 纹理方向测试；不同输出目标必须分别验证。
+
+## 2026-11-08 BUG-005 四方向日志与兼容候选
+
+用户已转完四方向。旧日志确认preview90→0后不恢复，capture180/270/0继续更新、renderer准确传0。TN3192/论坛850056与当前portrait+UIRequiresFullScreen离散窗口模式相符；不是Metal翻转根因确认。现在iOS27+该模式按实际windowScene方向向系统查询静态sensor角；旧iOS和照片gravity不改。新日志 `/tmp/okmoment-window-angle-console.log` 读到preview90/horizonPreview0/capture0，真实界面变化时preview也更新。41项模拟器测试通过，签名build/校验/install/启动成功（日志同前缀），已询问用户再次四方向确认，未获验收。
+
+用户追加1×→35mm→50mm→1×循环及0.5去“广角”字样已实现/上机；物理主摄nominal26mm，raw2/2.6923/3.8462，2×仍raw4；旧系统缺nominal不伪造焦距。13项ZIP已安全检查SHA并开始完整Metal移植，尚未接入该安装包。pipeline负责参数/GPU，storage负责golden测试，basic_memory负责回看/共享控件，我负责取景/工程/验证，避免文件冲突。

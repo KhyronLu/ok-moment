@@ -5,7 +5,7 @@ import SwiftUI
 struct FilteredCameraPreview: UIViewRepresentable {
     let frames: FrameStore
     var isActive = true
-    var onPreviewLayer: (CALayer?) -> Void = { _ in }
+    var onPreviewLayer: (CALayer?, UIInterfaceOrientation) -> Void = { _, _ in }
 
     func makeCoordinator() -> Renderer { Renderer(frames: frames) }
 
@@ -42,21 +42,34 @@ struct FilteredCameraPreview: UIViewRepresentable {
     static func dismantleUIView(_ uiView: MTKView, coordinator: Renderer) {
         uiView.isPaused = true
         uiView.delegate = nil
-        (uiView as? PreviewView)?.layerDidAttach?(nil)
+        (uiView as? PreviewView)?.layerDidAttach?(nil, .unknown)
         (uiView as? PreviewView)?.layerDidAttach = nil
     }
 
     /// makeUIView runs before attachment. RotationCoordinator needs the actual
     /// display layer inside a window, including after inner/outer screen changes.
     private final class PreviewView: MTKView {
-        var layerDidAttach: ((CALayer?) -> Void)?
+        var layerDidAttach: ((CALayer?, UIInterfaceOrientation) -> Void)?
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            layerDidAttach?(window == nil ? nil : layer)
+            reportAttachment()
         }
         override func layoutSubviews() {
             super.layoutSubviews()
-            if window != nil { layerDidAttach?(layer) }
+            reportAttachment()
+        }
+        private func reportAttachment() {
+            guard let window, let scene = window.windowScene else {
+                layerDidAttach?(nil, .unknown)
+                return
+            }
+            var ancestor: CALayer? = layer
+            while let current = ancestor, current !== window.layer { ancestor = current.superlayer }
+            guard ancestor === window.layer else {
+                layerDidAttach?(nil, .unknown)
+                return
+            }
+            layerDidAttach?(layer, scene.effectiveGeometry.interfaceOrientation)
         }
     }
 

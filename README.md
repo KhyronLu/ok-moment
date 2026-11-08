@@ -20,7 +20,7 @@ Swift / SwiftUI · AVFoundation · Core Image + Metal · iOS 17+ · iPhone 后�
 
 ### 后摄倍率（2026-11-08）
 
-按用户追加要求，取景页在滤镜列表上方增加 **0.5× 广角 / 1× / 2×** 小按钮（具体广角倍率与入口按设备能力显示）。点选即切换采集倍率，选中态高亮；默认1×。此处“广角”指超广角镜头，1×仍为主摄；2×可能是数字裁切，不宣称独立光学镜头。没有超广角的设备不显示虚假的0.5×。
+按用户追加要求，取景页在滤镜列表上方增加 **0.5× 广角 / 1× / 2×** 小按钮（具体广角倍率与入口按设备能力显示）。点选即切换采集倍率，选中态高亮；默认1×。主摄按钮重复轻点按 **1× → 35mm → 50mm → 1×** 循环，0.5×/2×独立保留；0.5×按钮不带“广角”文字。35/50mm使用iOS26+物理主摄的系统nominal等效焦距换算数字裁切；缺少此元数据的旧系统不伪造毫米档位，仍可选1×/2×。此处“广角”指超广角镜头，1×仍为主摄；2×可能是数字裁切，不宣称独立光学镜头。没有超广角的设备不显示虚假的0.5×。
 
 优先使用后置虚拟双广角/三摄，让AVFoundation协调镜头；按系统显示倍率换算 `videoZoomFactor`，不把虚拟设备原生1误标为主摄1×。快门处理期间禁止切换倍率。原图保存当前镜头/倍率实际采集到的完整图像；倍率是拍摄设置，不是可在旧原图上恢复视野的EditStack参数，原模型与存储目录不变。
 
@@ -144,3 +144,9 @@ xcodebuild -project OKMoment.xcodeproj -scheme OKMoment \
 - [ ] 删除：回看点垃圾桶再取消，记录仍在；快速改参后确认删除，列表和最近缩略图刷新，重启不复活；最后一张删除后为空态；其他记录、偏好和系统相册副本不受影响。
 
 代码仓库：[KhyronLu/ok-moment](https://github.com/KhyronLu/ok-moment)（私有，访问需要相应权限）。
+
+### 方向兼容复测与焦距循环（2026-11-08）
+
+四方向日志显示旧preview角由90降为0后保持，而capture角依次变化为180/270/0，renderer准确收到0。iOS27的UIRequiresFullScreen离散缩放与固定portrait窗口下，改用实际windowScene.effectiveGeometry.interfaceOrientation向系统videoRotationAngleRelative(toDeviceOrientation:)查询预览角；不硬编码90、不把capture角套到preview，照片仍用gravity capture角。旧系统保留原coordinator路径，显示层必须确实连到当前window.layer。此为有证据的兼容候选，尚待本次真机四方向反馈。[Apple TN3192](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key)描述此模式；[相似开发者报告](https://developer.apple.com/forums/thread/850056)不是Apple已确认根因。
+
+本次41项模拟器测试、签名构建/校验/安装通过，真实主摄nominal=26mm，35/50mm分别约1.346×/1.923×。取景屏幕比例另有居中裁切，毫米标签指主摄名义等效焦距。13项新调色包正在移植，尚未包含在这次上机版本。

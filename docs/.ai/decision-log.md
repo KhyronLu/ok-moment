@@ -16,6 +16,14 @@ description: >
 > 格式：`## DEC-NNN: 标题`，新条目置顶，NNN 三位递增。
 > 字段：`- **日期**：` / `- **背景**：` / `- **决策**：` / `- **验证**：`
 
+## DEC-010: 离散窗口预览角兼容与主摄名义焦距循环
+
+- **日期**：2026-11-08
+- **依据**：四方向日志中capture持续更新而preview长期0，render准确传0；TN3192说明iOS27+UIRequiresFullScreen离散resize，论坛850056提供相似现象但无Apple回复，不能宣称已证实OS根因。
+- **决策**：仅iOS27+该兼容模式，使用真实windowScene界面方向查询系统静态sensor安装角，保留照片gravity角与旧系统coordinator。层绑定校验完整链到当前window；不硬编码90或改变Metal行序。
+- **焦距**：用户明确主摄按钮循环1×/35mm/50mm，独立0.5/2保留且0.5不加文字。iOS26+physical wide nominal换算raw裁切倍率；虚拟设备nominal=0不可用，旧系统缺数据不伪造mm。保留requestedZoomID以区分50mm恰好等于2×时的语义选中。
+- **验证**：41项iOS测试通过，签名build/codesign/install与diagnostic启动成功。目标机nominal26mm、35/50为raw2.6923/3.8462。新preview90而horizonPreview0，说明新路径生效；四方向和焦距实际画面等待用户。
+
 ## DEC-009: 按用户追加要求开放后摄倍率，不改变参数存储
 
 - **日期**：2026-11-08

@@ -2,6 +2,7 @@ import AVFoundation
 import Combine
 import Foundation
 import QuartzCore
+import UIKit
 
 /// Display factors are relative to the wide camera's 1× field of view, not the
 /// virtual capture device's raw videoZoomFactor (whose native view may be ultra-wide).
@@ -11,6 +12,9 @@ struct CameraZoomOption: Identifiable, Equatable {
     let displayFactor: CGFloat
     let videoZoomFactor: CGFloat
     let isUltraWide: Bool
+
+    /// The three states share one main-camera button; 2× remains independent.
+    var isMainCamera: Bool { ["wide", "wide35", "wide50"].contains(id) }
 }
 
 final class CameraController: NSObject, ObservableObject {
@@ -31,6 +35,7 @@ final class CameraController: NSObject, ObservableObject {
     @MainActor private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
     @MainActor private var rotationObservations: [NSKeyValueObservation] = []
     @MainActor private var latestAngles: (preview: CGFloat, capture: CGFloat)?
+    @MainActor private var previewInterfaceOrientation: UIInterfaceOrientation = .unknown
     private let sessionQueue = DispatchQueue(label: "com.okmoment.camera.session")
     private let videoQueue = DispatchQueue(label: "com.okmoment.camera.frames", qos: .userInteractive)
     private let photoOutput = AVCapturePhotoOutput()
@@ -42,6 +47,7 @@ final class CameraController: NSObject, ObservableObject {
     private var photoCaptureInFlight = false
     private var zoomDevice: AVCaptureDevice?
     private var zoomObservations: [NSKeyValueObservation] = []
+    private var requestedZoomID = "wide" // sessionQueue only; distinct labels can share a raw factor
 
     override init() {
         super.init()
@@ -193,14 +199,15 @@ final class CameraController: NSObject, ObservableObject {
     /// Pure mapping for UI/tests. 2× is allowed to be digital; it is not advertised
     /// as an optical lens. Only the real ultra-wide constituent creates that option.
     static func zoomOptions(displayMultiplier: CGFloat, ultraWideVideoZoomFactor: CGFloat?,
-                            minimum: CGFloat, maximum: CGFloat) -> [CameraZoomOption] {
+                            minimum: CGFloat, maximum: CGFloat,
+                            wideNominalFocalLength: CGFloat? = nil,
+                            wideVideoZoomFactor: CGFloat? = nil) -> [CameraZoomOption] {
         guard displayMultiplier.isFinite, displayMultiplier > 0,
               minimum.isFinite, maximum.isFinite, minimum >= 1, maximum >= minimum else { return [] }
         var options: [CameraZoomOption] = []
-        func append(id: String, factor: CGFloat, raw: CGFloat, ultraWide: Bool) {
-            guard raw.isFinite, raw >= minimum, raw <= maximum else { return }
-            let title = String(format: "%.2g×", Double(factor)) + (ultraWide ? " 广角" : "")
-            options.append(CameraZoomOption(id: id, title: title, displayFactor: factor,
+        func append(id: String, factor: CGFloat, raw: CGFloat, ultraWide: Bool, title: String? = nil) {
+            guard factor.isFinite, factor > 0, raw.isFinite, raw >= minimum, raw <= maximum else { return }
+            options.append(CameraZoomOption(id: id, title: title ?? String(format: "%.2g×", Double(factor)), displayFactor: factor,
                                             videoZoomFactor: raw, isUltraWide: ultraWide))
         }
         if let raw = ultraWideVideoZoomFactor, raw.isFinite,
@@ -208,8 +215,46 @@ final class CameraController: NSObject, ObservableObject {
             append(id: "ultraWide", factor: raw * displayMultiplier, raw: raw, ultraWide: true)
         }
         append(id: "wide", factor: 1, raw: 1 / displayMultiplier, ultraWide: false)
+        // Nominal focal length belongs to the physical wide lens. Virtual-device
+        // nominal is 0, and its raw 1× can be ultra-wide. Never hard-code 24/26mm.
+        let wideRaw = wideVideoZoomFactor ?? 1 / displayMultiplier
+        if options.contains(where: { $0.id == "wide" }),
+           let nominal = wideNominalFocalLength, nominal.isFinite, nominal > 0,
+           wideRaw.isFinite, wideRaw >= minimum, wideRaw <= maximum {
+            for focal: CGFloat in [35, 50] where focal > nominal {
+                let raw = wideRaw * focal / nominal
+                append(id: "wide\(Int(focal))", factor: raw * displayMultiplier, raw: raw,
+                       ultraWide: false, title: "\(Int(focal))mm")
+            }
+        }
         append(id: "two", factor: 2, raw: 2 / displayMultiplier, ultraWide: false)
         return options
+    }
+
+    /// Missing/invalid nominal metadata on iOS 17–25 yields only honest × labels.
+    private static func wideNominalFocalLength(for device: AVCaptureDevice) -> CGFloat? {
+        guard #available(iOS 26.0, *) else { return nil }
+        let wide = device.isVirtualDevice
+            ? device.constituentDevices.first(where: { $0.deviceType == .builtInWideAngleCamera })
+            : (device.deviceType == .builtInWideAngleCamera ? device : nil)
+        guard let wide else { return nil }
+        let value = CGFloat(wide.nominalFocalLengthIn35mmFilm)
+        return value.isFinite && value > 0 ? value : nil
+    }
+
+    static func nextMainCameraZoomOption(in options: [CameraZoomOption], selectedID: String) -> CameraZoomOption? {
+        let cycle = options.filter(\.isMainCamera)
+        guard !cycle.isEmpty else { return nil }
+        guard let current = cycle.firstIndex(where: { $0.id == selectedID }) else { return cycle.first }
+        return cycle[(current + 1) % cycle.count]
+    }
+
+    @MainActor var mainCameraZoomOptions: [CameraZoomOption] {
+        availableZoomOptions.filter(\.isMainCamera)
+    }
+
+    @MainActor func nextMainCameraZoomOption() -> CameraZoomOption? {
+        Self.nextMainCameraZoomOption(in: availableZoomOptions, selectedID: selectedZoomID)
     }
 
     private static func zoomOptions(for device: AVCaptureDevice) -> [CameraZoomOption] {
@@ -217,7 +262,9 @@ final class CameraController: NSObject, ObservableObject {
         return zoomOptions(displayMultiplier: multiplier,
             ultraWideVideoZoomFactor: nativeZoomFactor(for: .builtInUltraWideCamera, in: device),
             minimum: device.minAvailableVideoZoomFactor,
-            maximum: min(device.maxAvailableVideoZoomFactor, device.activeFormat.videoMaxZoomFactor))
+            maximum: min(device.maxAvailableVideoZoomFactor, device.activeFormat.videoMaxZoomFactor),
+            wideNominalFocalLength: wideNominalFocalLength(for: device),
+            wideVideoZoomFactor: nativeZoomFactor(for: .builtInWideAngleCamera, in: device))
     }
 
     private func configureZoom(_ device: AVCaptureDevice) throws {
@@ -225,6 +272,7 @@ final class CameraController: NSObject, ObservableObject {
             throw CameraError.unavailable
         }
         device.videoZoomFactor = wide.videoZoomFactor
+        requestedZoomID = wide.id
         zoomDevice = device
         zoomObservations.forEach { $0.invalidate() }
         zoomObservations = [
@@ -255,7 +303,8 @@ final class CameraController: NSObject, ObservableObject {
         let raw = device.videoZoomFactor
         let multiplier = Self.displayMultiplier(for: device) ?? 1
         let display = raw * multiplier
-        let selected = options.first { abs($0.videoZoomFactor - raw) < 0.001 }?.id ?? ""
+        let matching = options.filter { abs($0.videoZoomFactor - raw) < 0.001 }
+        let selected = matching.first(where: { $0.id == requestedZoomID })?.id ?? matching.first?.id ?? ""
         DispatchQueue.main.async {
             self.availableZoomOptions = options
             self.selectedZoomID = selected
@@ -264,7 +313,7 @@ final class CameraController: NSObject, ObservableObject {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
             let labels = options.map { "\($0.id):\($0.displayFactor)x(raw=\($0.videoZoomFactor))" }.joined(separator: ",")
-            print("OK_ZOOM device=\(device.deviceType.rawValue) raw=\(raw) display=\(display) multiplier=\(multiplier) options=[\(labels)]")
+            print("OK_ZOOM device=\(device.deviceType.rawValue) raw=\(raw) display=\(display) multiplier=\(multiplier) wideNominalMM=\(Self.wideNominalFocalLength(for: device) ?? 0) options=[\(labels)]")
             fflush(stdout)
         }
         #endif
@@ -290,6 +339,7 @@ final class CameraController: NSObject, ObservableObject {
                     throw CameraError.zoomUnavailable
                 }
                 device.videoZoomFactor = current.videoZoomFactor
+                self.requestedZoomID = current.id
                 self.publishZoomState(device)
             } catch {
                 DispatchQueue.main.async { self.zoomError = "倍率切换失败：\(error.localizedDescription)" }
@@ -299,7 +349,8 @@ final class CameraController: NSObject, ObservableObject {
 
     /// Called only after the MTKView has joined a window. Repeated calls for the
     /// same layer refresh geometry-dependent angles after layout/fold transitions.
-    @MainActor func setPreviewLayer(_ layer: CALayer?) {
+    @MainActor func setPreviewLayer(_ layer: CALayer?, interfaceOrientation: UIInterfaceOrientation = .unknown) {
+        previewInterfaceOrientation = interfaceOrientation
         if previewLayer === layer {
             if rotationCoordinator == nil { rebuildRotationCoordinator() }
             else { refreshRotationAngles() }
@@ -345,7 +396,18 @@ final class CameraController: NSObject, ObservableObject {
             setRotationReady(false)
             return
         }
-        let previewAngle = coordinator.videoRotationAngleForHorizonLevelPreview
+        let horizonPreviewAngle = coordinator.videoRotationAngleForHorizonLevelPreview
+        var previewAngle = horizonPreviewAngle
+        // iOS 27's full-screen compatibility mode resizes a portrait scene
+        // discretely. Its horizon preview angle can describe a different scene
+        // presentation (observed 0° while our window stays portrait). In this
+        // untransformed preview, query the sensor mounting relative to the ACTUAL
+        // window orientation. Never substitute capture's gravity angle or a fixed 90°.
+        if #available(iOS 27.0, *),
+           Bundle.main.object(forInfoDictionaryKey: "UIRequiresFullScreen") as? Bool == true,
+           let orientation = Self.captureOrientation(for: previewInterfaceOrientation) {
+            previewAngle = coordinator.videoRotationAngleRelative(toDeviceOrientation: orientation)
+        }
         let captureAngle = coordinator.videoRotationAngleForHorizonLevelCapture
         guard previewAngle.isFinite, captureAngle.isFinite else {
             latestAngles = nil
@@ -362,10 +424,22 @@ final class CameraController: NSObject, ObservableObject {
         onPreviewRotation?(angles.preview)
         #if DEBUG
         if changed, ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
-            print("OK_ORIENTATION layerBound=true preview=\(angles.preview) capture=\(angles.capture) bounds=\(layer.bounds)")
+            print("OK_ORIENTATION layerBound=true preview=\(angles.preview) horizonPreview=\(horizonPreviewAngle) capture=\(angles.capture) interface=\(previewInterfaceOrientation.rawValue) bounds=\(layer.bounds)")
             fflush(stdout)
         }
         #endif
+    }
+
+    /// Interface enums describe the rendered scene, unlike UIDevice's physical
+    /// left/right orientations. Unknown geometry never becomes a guessed angle.
+    static func captureOrientation(for interface: UIInterfaceOrientation) -> AVCaptureVideoOrientation? {
+        switch interface {
+        case .portrait: return .portrait
+        case .portraitUpsideDown: return .portraitUpsideDown
+        case .landscapeLeft: return .landscapeLeft
+        case .landscapeRight: return .landscapeRight
+        default: return nil
+        }
     }
 
     @MainActor private func setRotationReady(_ ready: Bool) {

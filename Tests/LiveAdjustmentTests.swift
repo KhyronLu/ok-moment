@@ -6,6 +6,14 @@ import XCTest
 @testable import OKMoment
 
 final class LiveAdjustmentTests: XCTestCase {
+    func testWindowOrientationMapsWithoutPhysicalDeviceLeftRightInversion() {
+        XCTAssertEqual(CameraController.captureOrientation(for: .portrait), .portrait)
+        XCTAssertEqual(CameraController.captureOrientation(for: .portraitUpsideDown), .portraitUpsideDown)
+        XCTAssertEqual(CameraController.captureOrientation(for: .landscapeLeft), .landscapeLeft)
+        XCTAssertEqual(CameraController.captureOrientation(for: .landscapeRight), .landscapeRight)
+        XCTAssertNil(CameraController.captureOrientation(for: .unknown))
+    }
+
     func testZoomChoicesUseHardwareDisplayScaleAndRealUltraWideCapability() {
         let wideOnly = CameraController.zoomOptions(displayMultiplier: 1,
             ultraWideVideoZoomFactor: nil, minimum: 1, maximum: 8)
@@ -37,6 +45,71 @@ final class LiveAdjustmentTests: XCTestCase {
         }
         XCTAssertTrue(CameraController.zoomOptions(displayMultiplier: 1,
             ultraWideVideoZoomFactor: nil, minimum: 4, maximum: 2).isEmpty)
+    }
+
+    func testMainCameraFocalChoicesUsePhysicalWideNominalAndVirtualRawScale() throws {
+        for nominal: CGFloat in [24, 26, 28] {
+            let options = CameraController.zoomOptions(displayMultiplier: 0.5,
+                ultraWideVideoZoomFactor: 1, minimum: 1, maximum: 12,
+                wideNominalFocalLength: nominal, wideVideoZoomFactor: 2)
+            XCTAssertEqual(options.map(\.id), ["ultraWide", "wide", "wide35", "wide50", "two"])
+            let thirtyFive = try XCTUnwrap(options.first { $0.id == "wide35" })
+            let fifty = try XCTUnwrap(options.first { $0.id == "wide50" })
+            XCTAssertEqual(thirtyFive.title, "35mm")
+            XCTAssertEqual(fifty.title, "50mm")
+            XCTAssertEqual(thirtyFive.videoZoomFactor, 2 * 35 / nominal, accuracy: 0.0001)
+            XCTAssertEqual(fifty.videoZoomFactor, 2 * 50 / nominal, accuracy: 0.0001)
+            XCTAssertEqual(thirtyFive.displayFactor, 35 / nominal, accuracy: 0.0001)
+            XCTAssertEqual(fifty.displayFactor, 50 / nominal, accuracy: 0.0001)
+            XCTAssertEqual(options.last?.videoZoomFactor, 4)
+        }
+        // The conversion must use the supplied physical-wide raw anchor, not a
+        // guessed raw 1× or a fixed ultra-wide display ratio.
+        let custom = CameraController.zoomOptions(displayMultiplier: 0.6,
+            ultraWideVideoZoomFactor: 1, minimum: 1, maximum: 10,
+            wideNominalFocalLength: 28, wideVideoZoomFactor: 1.8)
+        XCTAssertEqual(try XCTUnwrap(custom.first { $0.id == "wide35" }).videoZoomFactor,
+                       1.8 * 35 / 28, accuracy: 0.0001)
+    }
+
+    func testMainCameraFocalChoicesRejectMissingMetadataAndUnavailableCrops() {
+        for nominal: CGFloat? in [nil, 0, -26, .nan, .infinity] {
+            let options = CameraController.zoomOptions(displayMultiplier: 1,
+                ultraWideVideoZoomFactor: nil, minimum: 1, maximum: 8,
+                wideNominalFocalLength: nominal)
+            XCTAssertEqual(options.map(\.id), ["wide", "two"])
+        }
+        let capped = CameraController.zoomOptions(displayMultiplier: 0.5,
+            ultraWideVideoZoomFactor: 1, minimum: 1, maximum: 3,
+            wideNominalFocalLength: 26, wideVideoZoomFactor: 2)
+        XCTAssertEqual(capped.map(\.id), ["ultraWide", "wide", "wide35"])
+        let longerLens = CameraController.zoomOptions(displayMultiplier: 1,
+            ultraWideVideoZoomFactor: nil, minimum: 1, maximum: 8,
+            wideNominalFocalLength: 40, wideVideoZoomFactor: 1)
+        XCTAssertFalse(longerLens.contains { $0.id == "wide35" }, "A crop cannot widen a 40mm lens to 35mm")
+        for raw: CGFloat in [0, -1, .nan, .infinity, 20] {
+            XCTAssertEqual(CameraController.zoomOptions(displayMultiplier: 1,
+                ultraWideVideoZoomFactor: nil, minimum: 1, maximum: 8,
+                wideNominalFocalLength: 26, wideVideoZoomFactor: raw).map(\.id), ["wide", "two"])
+        }
+    }
+
+    func testMainCameraButtonCyclesFocalsWhileUltraWideAndTwoRemainIndependent() {
+        let options = CameraController.zoomOptions(displayMultiplier: 0.5,
+            ultraWideVideoZoomFactor: 1, minimum: 1, maximum: 12,
+            wideNominalFocalLength: 25, wideVideoZoomFactor: 2)
+        XCTAssertEqual(options.filter(\.isMainCamera).map(\.id), ["wide", "wide35", "wide50"])
+        for (current, next) in [("wide", "wide35"), ("wide35", "wide50"), ("wide50", "wide"),
+                                ("ultraWide", "wide"), ("two", "wide"), ("missing", "wide")] {
+            XCTAssertEqual(CameraController.nextMainCameraZoomOption(in: options, selectedID: current)?.id, next)
+        }
+        // 50mm happens to equal 2× for this lens. Preserve both semantic choices.
+        XCTAssertEqual(options.first { $0.id == "wide50" }?.videoZoomFactor,
+                       options.first { $0.id == "two" }?.videoZoomFactor)
+        let legacy = CameraController.zoomOptions(displayMultiplier: 1,
+            ultraWideVideoZoomFactor: nil, minimum: 1, maximum: 8)
+        XCTAssertEqual(CameraController.nextMainCameraZoomOption(in: legacy, selectedID: "wide")?.id, "wide")
+        XCTAssertNil(CameraController.nextMainCameraZoomOption(in: [], selectedID: "wide"))
     }
 
     @MainActor

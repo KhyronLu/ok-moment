@@ -89,7 +89,9 @@ struct CameraScreen: View {
                                 isActive: camera.isRunning && camera.isRotationReady
                                     && scenePhase == .active && model.reviewing == nil
                                     && !showingHistory && !showingSettings,
-                                onPreviewLayer: camera.setPreviewLayer)
+                                onPreviewLayer: { layer, orientation in
+                                    camera.setPreviewLayer(layer, interfaceOrientation: orientation)
+                                })
                         }
                         LinearGradient(colors: [.black.opacity(0.32), .clear, .clear, .black.opacity(0.25)],
                             startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
@@ -150,18 +152,22 @@ struct CameraScreen: View {
 
     private var zoomControls: some View {
         HStack(spacing: 8) {
-            ForEach(camera.availableZoomOptions) { option in
+            ForEach(displayedZoomOptions) { option in
                 let selected = camera.selectedZoomID == option.id
-                Button { camera.selectZoom(option) } label: {
+                Button {
+                    if option.isMainCamera, let next = camera.nextMainCameraZoomOption() { camera.selectZoom(next) }
+                    else { camera.selectZoom(option) }
+                } label: {
                     Text(option.title)
                         .font(.system(.subheadline, design: .rounded).weight(.semibold))
                         .monospacedDigit()
                         .frame(minWidth: 44, minHeight: 44)
-                        .padding(.horizontal, option.isUltraWide ? 8 : 0)
+                        .padding(.horizontal, option.isMainCamera ? 6 : 0)
                         .foregroundStyle(selected ? CameraPalette.accent : .white)
                         .background(selected ? Color.white.opacity(0.16) : Color.clear, in: Capsule())
                 }.buttonStyle(.plain)
                     .accessibilityLabel(option.isUltraWide ? "超广角，\(option.title)" : "\(option.title)倍率")
+                    .accessibilityHint(option.isMainCamera ? "轻点循环切换一倍、35毫米、50毫米裁切" : "")
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
@@ -169,6 +175,15 @@ struct CameraScreen: View {
         .background(.ultraThinMaterial, in: Capsule())
         .overlay(Capsule().stroke(.white.opacity(0.12), lineWidth: 1))
         .disabled(model.busy || !camera.isRunning || camera.isSwitchingZoom)
+    }
+
+    private var displayedZoomOptions: [CameraZoomOption] {
+        let main = camera.mainCameraZoomOptions.first(where: { $0.id == camera.selectedZoomID })
+            ?? camera.mainCameraZoomOptions.first
+        return camera.availableZoomOptions.compactMap { option in
+            if option.id == "wide" { return main }
+            return option.isMainCamera ? nil : option
+        }
     }
 
     private var liveAdjustments: some View {

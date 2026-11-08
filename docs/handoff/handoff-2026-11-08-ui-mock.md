@@ -68,3 +68,9 @@ macOS 21 项、iOS Simulator 23 项通过；签名真机构建及安装成功，
 用户反馈上版仅竖屏正确，并追加1×、2×、广角选项；已接入真实CameraController虚拟双广角/三摄倍率与CameraScreen胶囊按钮。目标机实读DualWide、乘数0.5，0.5/1/2对应raw1/2/4；手机已收到0.5与1切换。核心31、模拟器37、签名构建/codesign/install全过；当前以 `--orientation-diagnostics` 启动，真实Metal不变。详见DEC-009、project-progress最新追加。
 
 BUG-005保持开放，用户“只有竖屏是对的”是最新方向结论。日志 `/tmp/okmoment-zoom-console.log` 初始内屏466×678、raw1864×1398、interfaceportrait，系统preview/capture及FrameStore render90；当前只有初始角，需用户依次旋转4方向停3秒并描述实际画面，再定位。不要再声称折叠四方向已修好。记录模型/旧照片/滤镜不改；原个人签名工程差异保留，GitHub未同步。倍率是采集设置，不能在旧原图中恢复未捕获的广角视野；2×不承诺光学。
+
+## 同日追加：方向兼容候选、焦距循环与13项接入进行中
+
+用户已转完四方向。旧日志确认preview90→0后不恢复，capture180/270/0继续更新、renderer准确传0。TN3192/论坛850056与当前portrait+UIRequiresFullScreen离散窗口模式相符；不是Metal翻转根因确认。现在iOS27+该模式按实际windowScene方向向系统查询静态sensor角；旧iOS和照片gravity不改。新日志 `/tmp/okmoment-window-angle-console.log` 读到preview90/horizonPreview0/capture0，真实界面变化时preview也更新。41项模拟器测试通过，签名build/校验/install/启动成功（日志同前缀），已询问用户再次四方向确认，未获验收。
+
+用户追加1×→35mm→50mm→1×循环及0.5去“广角”字样已实现/上机；物理主摄nominal26mm，raw2/2.6923/3.8462，2×仍raw4；旧系统缺nominal不伪造焦距。13项ZIP已安全检查SHA并开始完整Metal移植，尚未接入该安装包。pipeline负责参数/GPU，storage负责golden测试，basic_memory负责回看/共享控件，我负责取景/工程/验证，避免文件冲突。
