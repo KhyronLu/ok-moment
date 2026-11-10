@@ -55,6 +55,7 @@ final class CameraController: NSObject, ObservableObject {
     private var receivedFrame = false // videoQueue only
     private var configured = false
     private var wantsRunning = false
+    private var sessionFailure: String? // sessionQueue; retained until a successful retry
     private var photoHandler: ((Result<Data, Error>) -> Void)?
     private var processedPhoto: Result<Data, Error>? // sessionQueue, delivered after capture finishes
     // These fields, configuration, and photo/zoom exclusion live on sessionQueue.
@@ -67,8 +68,12 @@ final class CameraController: NSObject, ObservableObject {
 
     override init() {
         super.init()
-        NotificationCenter.default.addObserver(self, selector: #selector(interrupted),
+        NotificationCenter.default.addObserver(self, selector: #selector(interrupted(_:)),
             name: AVCaptureSession.wasInterruptedNotification, object: session)
+        NotificationCenter.default.addObserver(self, selector: #selector(sessionDidStart),
+            name: AVCaptureSession.didStartRunningNotification, object: session)
+        NotificationCenter.default.addObserver(self, selector: #selector(sessionDidStop),
+            name: AVCaptureSession.didStopRunningNotification, object: session)
         NotificationCenter.default.addObserver(self, selector: #selector(interruptionEnded),
             name: AVCaptureSession.interruptionEndedNotification, object: session)
         NotificationCenter.default.addObserver(self, selector: #selector(runtimeError(_:)),
@@ -78,7 +83,10 @@ final class CameraController: NSObject, ObservableObject {
     deinit { NotificationCenter.default.removeObserver(self) }
 
     func start() {
-        sessionQueue.async { self.wantsRunning = true }
+        sessionQueue.async {
+            self.wantsRunning = true
+            self.logSessionEvent("start-request")
+        }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: configureAndStart()
         case .notDetermined:
@@ -96,10 +104,7 @@ final class CameraController: NSObject, ObservableObject {
             self.invalidateFrames()
             self.cancelZoomRamp()
             if self.session.isRunning { self.session.stopRunning() }
-            DispatchQueue.main.async {
-                self.isRunning = false
-                self.setConnectionAngle(nil)
-            }
+            self.synchronizeSessionState(event: "stop-request")
         }
     }
 
@@ -115,6 +120,10 @@ final class CameraController: NSObject, ObservableObject {
             guard self.wantsRunning else { return }
             do {
                 if !self.configured { try self.configure() }
+                guard !self.session.isInterrupted else {
+                    self.synchronizeSessionState(event: "start-deferred-interrupted")
+                    return
+                }
                 let didStart = !self.session.isRunning
                 if didStart {
                     self.connectionAngle = nil
@@ -124,14 +133,53 @@ final class CameraController: NSObject, ObservableObject {
                 // Resume reads actual device state; never replay a touch/drag
                 // queued while capture was paused or invent a persisted EV.
                 if let device = self.zoomDevice { self.publishFocusExposureState(device) }
-                DispatchQueue.main.async {
-                    if didStart { self.setConnectionAngle(nil) }
-                    self.isRunning = self.session.isRunning
-                    self.permissionDenied = false
-                    self.message = nil
+                // startRunning reports failure through a notification, not throw.
+                // Never erase that failure merely because this method returned.
+                if !self.session.isRunning && !self.session.isInterrupted && self.sessionFailure == nil {
+                    self.sessionFailure = "相机启动失败，请点重试恢复取景。"
                 }
-            } catch { self.report(error.localizedDescription) }
+                self.synchronizeSessionState(event: "start-returned", clearFailureIfRunning: true,
+                                             resetConnection: didStart)
+            } catch {
+                self.sessionFailure = error.localizedDescription
+                self.synchronizeSessionState(event: "configuration-failed")
+            }
         }
+    }
+
+    /// Called only on sessionQueue. Notification callbacks use the current state,
+    /// so a delayed stop event cannot mark an already restarted session stopped.
+    private func synchronizeSessionState(event: String, clearFailureIfRunning: Bool = false,
+                                         resetConnection: Bool = false) {
+        let actualRunning = session.isRunning
+        let interrupted = session.isInterrupted
+        if clearFailureIfRunning && actualRunning && !interrupted { sessionFailure = nil }
+        let running = wantsRunning && actualRunning && !interrupted && sessionFailure == nil
+        let status: String?
+        if !wantsRunning { status = nil } // Normal tab/background stop is not an error.
+        else if interrupted { status = "相机暂时被占用，结束占用后将恢复取景。" }
+        else if let sessionFailure { status = sessionFailure }
+        else if !actualRunning { status = "相机会话已停止，请点重试恢复取景。" }
+        else { status = nil }
+        if !running {
+            connectionAngle = nil
+            invalidateFrames()
+        }
+        logSessionEvent(event)
+        DispatchQueue.main.async {
+            if resetConnection || !running || !self.isRunning { self.setConnectionAngle(nil) }
+            self.isRunning = running
+            if running { self.permissionDenied = false }
+            self.message = status
+        }
+    }
+
+    private func logSessionEvent(_ event: String) {
+        #if DEBUG
+        let angle = connectionAngle.map { String(describing: $0) } ?? "nil"
+        print("OK_SESSION event=\(event) wants=\(wantsRunning) running=\(session.isRunning) interrupted=\(session.isInterrupted) configured=\(configured) angle=\(angle) failure=\(sessionFailure != nil)")
+        fflush(stdout)
+        #endif
     }
 
     private func configure() throws {
@@ -629,23 +677,44 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    @objc private func interrupted() {
-        sessionQueue.async { self.cancelZoomRamp(); self.connectionAngle = nil; self.invalidateFrames() }
-        DispatchQueue.main.async {
-            self.isRunning = false
-            self.setConnectionAngle(nil)
-            self.message = "相机暂时被占用，返回后将自动恢复。"
+    @objc private func sessionDidStart() {
+        sessionQueue.async { self.synchronizeSessionState(event: "did-start") }
+    }
+
+    @objc private func sessionDidStop() {
+        sessionQueue.async {
+            if !self.session.isRunning { self.cancelZoomRamp() }
+            self.synchronizeSessionState(event: "did-stop")
         }
     }
-    @objc private func interruptionEnded() { configureAndStart() }
-    @objc private func runtimeError(_ note: Notification) {
-        sessionQueue.async { self.cancelZoomRamp() }
-        if let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError,
-           error.code == .mediaServicesWereReset { configureAndStart() }
-        else { report("相机暂时不可用，请重试。") }
+
+    @objc private func interrupted(_ note: Notification) {
+        let reason = (note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? NSNumber)?.intValue
+        let reasonText = reason.map(String.init) ?? "unknown"
+        sessionQueue.async {
+            self.cancelZoomRamp()
+            self.synchronizeSessionState(event: "interruption-began(reason=\(reasonText))")
+        }
     }
-    private func report(_ text: String) {
-        DispatchQueue.main.async { self.isRunning = false; self.message = text }
+
+    @objc private func interruptionEnded() {
+        sessionQueue.async { self.logSessionEvent("interruption-ended") }
+        // Resume only an existing foreground request, once the system releases
+        // the interruption. configureAndStart rechecks both conditions.
+        configureAndStart()
+    }
+
+    @objc private func runtimeError(_ note: Notification) {
+        let error = note.userInfo?[AVCaptureSessionErrorKey] as? NSError
+        let domain = error?.domain ?? "unknown"
+        let code = error?.code ?? 0
+        sessionQueue.async {
+            self.cancelZoomRamp()
+            self.sessionFailure = "相机暂时不可用，请点重试恢复取景。"
+            self.synchronizeSessionState(event: "runtime-error(domain=\(domain),code=\(code))")
+            // No error-triggered restart loop. The retry button or a later normal
+            // foreground start can make another attempt after resources recover.
+        }
     }
 }
 

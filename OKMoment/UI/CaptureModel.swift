@@ -32,7 +32,7 @@ final class CaptureModel: ObservableObject {
         let preferences = PreferenceStore()
         self.preferences = preferences
         let initial = loaded.first(where: { $0.id == preferences.lastRecipeID })
-            ?? loaded.first(where: { $0.id == "gr" }) ?? loaded.first ?? .neutral
+            ?? loaded.first(where: { $0.id == "colorstyle_20261108_ricoh_neg" }) ?? loaded.first ?? .neutral
         selectedRecipe = initial
         stack = EditStack(recipeId: initial.id, recipeStrength: initial.defaultStrength,
                           beauty: preferences.beauty ?? .zero)
@@ -54,7 +54,8 @@ final class CaptureModel: ObservableObject {
     }
 
     func applyPreferences() {
-        let recipe = recipes.first(where: { $0.id == preferences.lastRecipeID }) ?? recipes.first ?? .neutral
+        let recipe = recipes.first(where: { $0.id == preferences.lastRecipeID })
+            ?? recipes.first(where: { $0.id == "colorstyle_20261108_ricoh_neg" }) ?? recipes.first ?? .neutral
         if recipe.id != selectedRecipe.id {
             let aspect = stack.tweaks["cropAspect"]
             selectedRecipe = recipe

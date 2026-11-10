@@ -167,9 +167,9 @@ struct FilteredCameraPreview: UIViewRepresentable {
                 return
             }
             // Process at screen resolution to keep the live pipeline inexpensive.
-            // ColorStyle inputs retain camera matrix/transfer attachments, then
+            // ColorStyle and original inputs retain camera matrix/transfer attachments, then
             // CI converts to the existing encoded-sRGB working space.
-            let options: [CIImageOption: Any] = ColorStyleLUTCache.handles(frame.recipe.lutName)
+            let options: [CIImageOption: Any] = (frame.recipe.isOriginal || ColorStyleLUTCache.handles(frame.recipe.lutName))
                 ? [:] : [.colorSpace: pipeline.colorSpace]
             var source = CIImage(cvPixelBuffer: frame.pixelBuffer, options: options)
             #if DEBUG

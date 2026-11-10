@@ -1,0 +1,49 @@
+{
+  "windows": 555,
+  "first": "2026-11-10 23:37:59.764",
+  "last": "2026-11-10 23:47:22.695",
+  "all": {
+    "windows": 555,
+    "previewMin": 11.6,
+    "previewMean": 28.15,
+    "previewMax": 30.1,
+    "below24": 35,
+    "thumbMean": 10.06,
+    "sceneMean": 0.93,
+    "targets": {
+      "15.0": 296,
+      "10.0": 26,
+      "6.0": 60,
+      "3.0": 173
+    }
+  },
+  "after_first10": {
+    "windows": 545,
+    "previewMin": 19.4,
+    "previewMean": 28.17,
+    "previewMax": 30.1,
+    "below24": 34,
+    "thumbMean": 9.99,
+    "sceneMean": 0.92,
+    "targets": {
+      "15.0": 286,
+      "10.0": 26,
+      "6.0": 60,
+      "3.0": 173
+    }
+  },
+  "last60": {
+    "windows": 60,
+    "previewMin": 26.1,
+    "previewMean": 27.57,
+    "previewMax": 30.0,
+    "below24": 0,
+    "thumbMean": 3.5,
+    "sceneMean": 0.12,
+    "targets": {
+      "3.0": 52,
+      "6.0": 5,
+      "10.0": 3
+    }
+  }
+}

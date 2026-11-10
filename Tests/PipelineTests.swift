@@ -109,6 +109,78 @@ final class PipelineTests: XCTestCase {
         }
     }
 
+    func testOriginalIsPixelNeutralWhileBeautyAndManualTweaksStayIndependent() {
+        let source = sampleImage()
+        var recipe = CameraRecipe.neutral
+        recipe.id = "original_srgb_v1"; recipe.name = "原图"; recipe.defaultStrength = 1
+        let baseline = pixels(source)
+        var stack = EditStack(recipeId: recipe.id, recipeStrength: 1, beauty: .zero)
+        for strength: Float in [0, 0.5, 1] {
+            stack.recipeStrength = strength
+            XCTAssertEqual(pixels(pipeline.process(source, recipe: recipe, stack: stack)), baseline)
+        }
+        // The versioned original bypasses the recipe stage, not the independent user stack.
+        stack.beauty.brighten = 0.5
+        XCTAssertNotEqual(pixels(pipeline.process(source, recipe: recipe, stack: stack)), baseline)
+        stack.beauty = .zero
+        stack.tweaks["warmth"] = 0.6
+        XCTAssertNotEqual(pixels(pipeline.process(source, recipe: recipe, stack: stack)), baseline)
+        stack.tweaks = [:]
+        XCTAssertEqual(pixels(pipeline.process(source, recipe: recipe, stack: stack)), baseline)
+        stack.tweaks["cropAspect"] = 1
+        XCTAssertEqual(pipeline.process(source, recipe: recipe, stack: stack).extent.size,
+                       CGSize(width: 32, height: 32))
+    }
+
+    func testOriginalP3ExportConvertsToSRGBAndPreservesHistoricalDecode() throws {
+        let p3 = try XCTUnwrap(CGColorSpace(name: CGColorSpace.displayP3))
+        let color: [UInt8] = [210, 80, 40, 255]
+        let bytes = Array(repeating: color, count: 32 * 32).flatMap { $0 }
+        let source = CIImage(bitmapData: Data(bytes), bytesPerRow: 32 * 4,
+            size: CGSize(width: 32, height: 32), format: .RGBA8, colorSpace: p3)
+        let input = try XCTUnwrap(pipeline.context.pngRepresentation(of: source, format: .RGBA8,
+                                                                   colorSpace: p3, options: [:]))
+        let tagged = try XCTUnwrap(CIImage(data: input, options: [.applyOrientationProperty: true]))
+        let relabelled = try XCTUnwrap(CIImage(data: input,
+            options: [.applyOrientationProperty: true, .colorSpace: pipeline.colorSpace]))
+        let expected = pixels(tagged), historical = pixels(relabelled)
+        let profileDifference = zip(expected, historical).map { abs(Int($0) - Int($1)) }.max() ?? 0
+        XCTAssertGreaterThan(profileDifference, 12, "Fixture must detect relabelling P3 as sRGB")
+        var recipe = CameraRecipe.neutral
+        recipe.id = "original_srgb_v1"; recipe.name = "原图"; recipe.defaultStrength = 1
+        let stack = EditStack(recipeId: recipe.id, recipeStrength: 1, beauty: .zero)
+        for format in PhotoExportFormat.allCases {
+            let data: Data
+            do { data = try pipeline.encodedData(source: input, recipe: recipe, stack: stack, format: format) }
+            catch let error as PipelineError where format == .heif {
+                guard case .heifUnavailable = error else { throw error }
+                print("Original P3: HEIF encoder unavailable on this host; JPEG/profile regression remains required")
+                continue
+            }
+            let decoder = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+            let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(decoder, 0, nil))
+            XCTAssertEqual(image.colorSpace?.name, CGColorSpace.sRGB, "Export must carry an sRGB profile")
+            let actual = pixels(try XCTUnwrap(CIImage(data: data)))
+            XCTAssertEqual(actual.count, expected.count)
+            let maximum = zip(actual, expected).map { abs(Int($0) - Int($1)) }.max() ?? 255
+            XCTAssertLessThanOrEqual(maximum, 4, "\(format.title) must convert the embedded P3 profile before encoding")
+        }
+        // Existing neutral snapshots deliberately retain their old sRGB input interpretation.
+        let legacy = try pipeline.jpegData(source: input, recipe: .neutral,
+            stack: EditStack(recipeId: "neutral", recipeStrength: 0, beauty: .zero))
+        let legacyExpected = try XCTUnwrap(pipeline.context.jpegRepresentation(of: relabelled,
+            colorSpace: pipeline.colorSpace, options: [CIImageRepresentationOption(rawValue:
+                kCGImageDestinationLossyCompressionQuality as String): 0.94]))
+        XCTAssertEqual(pixels(try XCTUnwrap(CIImage(data: legacy))),
+                       pixels(try XCTUnwrap(CIImage(data: legacyExpected))))
+        #if canImport(UIKit)
+        let preview = try pipeline.preview(source: input, recipe: recipe, stack: stack)
+        let cg = try XCTUnwrap(preview.cgImage)
+        XCTAssertEqual(pixels(CIImage(cgImage: cg)), expected,
+                       "Review must share the same profile-preserving decode as export")
+        #endif
+    }
+
     func testZeroRecipeStrengthPreservesOriginalPixels() {
         let source = sampleImage()
         let recipe = filmRecipe()

@@ -49,36 +49,41 @@ final class ImagePipeline: @unchecked Sendable {
             original = centerCrop(original, aspect: CGFloat(aspect))
         }
         let extent = original.extent
-        var styled = original
-        if let name = recipe.lutName, ColorStyleLUTCache.handles(name) {
-            // RecipeLibrary preflights all shipped styles before exposing the picker.
-            // The immutable atlas is shared by preview, review and export.
-            do { styled = try colorStyles.apply(to: original, name: name) }
-            catch { NSLog("ColorStyle render failed: %@", error.localizedDescription) }
-        } else if let name = recipe.lutName, let lut = lutCache.load(name: name) {
-            styled = styled.applyingFilter("CIColorCubeWithColorSpace", parameters: [
-                "inputCubeDimension": lut.dimension,
-                "inputCubeData": lut.data,
-                "inputColorSpace": colorSpace
+        var result = original
+        // “Original” bypasses recipe styling only. Personal beauty, crop and
+        // deliberate manual adjustments remain independent below.
+        if !recipe.isOriginal {
+            var styled = original
+            if let name = recipe.lutName, ColorStyleLUTCache.handles(name) {
+                // RecipeLibrary preflights all shipped styles before exposing the picker.
+                // The immutable atlas is shared by preview, review and export.
+                do { styled = try colorStyles.apply(to: original, name: name) }
+                catch { NSLog("ColorStyle render failed: %@", error.localizedDescription) }
+            } else if let name = recipe.lutName, let lut = lutCache.load(name: name) {
+                styled = styled.applyingFilter("CIColorCubeWithColorSpace", parameters: [
+                    "inputCubeDimension": lut.dimension,
+                    "inputCubeData": lut.data,
+                    "inputColorSpace": colorSpace
+                ])
+            }
+            styled = styled.applyingFilter("CIColorControls", parameters: [
+                kCIInputContrastKey: 1 + bounded(recipe.contrast, -0.8, 1)
             ])
+            styled = warm(styled, amount: recipe.warmth)
+            styled = fade(styled, amount: recipe.fade)
+            if recipe.vignette > 0 {
+                styled = styled.applyingFilter("CIVignette", parameters: [
+                    kCIInputIntensityKey: bounded(recipe.vignette, 0, 1) * 1.5,
+                    kCIInputRadiusKey: min(extent.width, extent.height) * 0.5
+                ])
+            }
+            styled = grain(styled, amount: recipe.grain)
+            // Strength affects only the recipe; personal beauty and tweaks stay independent.
+            result = original.applyingFilter("CIDissolveTransition", parameters: [
+                kCIInputTargetImageKey: styled,
+                kCIInputTimeKey: bounded(stack.recipeStrength, 0, 1)
+            ]).cropped(to: extent)
         }
-        styled = styled.applyingFilter("CIColorControls", parameters: [
-            kCIInputContrastKey: 1 + bounded(recipe.contrast, -0.8, 1)
-        ])
-        styled = warm(styled, amount: recipe.warmth)
-        styled = fade(styled, amount: recipe.fade)
-        if recipe.vignette > 0 {
-            styled = styled.applyingFilter("CIVignette", parameters: [
-                kCIInputIntensityKey: bounded(recipe.vignette, 0, 1) * 1.5,
-                kCIInputRadiusKey: min(extent.width, extent.height) * 0.5
-            ])
-        }
-        styled = grain(styled, amount: recipe.grain)
-        // Strength affects only the recipe; personal beauty and tweaks stay independent.
-        var result = original.applyingFilter("CIDissolveTransition", parameters: [
-            kCIInputTargetImageKey: styled,
-            kCIInputTimeKey: bounded(stack.recipeStrength, 0, 1)
-        ]).cropped(to: extent)
         result = warm(result, amount: stack.tweaks["warmth"] ?? 0)
         result = fade(result, amount: stack.tweaks["fade"] ?? 0)
         result = grain(result, amount: stack.tweaks["grain"] ?? 0)
@@ -113,7 +118,7 @@ final class ImagePipeline: @unchecked Sendable {
 
     func jpegData(source: Data, recipe: CameraRecipe, stack: EditStack) throws -> Data {
         try validateSavedStyle(recipe)
-        let image = try decoded(source, preserveProfile: ColorStyleLUTCache.handles(recipe.lutName))
+        let image = try decoded(source, preserveProfile: recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName))
         try validateColor13(image, stack: stack)
         let output = process(image, recipe: recipe, stack: stack)
         guard let data = context.jpegRepresentation(of: output, colorSpace: colorSpace,
@@ -128,7 +133,7 @@ final class ImagePipeline: @unchecked Sendable {
                      format: PhotoExportFormat) throws -> Data {
         if format == .jpeg { return try jpegData(source: source, recipe: recipe, stack: stack) }
         try validateSavedStyle(recipe)
-        let image = try decoded(source, preserveProfile: ColorStyleLUTCache.handles(recipe.lutName))
+        let image = try decoded(source, preserveProfile: recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName))
         try validateColor13(image, stack: stack)
         let output = process(image, recipe: recipe, stack: stack)
         guard let data = context.heifRepresentation(of: output, format: .RGBA8, colorSpace: colorSpace,
@@ -173,7 +178,7 @@ final class ImagePipeline: @unchecked Sendable {
     func preview(source: Data, recipe: CameraRecipe, stack: EditStack,
                  maxDimension: CGFloat = 1400) throws -> UIImage {
         try validateSavedStyle(recipe)
-        var image = try decoded(source, preserveProfile: ColorStyleLUTCache.handles(recipe.lutName))
+        var image = try decoded(source, preserveProfile: recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName))
         let scale = min(1, max(1, maxDimension) / max(image.extent.width, image.extent.height))
         if scale < 1 { image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) }
         try validateColor13(image, stack: stack)
@@ -197,6 +202,7 @@ final class ImagePipeline: @unchecked Sendable {
     }
 
     private func validateSavedStyle(_ recipe: CameraRecipe) throws {
+        guard !recipe.isOriginal else { return }
         // A historical snapshot may reference an asset absent from the current
         // picker. Never export that record as an apparently valid unfiltered image.
         if let name = recipe.lutName, ColorStyleLUTCache.handles(name) {
@@ -206,7 +212,7 @@ final class ImagePipeline: @unchecked Sendable {
 
     private func decoded(_ data: Data, preserveProfile: Bool) throws -> CIImage {
         // Keep original recipes' decoding behavior for immutable saved snapshots.
-        // New display LUTs must convert embedded profiles, never relabel P3 as sRGB.
+        // Display LUTs and original_srgb_v1 convert embedded profiles, never relabel P3 as sRGB.
         var options: [CIImageOption: Any] = [.applyOrientationProperty: true]
         if !preserveProfile { options[.colorSpace] = colorSpace }
         guard let image = CIImage(data: data, options: options) else {

@@ -1,7 +1,23 @@
 [
   {
-    "id": "portra",
-    "name": "Portra",
+    "id": "original_srgb_v1",
+    "name": "原图",
+    "lutName": null,
+    "grain": 0,
+    "fade": 0,
+    "contrast": 0,
+    "warmth": 0,
+    "vignette": 0,
+    "defaultStrength": 1,
+    "beauty": {
+      "smooth": 0,
+      "slimFace": 0,
+      "brighten": 0
+    }
+  },
+  {
+    "id": "colorstyle_20261108_fuji_nc",
+    "name": "富士 NC",
     "lutName": "colorstyle_20261108_fuji_nc.rgba32f",
     "grain": 0,
     "fade": 0,
@@ -16,15 +32,15 @@
     }
   },
   {
-    "id": "ccd",
-    "name": "CCD",
-    "lutName": null,
-    "warmth": -0.05,
-    "contrast": 0.12,
-    "fade": 0.04,
-    "grain": 0.03,
-    "vignette": 0.05,
-    "defaultStrength": 0.85,
+    "id": "colorstyle_20261108_fuji_cc",
+    "name": "富士 CC",
+    "lutName": "colorstyle_20261108_fuji_cc.rgba32f",
+    "grain": 0,
+    "fade": 0,
+    "contrast": 0,
+    "warmth": 0,
+    "vignette": 0,
+    "defaultStrength": 1,
     "beauty": {
       "smooth": 0,
       "slimFace": 0,
@@ -32,8 +48,8 @@
     }
   },
   {
-    "id": "gr",
-    "name": "GR",
+    "id": "colorstyle_20261108_ricoh_neg",
+    "name": "理光负片",
     "lutName": "colorstyle_20261108_ricoh_neg.rgba32f",
     "grain": 0,
     "fade": 0,
@@ -48,30 +64,14 @@
     }
   },
   {
-    "id": "chrome",
-    "name": "Chrome",
+    "id": "colorstyle_20261108_ricoh_posi",
+    "name": "理光正片",
     "lutName": "colorstyle_20261108_ricoh_posi.rgba32f",
     "grain": 0,
     "fade": 0,
     "contrast": 0,
     "warmth": 0,
     "vignette": 0,
-    "defaultStrength": 1,
-    "beauty": {
-      "smooth": 0,
-      "slimFace": 0,
-      "brighten": 0
-    }
-  },
-  {
-    "id": "mono",
-    "name": "Mono",
-    "lutName": "ok_mono_v1.cube",
-    "grain": 0.04,
-    "fade": 0.025,
-    "contrast": 0.08,
-    "warmth": 0,
-    "vignette": 0.08,
     "defaultStrength": 1,
     "beauty": {
       "smooth": 0,

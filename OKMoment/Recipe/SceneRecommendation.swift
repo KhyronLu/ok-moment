@@ -15,7 +15,7 @@ struct SceneSignals: Equatable {
 }
 
 struct SceneRecommendation: Equatable, Identifiable {
-    enum Scene: String { case portrait, colorful, street, monochrome, daily }
+    enum Scene: String { case portrait, colorful, street, daily }
     let scene: Scene
     let recipeID: String
     /// Short scene/light description; UI can append “ · 推荐 <recipe name>”.
@@ -30,7 +30,7 @@ struct SceneRecommendationEngine {
     private var pendingSince: TimeInterval = 0
     private var lastObservation: TimeInterval?
     private var stable: SceneRecommendation?
-    var selectedRecipeID: String = "gr" {
+    var selectedRecipeID: String = "colorstyle_20261108_ricoh_neg" {
         didSet { refreshVisible() }
     }
     let stabilityDuration: TimeInterval = 1
@@ -39,21 +39,22 @@ struct SceneRecommendationEngine {
         // Clear faces win over colorful clothes/backgrounds. Skin alone is not a face.
         if s.faceConfidence >= 0.7 || s.portrait >= 0.65 ||
             (s.portrait >= 0.45 && s.skinFraction >= 0.18) {
-            return .init(scene: .portrait, recipeID: "portra", reason: "人像光线")
+            return .init(scene: .portrait, recipeID: "colorstyle_20261108_fuji_nc", reason: "人像场景")
         }
         if s.colorfulScene >= 0.6 && s.saturation >= 0.22 && s.luminance >= 0.16 {
-            return .init(scene: .colorful, recipeID: "chrome", reason: "鲜明色彩")
+            return .init(scene: .colorful, recipeID: "colorstyle_20261108_ricoh_posi", reason: "鲜明色彩")
         }
         if s.street >= 0.65 {
-            return .init(scene: .street, recipeID: "gr", reason: "城市街景")
+            return .init(scene: .street, recipeID: "colorstyle_20261108_ricoh_neg", reason: "城市街景")
         }
         if s.monochromeScene >= 0.6 &&
             (s.saturation < 0.25 || s.luminance < 0.2 || s.contrast > 0.28) {
-            return .init(scene: .monochrome, recipeID: "mono", reason: "光影线条")
+            // The supplied four LUTs have no monochrome look. Stay silent.
+            return nil
         }
         // “No evidence” is not a confident daily scene; darkness alone is not night scenery.
         if s.daily >= 0.65 && s.luminance > 0.12 {
-            return .init(scene: .daily, recipeID: "ccd", reason: "日常快照")
+            return .init(scene: .daily, recipeID: "colorstyle_20261108_fuji_cc", reason: "日常快照")
         }
         return nil
     }
@@ -132,5 +133,26 @@ struct ViewfinderBudget {
             healthyWindows += 1; slowWindows = 0
             if healthyWindows >= 5 { level = max(0, level - 1); healthyWindows = 0 }
         } else { slowWindows = 0; healthyWindows = 0 }
+    }
+}
+
+
+/// Keeps a fixed deadline phase instead of rounding each period to the next camera frame.
+/// Each due interval is consumed once, including when its frame is dropped as busy.
+struct ViewfinderCadence {
+    private var nextDue: TimeInterval?
+    private var previousRate: Double?
+    mutating func reset() { nextDue = nil; previousRate = nil }
+    mutating func consumeIfDue(at time: TimeInterval, rate: Double) -> Bool {
+        guard time.isFinite, rate.isFinite, rate > 0 else { return false }
+        let period = 1 / rate
+        if previousRate != rate || nextDue == nil {
+            previousRate = rate; nextDue = time
+        }
+        guard let due = nextDue, time + 0.000_001 >= due else { return false }
+        // Skip missed intervals after a stall; never issue catch-up jobs.
+        let periods = floor(max(0, time - due) / period) + 1
+        nextDue = due + periods * period
+        return true
     }
 }

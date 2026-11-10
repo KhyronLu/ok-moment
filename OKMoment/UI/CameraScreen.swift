@@ -11,6 +11,7 @@ struct CameraScreen: View {
     @State private var tab = 0
     @State private var showingBeauty = false
     @State private var showingInspiration = false
+    @State private var adjustmentSection = 0
     @State private var focusPoint: CGPoint?
     @State private var focusGeneration = 0
     @State private var exposureStart: Float?
@@ -45,7 +46,7 @@ struct CameraScreen: View {
             refreshDemo()
             await model.loadRecords()
         }
-        .onDisappear { camera.stop(); model.frames.clear(); services.setActive(false) }
+        .onDisappear { camera.stop(); model.frames.clear(); services.setActive(false); UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: scenePhase) { _, _ in updateActivity() }
         .onChange(of: tab) { _, _ in
             updateActivity()
@@ -175,14 +176,6 @@ struct CameraScreen: View {
     private var shutterRow: some View {
         VStack(spacing: 4) {
             HStack(spacing: 12) {
-                Button { model.capture(using: camera) } label: {
-                    ZStack {
-                        Circle().stroke(.white, lineWidth: 3).frame(width: 76, height: 76)
-                        Circle().stroke(.white.opacity(0.4), lineWidth: 1).frame(width: 64, height: 64)
-                        if model.busy { ProgressView().tint(.white) }
-                    }.frame(width: 82, height: 82)
-                }.accessibilityLabel("拍照")
-                    .disabled(model.busy || model.store == nil || model.recipes.isEmpty || (!model.isDemo && (!camera.isRunning || !camera.isOrientationReady || camera.isSwitchingZoom || CameraController.usesNativePreview)))
                 Button { showingBeauty = true } label: {
                     VStack(spacing: 4) {
                         Text("\(model.selectedRecipe.name) · 瘦脸 \(Int((model.stack.beauty.slimFace * 100).rounded()))")
@@ -191,11 +184,20 @@ struct CameraScreen: View {
                     }.padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 46)
                         .background(.white.opacity(0.09), in: Capsule())
                 }.accessibilityLabel("拍照状态与强度")
+                Button { model.capture(using: camera) } label: {
+                    ZStack {
+                        Circle().stroke(.white, lineWidth: 3).frame(width: 76, height: 76)
+                        Circle().stroke(.white.opacity(0.4), lineWidth: 1).frame(width: 64, height: 64)
+                        if model.busy { ProgressView().tint(.white) }
+                    }.frame(width: 82, height: 82)
+                        .contentShape(Circle()) // Include the empty center in the shutter's touch target.
+                }.accessibilityLabel("拍照")
+                    .disabled(model.busy || model.store == nil || model.recipes.isEmpty || (!model.isDemo && (!camera.isRunning || !camera.isOrientationReady || camera.isSwitchingZoom || CameraController.usesNativePreview)))
                 Button { showingInspiration = true } label: {
                     VStack(spacing: 5) {
                         Image(systemName: "sparkles").font(.system(size: 21))
                         Text("Inspiration").font(.system(size: 10))
-                    }.frame(width: 68, height: 54)
+                    }.frame(maxWidth: .infinity).frame(height: 54)
                 }.accessibilityLabel("灵感，即将开放")
             }.buttonStyle(.plain)
             Text(camera.focusExposureError ?? camera.zoomError ?? model.status)
@@ -216,14 +218,39 @@ struct CameraScreen: View {
             .buttonStyle(.plain).accessibilityAddTraits(tab == index ? .isSelected : [])
     }
     private var beautySheet: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("拍照强度").font(.headline)
-            HStack { Text("\(model.selectedRecipe.name) 强度"); Spacer(); Text("\(Int(model.stack.recipeStrength * 100))") }.font(.subheadline)
-            Slider(value: Binding(get: { model.stack.recipeStrength }, set: model.setStrength), in: 0...1).accessibilityLabel("配方强度")
-            HStack { Text("瘦脸 · 待开放"); Spacer(); Text("\(Int(model.stack.beauty.slimFace * 100))") }.font(.subheadline)
-            Slider(value: Binding(get: { model.stack.beauty.slimFace }, set: model.setSlimFace), in: 0...1).accessibilityLabel("瘦脸偏好数值")
-            Text("仅保存瘦脸偏好，当前不改变脸型。").font(.caption).foregroundStyle(.secondary)
-        }.padding(24).presentationDetents([.height(310)]).preferredColorScheme(.dark)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text(model.selectedRecipe.name).font(.headline)
+                    Spacer()
+                    Button("完成") { showingBeauty = false }.font(.subheadline)
+                }
+                if model.selectedRecipe.isOriginal {
+                    Text("无滤镜，可继续手动调色").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    ParameterSlider(title: "配方强度", value: Binding(get: { model.stack.recipeStrength }, set: model.setStrength))
+                }
+                Picker("调节分类", selection: $adjustmentSection) {
+                    Text("风格").tag(0)
+                    Text("13项调色").tag(1)
+                }.pickerStyle(.segmented)
+                if adjustmentSection == 0 {
+                    ParameterSlider(title: "风格色温", value: liveTweak("warmth"), range: -1...1)
+                    ParameterSlider(title: "颗粒", value: liveTweak("grain"))
+                    ParameterSlider(title: "褪色", value: liveTweak("fade"))
+                } else {
+                    ColorAdjustmentControls(stack: model.stack, onChange: model.setPajiAdjustment,
+                        onReset: model.resetPajiAdjustments)
+                }
+                DisclosureGroup("瘦脸 · 待开放") {
+                    ParameterSlider(title: "偏好数值", value: Binding(get: { model.stack.beauty.slimFace }, set: model.setSlimFace))
+                    Text("仅保存偏好，当前不改变脸型。").font(.caption).foregroundStyle(.secondary)
+                }.font(.subheadline)
+            }.padding(24)
+        }.presentationDetents([.height(460), .large]).preferredColorScheme(.dark).tint(.white)
+    }
+    private func liveTweak(_ key: String) -> Binding<Float> {
+        Binding(get: { model.stack.tweaks[key, default: 0] }, set: { model.setTweak(key, $0) })
     }
     private var zoomControls: some View {
         let main = camera.availableZoomOptions.first(where: { $0.id == camera.selectedZoomID && $0.isMainCamera })
@@ -274,6 +301,7 @@ struct CameraScreen: View {
     }
     private func updateActivity() {
         let active = tab == 0 && scenePhase == .active
+        UIApplication.shared.isIdleTimerDisabled = active && !model.isDemo
         if !active { focusGeneration += 1; focusPoint = nil; exposureStart = nil }
         services.setActive(active)
         if active { refreshDemo() }

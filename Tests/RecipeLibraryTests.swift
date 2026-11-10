@@ -2,13 +2,24 @@ import XCTest
 @testable import OKMoment
 
 final class RecipeLibraryTests: XCTestCase {
-    func testHomeRecipesAndMonochromeLUTAreBundled() throws {
-        let bundle = ColorStyleLUTCache.resourceBundle
-        let recipes = try RecipeLibrary.load(bundle: bundle)
-        XCTAssertEqual(recipes.map(\.id), ["portra", "ccd", "gr", "chrome", "mono"])
-        XCTAssertEqual(recipes.map(\.name), ["Portra", "CCD", "GR", "Chrome", "Mono"])
-        let lut = try XCTUnwrap(bundle.url(forResource: "ok_mono_v1", withExtension: "cube"))
-        XCTAssertTrue(try String(contentsOf: lut).contains("LUT_3D_SIZE 32"))
+    func testHomePrependsOriginalToTheFourUnchangedColorStyleRecipes() throws {
+        let recipes = try RecipeLibrary.load(bundle: ColorStyleLUTCache.resourceBundle)
+        let names = ["原图", "富士 NC", "富士 CC", "理光负片", "理光正片"]
+        let ids = ["fuji_nc", "fuji_cc", "ricoh_neg", "ricoh_posi"].map { "colorstyle_20261108_" + $0 }
+        XCTAssertEqual(recipes.map(\.id), ["original_srgb_v1"] + ids)
+        XCTAssertEqual(recipes.map(\.name), names)
+        let original = try XCTUnwrap(recipes.first)
+        XCTAssertNil(original.lutName, "Original is the no-LUT option, not a fifth color filter")
+        XCTAssertFalse(ColorStyleLUTCache.handles(original.lutName))
+        XCTAssertEqual(recipes.filter { $0.lutName != nil }.count, 4)
+        for recipe in recipes.dropFirst() {
+            XCTAssertEqual(recipe.lutName, recipe.id + ".rgba32f")
+        }
+        for recipe in recipes {
+            XCTAssertEqual(recipe.defaultStrength, 1)
+            XCTAssertEqual(recipe.beauty, .zero)
+            XCTAssertEqual([recipe.grain, recipe.fade, recipe.contrast, recipe.warmth, recipe.vignette], [0, 0, 0, 0, 0])
+        }
     }
 
     func testValidJSONPreservesRecipeAndIndependentBeautyDefaults() throws {

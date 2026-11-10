@@ -8,11 +8,11 @@ final class SceneRecommendationTests: XCTestCase {
     func testPriorityAndConservativeConfidence() {
         let all = SceneSignals(faceConfidence: 0.9, colorfulScene: 0.9, street: 0.9,
                                monochromeScene: 0.9, daily: 0.9)
-        XCTAssertEqual(SceneRecommendationEngine.classify(all)?.recipeID, "portra")
-        XCTAssertEqual(SceneRecommendationEngine.classify(colorful)?.recipeID, "chrome")
-        XCTAssertEqual(SceneRecommendationEngine.classify(SceneSignals(street: 0.9))?.recipeID, "gr")
-        XCTAssertEqual(SceneRecommendationEngine.classify(SceneSignals(monochromeScene: 0.9, saturation: 0.1))?.recipeID, "mono")
-        XCTAssertEqual(SceneRecommendationEngine.classify(SceneSignals(daily: 0.9))?.recipeID, "ccd")
+        XCTAssertEqual(SceneRecommendationEngine.classify(all)?.recipeID, "colorstyle_20261108_fuji_nc")
+        XCTAssertEqual(SceneRecommendationEngine.classify(colorful)?.recipeID, "colorstyle_20261108_ricoh_posi")
+        XCTAssertEqual(SceneRecommendationEngine.classify(SceneSignals(street: 0.9))?.recipeID, "colorstyle_20261108_ricoh_neg")
+        XCTAssertNil(SceneRecommendationEngine.classify(SceneSignals(monochromeScene: 0.9, saturation: 0.1)))
+        XCTAssertEqual(SceneRecommendationEngine.classify(SceneSignals(daily: 0.9))?.recipeID, "colorstyle_20261108_fuji_cc")
         XCTAssertNil(SceneRecommendationEngine.classify(SceneSignals()))
         XCTAssertNil(SceneRecommendationEngine.classify(SceneSignals(luminance: 0.02, saturation: 0.01)))
         XCTAssertNil(SceneRecommendationEngine.classify(SceneSignals(portrait: 0.3, skinFraction: 0.5)))
@@ -25,12 +25,12 @@ final class SceneRecommendationTests: XCTestCase {
         engine.update(portrait, at: 10.66)
         XCTAssertNil(engine.recommendation)
         engine.update(portrait, at: 11.34)
-        XCTAssertEqual(engine.recommendation?.recipeID, "portra")
-        XCTAssertEqual(engine.selectedRecipeID, "gr")
-        engine.selectedRecipeID = "portra"
+        XCTAssertEqual(engine.recommendation?.recipeID, "colorstyle_20261108_fuji_nc")
+        XCTAssertEqual(engine.selectedRecipeID, "colorstyle_20261108_ricoh_neg")
+        engine.selectedRecipeID = "colorstyle_20261108_fuji_nc"
         XCTAssertNil(engine.recommendation)
-        engine.selectedRecipeID = "ccd"
-        XCTAssertEqual(engine.recommendation?.recipeID, "portra")
+        engine.selectedRecipeID = "colorstyle_20261108_fuji_cc"
+        XCTAssertEqual(engine.recommendation?.recipeID, "colorstyle_20261108_fuji_nc")
     }
 
     func testDismissSurvivesUncertaintyDisableAndSameScene() {
@@ -54,10 +54,10 @@ final class SceneRecommendationTests: XCTestCase {
         engine.update(portrait, at: 2.5); engine.update(portrait, at: 3.5)
         XCTAssertNil(engine.recommendation)
         engine.update(colorful, at: 4); engine.update(colorful, at: 5)
-        XCTAssertEqual(engine.recommendation?.recipeID, "chrome")
+        XCTAssertEqual(engine.recommendation?.recipeID, "colorstyle_20261108_ricoh_posi")
         XCTAssertNil(engine.dismissedScene)
         engine.update(portrait, at: 6); engine.update(portrait, at: 7)
-        XCTAssertEqual(engine.recommendation?.recipeID, "portra")
+        XCTAssertEqual(engine.recommendation?.recipeID, "colorstyle_20261108_fuji_nc")
     }
 
     func testStaleGapsBackwardTimeAndUncertaintyResetStability() {
@@ -79,7 +79,7 @@ final class SceneRecommendationTests: XCTestCase {
         engine.update(portrait, at: 0); engine.update(portrait, at: 1); engine.dismiss()
         let street = SceneSignals(street: 0.9)
         engine.update(street, at: 2); engine.update(street, at: 3)
-        XCTAssertNil(engine.recommendation) // GR is already selected.
+        XCTAssertNil(engine.recommendation) // The supplied negative-film recipe is already selected.
         XCTAssertNil(engine.dismissedScene)
         engine.update(portrait, at: 4); engine.update(portrait, at: 5)
         XCTAssertNotNil(engine.recommendation)
@@ -104,4 +104,29 @@ final class SceneRecommendationTests: XCTestCase {
         XCTAssertEqual(budget.recognitionHz, 0)
         XCTAssertEqual(budget.thumbnailFPS, 3)
     }
+
+    func testCadencePreservesFifteenFPSOnThirtyFPSInputWithJitter() {
+        var cadence = ViewfinderCadence()
+        var admitted = 0
+        for frame in 0..<300 {
+            let time = Double(frame) / 30 + (frame.isMultiple(of: 3) ? 0.0002 : 0)
+            if cadence.consumeIfDue(at: time, rate: 15) { admitted += 1 }
+        }
+        XCTAssertEqual(admitted, 150, "Late camera arrivals must not shift every next deadline")
+    }
+
+    func testCadenceDropsMissedIntervalsWithoutCatchupAndResets() {
+        var cadence = ViewfinderCadence()
+        XCTAssertTrue(cadence.consumeIfDue(at: 0, rate: 15))
+        XCTAssertTrue(cadence.consumeIfDue(at: 10, rate: 15))
+        XCTAssertFalse(cadence.consumeIfDue(at: 10, rate: 15))
+        XCTAssertFalse(cadence.consumeIfDue(at: 10.01, rate: 15))
+        XCTAssertTrue(cadence.consumeIfDue(at: 10.07, rate: 15))
+        // Consume a due frame even if its worker is busy; no extra slot is queued.
+        XCTAssertFalse(cadence.consumeIfDue(at: 10.08, rate: 15))
+        XCTAssertTrue(cadence.consumeIfDue(at: 10.08, rate: 10))
+        cadence.reset()
+        XCTAssertTrue(cadence.consumeIfDue(at: 10.09, rate: 10))
+    }
+
 }

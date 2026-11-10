@@ -96,7 +96,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
     private var thumbnailInFlight = false
     private var recognitionInFlight = false
     private var pendingDemo: (CIImage, BeautyParams)?
-    private var lastThumbnail: TimeInterval = -.infinity
+    private var thumbnailCadence = ViewfinderCadence()
     private var lastRecognition: TimeInterval = -.infinity
     private var windowStart: TimeInterval = ProcessInfo.processInfo.systemUptime
     private var previewFrames = 0
@@ -107,8 +107,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
     private var budget = ViewfinderBudget()
 
     init(recipes: [CameraRecipe]) {
-        let ids = ["portra", "ccd", "gr", "chrome", "mono"]
-        self.recipes = ids.compactMap { id in recipes.first { $0.id == id } }
+        self.recipes = recipes
     }
     func isCurrent(_ value: UInt64) -> Bool {
         lock.lock(); defer { lock.unlock() }
@@ -123,7 +122,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         guard active != value else { return }
         active = value; generation &+= 1
         pendingDemo = nil
-        lastThumbnail = -.infinity; lastRecognition = -.infinity
+        thumbnailCadence.reset(); lastRecognition = -.infinity
         windowStart = ProcessInfo.processInfo.systemUptime
         previewFrames = 0; thumbnailBatches = 0; recognitions = 0
         lastPreviewFrame = nil
@@ -137,7 +136,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
     func setCropAspect(_ value: Float?) {
         lock.lock(); defer { lock.unlock() }
         let valid = value.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-        if aspect != valid { aspect = valid; generation &+= 1; lastThumbnail = -.infinity }
+        if aspect != valid { aspect = valid; generation &+= 1; thumbnailCadence.reset() }
     }
     func recordPreviewFrame(id: UInt64) {
         let now = ProcessInfo.processInfo.systemUptime
@@ -172,9 +171,9 @@ private final class ViewfinderWorker: @unchecked Sendable {
         guard active else { lock.unlock(); return }
         let token = generation, crop = aspect, dimension = budget.thumbnailDimension
         var doThumbnails = false, doRecognition = false
-        if now - lastThumbnail >= 1 / budget.thumbnailFPS {
+        if thumbnailCadence.consumeIfDue(at: now, rate: budget.thumbnailFPS) {
             if thumbnailInFlight { metrics.droppedThumbnailFrames += 1 }
-            else { thumbnailInFlight = true; lastThumbnail = now; doThumbnails = true }
+            else { thumbnailInFlight = true; doThumbnails = true }
         }
         if recommendationsEnabled && budget.recognitionHz > 0 && now - lastRecognition >= 1 / budget.recognitionHz {
             if recognitionInFlight { metrics.droppedRecognitionFrames += 1 }
@@ -241,7 +240,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
             let legacy = scaled(legacySource, crop: crop, dimension: dimension)
             for recipe in recipes {
                 guard isCurrent(token) else { break }
-                let input = ColorStyleLUTCache.handles(recipe.lutName) ? native : legacy
+                let input = (recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName)) ? native : legacy
                 let stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: beauty)
                 let image = thumbnailPipeline.process(input, recipe: recipe, stack: stack)
                 if let cg = thumbnailContext.createCGImage(image, from: image.extent.integral,

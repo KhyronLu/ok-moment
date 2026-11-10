@@ -1,0 +1,61 @@
+RAW 与当前手机接入范围
+日期：2026-11-08 America/Los_Angeles
+
+本包可直接接入的是 iPhone 已显影的 SDR 视频帧和相册 JPEG/HEIC。
+该选择遵循用户“实时预览和相册都要”的要求；没有将 RAW 解码器伪装成已移植完成。
+
+现有网页的两条入口：
+
+A. JPEG/PNG/TIFF
+   srgb_preview.load_oriented / srgb_contract.decode_input
+   → 解释 ICC/EXIF、应用方向、转成 8bit 显示 sRGB
+   → server.apply_table / lut_audit.tetrahedral
+   → 4 款 srgb_input_v2_20261021_provisional 表
+   → 8bit sRGB 成片 / JPEG 编码
+
+   本 iPhone 包移植的就是 A 的查表运算；扩展 Apple 解码和实时预览入口。
+   HEIC 原网页拒绝，本包通过 ImageIO 的 SDR 解码后接同一个显示域查表核。
+
+B. RAW / generic RAW
+   prepare_pairs.decode_raw（已验证分支）或 generic_raw.decode（实验分支）
+   → AP1 线性场景数据和原图元数据
+   → 公共相机配置/固定锚点、曝光/WB、镜头参考、跨机矩阵及白点可选分支
+   → 富士菜单/理光逐图 tone 等风格条件
+   → F-Log2 编码 / server.fast_trilinear 的 65³ 表
+   → 显示/空间效果、锐化、输出
+
+   默认 renderer version 为 gcurve_d；RAW 中仍有 metadata、具体相机和历史模型依赖。
+   富士 NC 最新色彩残差/高光保护也位于这条 RAW 路线，没有被重烘焙到 A 的 LUT。
+   富士菜单的配方与 NC 共用颜色核；不能为了手机入口随意创建另一个“NC 配方核心”。
+
+如果 App 下一阶段要支持 RAW / Apple ProRAW：
+
+1. 先决定产品路径：系统 RAW 显影为 SDR 后接 A，或者移植 B 的场景域合同。
+   前者能复用本包但属于系统显影后的显示风格；不能标成项目 RAW 路线复现。
+2. 若复现 B，必须绑定 RAW 解码器/版本、线性尺度、WB、矩阵、裁切、DNG opcode/GainMap、
+   BaselineExposure、ProRAW ProfileGainTableMap 等，不可拿 CIRAWFilter 默认结果直接充当 AP1。
+3. 冻结规范 2.0.0-rc1 原先限制经过验证的 RAW 分支；generic iPhone 路径是实验功能。
+   “LibRaw 或 Apple 能打开”不等于完成相机标定。手机自身 JPEG/HEIC 已含 ISP 处理，
+   再叠 RAW 的场景校正可能重复曝光、白平衡和影调。
+4. 动态菜单、镜头/空间效果、逐照片 tone 不是一张静态 3D LUT 能完整表示的。
+   需将数据依赖、运算位置和版本随每张图记录，再与冻结参考对比。
+5. Reference/SourceSnapshot 有当前函数与合同的只读快照，source_manifest.json 绑定哈希。
+   这些快照依赖原项目模型和元数据工具，不是可独立运行的 RAW 包；本包没有全量 RAW
+   模型、固件二进制、训练素材或用户照片。需要 B 时另开完整模型/依赖迁移工作。
+
+本次工程适配说明卡（不声称降低原相机色差）
+
+0 为什么做：原网页依赖 Python/Pillow 服务，iPhone 要本地实时和相册，需原生执行同一查表。
+1 所在环节：系统图像解码/色彩归一之后，最终显示和 JPEG 编码之前；是显示域风格阶段。
+2 数据域：sRGB 编码值 0..1；不处理 CFA、线性 AP1、F-Log2 或原生 ACEScct。
+3 改动：新增 Swift/Metal 宿主、Float32 资源、HEIC/相机适配和强度；原表/模型参数不变。
+4 公式：LUT 网格 65³；p=clamp(x,0,1)*64，lo=min(floor(p),63)，f=p-lo。
+   将 f 三轴降序排列 a,b,c，权重 [1-fa,fa-fb,fb-fc,fc]；依次沿 a,b,c 走四个顶点。
+   输出为权重和；强度 y=(1-t)x+t*LUT(x)，再 floor(clamp(y)*255+0.5)。t=1 对应原网页。
+5 得到方式：直接复制并校验四张现有 CUBE，数值转 Float32，没有训练/选参数/真值调曝光。
+   验证使用原 Python float64 oracle 和合成像素，不读取用户训练/留出照片。
+6 来源性质：Fuji 原模型卡为三次多项式等拟合后导表；Ricoh 原发布为固件公式的合成色转换。
+   本包只是原资源的数值适配；色彩管理/相机采集用 Apple API，强度为工程控件。
+7 效果：见 validation-macos.json，移植误差和平台限制逐项列出；没有新 ΔE00 / iPhone FPS。
+8 原厂设计原因：本次没有做新的固件逆向，也没有据移植推断原厂内部设计。
+   本工程选 GPU 查表是为了复用固定颜色资源、减少每像素计算；这不是原厂为何这样设计的证据。
