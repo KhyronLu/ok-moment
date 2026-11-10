@@ -35,6 +35,12 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var currentDisplayZoomFactor: CGFloat = 1
     @Published private(set) var isSwitchingZoom = false
     @Published private(set) var zoomError: String?
+    @Published private(set) var exposureBias: Float = 0
+    @Published private(set) var exposureBiasRange: ClosedRange<Float> = 0...0
+    @Published private(set) var supportsExposureBias = false
+    @Published private(set) var supportsFocus = false
+    @Published private(set) var supportsMetering = false
+    @Published private(set) var focusExposureError: String?
     var onFrame: ((CVPixelBuffer) -> Void)?
     var onFramesInvalidated: (() -> Void)?
     private let sessionQueue = DispatchQueue(label: "com.okmoment.camera.session")
@@ -50,12 +56,14 @@ final class CameraController: NSObject, ObservableObject {
     private var configured = false
     private var wantsRunning = false
     private var photoHandler: ((Result<Data, Error>) -> Void)?
+    private var processedPhoto: Result<Data, Error>? // sessionQueue, delivered after capture finishes
     // These fields, configuration, and photo/zoom exclusion live on sessionQueue.
     private var photoCaptureInFlight = false
     private var zoomDevice: AVCaptureDevice?
     private var zoomObservations: [NSKeyValueObservation] = []
     private var requestedZoomID = "wide" // sessionQueue only; distinct labels can share a raw factor
     private var zoomRampInFlight = false // sessionQueue only; blocks shutters through ramp completion
+    private var focusExposureObservations: [NSKeyValueObservation] = []
 
     override init() {
         super.init()
@@ -113,6 +121,9 @@ final class CameraController: NSObject, ObservableObject {
                     self.session.startRunning()
                 }
                 self.synchronizeZoomRamp()
+                // Resume reads actual device state; never replay a touch/drag
+                // queued while capture was paused or invent a persisted EV.
+                if let device = self.zoomDevice { self.publishFocusExposureState(device) }
                 DispatchQueue.main.async {
                     if didStart { self.setConnectionAngle(nil) }
                     self.isRunning = self.session.isRunning
@@ -164,6 +175,7 @@ final class CameraController: NSObject, ObservableObject {
             device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
         }
         try configureZoom(device) // device remains locked by configure()
+        configureFocusExposure(device)
         configured = true
     }
 
@@ -466,6 +478,129 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
+    // Focus and exposure writes share sessionQueue with capture and zoom. An
+    // autofocus scan may continue naturally; shutters need not wait for a scan.
+    private var canAdjustFocusExposure: Bool {
+        wantsRunning && session.isRunning && !session.isInterrupted && !Self.usesNativePreview
+            && !photoCaptureInFlight && !zoomRampInFlight && zoomDevice?.isRampingVideoZoom != true
+            && connectionAngle != nil
+    }
+
+    private static func focusMode(for device: AVCaptureDevice) -> AVCaptureDevice.FocusMode? {
+        guard device.isFocusPointOfInterestSupported else { return nil }
+        if device.isFocusModeSupported(.autoFocus) { return .autoFocus }
+        if device.isFocusModeSupported(.continuousAutoFocus) { return .continuousAutoFocus }
+        return nil
+    }
+
+    private static func meteringMode(for device: AVCaptureDevice) -> AVCaptureDevice.ExposureMode? {
+        guard device.isExposurePointOfInterestSupported else { return nil }
+        if device.isExposureModeSupported(.continuousAutoExposure) { return .continuousAutoExposure }
+        if device.isExposureModeSupported(.autoExpose) { return .autoExpose }
+        return nil
+    }
+
+    private func configureFocusExposure(_ device: AVCaptureDevice) {
+        focusExposureObservations.forEach { $0.invalidate() }
+        focusExposureObservations = [
+            device.observe(\.exposureTargetBias, options: .new) { [weak self] _, _ in
+                self?.refreshFocusExposureState()
+            },
+            device.observe(\.activeFormat, options: .new) { [weak self] _, _ in
+                self?.refreshFocusExposureState()
+            }
+        ]
+        publishFocusExposureState(device)
+    }
+
+    private func refreshFocusExposureState() {
+        sessionQueue.async { [weak self] in
+            guard let self, let device = self.zoomDevice else { return }
+            self.publishFocusExposureState(device)
+        }
+    }
+
+    private func publishFocusExposureState(_ device: AVCaptureDevice) {
+        let focus = Self.focusMode(for: device) != nil
+        let metering = Self.meteringMode(for: device) != nil
+        let minimum = device.minExposureTargetBias, maximum = device.maxExposureTargetBias
+        let validRange = minimum.isFinite && maximum.isFinite && minimum <= maximum
+        let range: ClosedRange<Float> = validRange ? minimum...maximum : 0...0
+        let biasSupported = validRange && minimum < maximum && device.isExposureModeSupported(.continuousAutoExposure)
+        let bias = device.exposureTargetBias
+        DispatchQueue.main.async {
+            self.supportsFocus = focus
+            self.supportsMetering = metering
+            self.supportsExposureBias = biasSupported
+            self.exposureBiasRange = range
+            if bias.isFinite { self.exposureBias = bias }
+        }
+    }
+
+    @MainActor func clearFocusExposureError() { focusExposureError = nil }
+
+    /// point is local to the visible preview, bufferSize is the latest physically
+    /// rotated CV frame. The existing angle is read only to invert touch geometry.
+    @MainActor func focus(at point: CGPoint, previewSize: CGSize, bufferSize: CGSize) {
+        guard isRunning, isOrientationReady, !isSwitchingZoom, let expectedAngle = requestedAngle else { return }
+        focusExposureError = nil
+        sessionQueue.async {
+            guard self.canAdjustFocusExposure, let device = self.zoomDevice,
+                  let angle = self.connectionAngle, angle == expectedAngle else { return }
+            guard let target = FocusExposureGeometry.devicePoint(at: point, previewSize: previewSize,
+                bufferSize: bufferSize, connectionAngle: angle) else {
+                DispatchQueue.main.async { self.focusExposureError = "取景位置尚未就绪，请稍后重试。" }
+                return
+            }
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                let focusMode = Self.focusMode(for: device)
+                let exposureMode = Self.meteringMode(for: device)
+                guard focusMode != nil || exposureMode != nil else {
+                    DispatchQueue.main.async { self.focusExposureError = "当前镜头不支持点按对焦或测光。" }
+                    return
+                }
+                if let focusMode {
+                    device.focusPointOfInterest = target
+                    device.focusMode = focusMode
+                }
+                if let exposureMode {
+                    device.exposurePointOfInterest = target
+                    device.exposureMode = exposureMode
+                }
+                self.publishFocusExposureState(device)
+            } catch {
+                DispatchQueue.main.async { self.focusExposureError = "对焦未完成：\(error.localizedDescription)" }
+            }
+        }
+    }
+
+    /// Hardware EV compensation, distinct from the recipe's rendered exposure.
+    @MainActor func setExposureBias(_ value: Float) {
+        guard value.isFinite, isRunning, isOrientationReady, !isSwitchingZoom else { return }
+        focusExposureError = nil
+        sessionQueue.async {
+            guard self.canAdjustFocusExposure, let device = self.zoomDevice else { return }
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                guard device.isExposureModeSupported(.continuousAutoExposure),
+                      let bias = FocusExposureGeometry.exposureBias(value,
+                        minimum: device.minExposureTargetBias, maximum: device.maxExposureTargetBias),
+                      device.minExposureTargetBias < device.maxExposureTargetBias else {
+                    DispatchQueue.main.async { self.focusExposureError = "当前镜头不支持曝光补偿。" }
+                    return
+                }
+                if device.exposureMode != .continuousAutoExposure { device.exposureMode = .continuousAutoExposure }
+                device.setExposureTargetBias(bias, completionHandler: nil)
+                self.publishFocusExposureState(device)
+            } catch {
+                DispatchQueue.main.async { self.focusExposureError = "曝光调整未完成：\(error.localizedDescription)" }
+            }
+        }
+    }
+
     func capture(completion: @escaping (Result<Data, Error>) -> Void) {
         sessionQueue.async {
             guard self.session.isRunning, self.photoHandler == nil, !self.photoCaptureInFlight,
@@ -542,22 +677,16 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         if let error { result = .failure(error) }
         else if let data = photo.fileDataRepresentation() { result = .success(data) }
         else { result = .failure(CameraError.invalidPhoto) }
-        finishCapture(result)
+        sessionQueue.async { self.processedPhoto = result }
     }
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) {
         sessionQueue.async {
-            // Release exclusion and finish any error atomically, so a new shutter
-            // cannot install its handler between this capture's two final actions.
+            // Deliver only after AVFoundation releases this capture, so the UI
+            // cannot re-enable its next shutter while the device is still busy.
             self.photoCaptureInFlight = false
-            if let error {
-                let handler = self.photoHandler
-                self.photoHandler = nil
-                DispatchQueue.main.async { handler?(.failure(error)) }
-            }
-        }
-    }
-    private func finishCapture(_ result: Result<Data, Error>) {
-        sessionQueue.async {
+            let result: Result<Data, Error> = error.map { .failure($0) }
+                ?? self.processedPhoto ?? .failure(CameraError.invalidPhoto)
+            self.processedPhoto = nil
             let handler = self.photoHandler
             self.photoHandler = nil
             DispatchQueue.main.async { handler?(result) }

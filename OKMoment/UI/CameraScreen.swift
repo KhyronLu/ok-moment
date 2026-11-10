@@ -1,265 +1,286 @@
+import CoreImage
+import CoreVideo
 import SwiftUI
 
 struct CameraScreen: View {
     @StateObject private var camera = CameraController()
-    @StateObject private var model = CaptureModel()
+    @StateObject private var model: CaptureModel
+    @StateObject private var services: ViewfinderServices
     @Environment(\.scenePhase) private var scenePhase
-    @State private var showingHistory = false
-    @State private var showingSettings = false
-    @State private var adjustment: LiveAdjustment = .strength
-    @State private var showsColorAdjustments = false
-    private var nativeDiagnosticPreview: Bool {
-        // Optional native reference; normal launches use filtered portrait buffers.
-        CameraController.usesNativePreview
+    @AppStorage("okmoment.viewfinderRecommendationsEnabled") private var recommendationsEnabled = true
+    @State private var tab = 0
+    @State private var showingBeauty = false
+    @State private var showingInspiration = false
+    @State private var focusPoint: CGPoint?
+    @State private var focusGeneration = 0
+    @State private var exposureStart: Float?
+    @State private var previewSize = CGSize.zero
+
+    init() {
+        let capture = CaptureModel()
+        _model = StateObject(wrappedValue: capture)
+        _services = StateObject(wrappedValue: ViewfinderServices(recipes: capture.recipes))
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let previewSize = CGSize(width: geometry.size.width,
-                height: geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom)
-                VStack(spacing: 0) {
-                    Text(model.isDemo ? "OK MOMENT · 演示" : (nativeDiagnosticPreview ? "阶段 1 · 原生预览" : "OK MOMENT"))
-                        .font(.system(.caption2, design: .monospaced).weight(.medium))
-                        .tracking(3).padding(.top, 6)
-                    Spacer()
-                    if let message = camera.message, !model.isDemo {
-                        VStack(spacing: 12) {
-                            Image(systemName: "camera.fill").font(.title)
-                            Text(message).font(.subheadline).multilineTextAlignment(.center)
-                            if camera.permissionDenied {
-                                Button("前往设置") {
-                                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                                }.buttonStyle(.borderedProminent)
-                            } else { Button("重试") { camera.start() }.buttonStyle(.bordered) }
-                        }.padding(24).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24)).padding(24)
-                        Spacer()
-                    }
-                    if !model.isDemo, !camera.availableZoomOptions.isEmpty {
-                        zoomControls.padding(.bottom, 12)
-                    }
-                    VStack(spacing: 12) {
-                        RecipeStrip(recipes: model.recipes, selectedID: model.selectedRecipe.id, select: model.select)
-                            .disabled(model.busy || (nativeDiagnosticPreview && !model.isDemo))
-                        VStack(spacing: 4) {
-                            HStack(spacing: 6) {
-                                adjustmentTab("风格", color: false)
-                                adjustmentTab("调色", color: true)
-                                Spacer()
-                            }.padding(.horizontal, 23)
-                            if showsColorAdjustments {
-                                ColorAdjustmentControls(stack: model.stack,
-                                    onChange: model.setPajiAdjustment,
-                                    onReset: model.resetPajiAdjustments)
-                                    .padding(.horizontal, 23)
-                            } else { liveAdjustments }
-                        }.disabled(model.busy || model.recipes.isEmpty || (nativeDiagnosticPreview && !model.isDemo))
-                        HStack {
-                            Button {
-                                if let latest = model.records.first { model.reviewing = latest }
-                                else { showingHistory = true }
-                            } label: {
-                                Group {
-                                    if let image = model.lastImage { Image(uiImage: image).resizable().scaledToFill() }
-                                    else { Image(systemName: "photo.on.rectangle").font(.title2).frame(maxWidth: .infinity, maxHeight: .infinity).background(.white.opacity(0.1)) }
-                                }.frame(width: 46, height: 52).clipped()
-                                    .clipShape(RoundedRectangle(cornerRadius: 9))
-                                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.3), lineWidth: 1))
-                            }.buttonStyle(.plain)
-                                .accessibilityLabel("最近照片")
-                                .accessibilityHint("轻点回看，长按查看全部照片")
-                                .accessibilityAction(named: "全部照片") { showingHistory = true }
-                                .contextMenu { Button("全部照片", systemImage: "photo.stack") { showingHistory = true } }
-                                .disabled(model.busy)
-                            Spacer()
-                            Button { model.capture(using: camera) } label: {
-                                ZStack {
-                                    Circle().stroke(.white, lineWidth: 2).frame(width: 80, height: 80)
-                                    Circle().fill(.white).frame(width: 66, height: 66)
-                                    if model.busy { ProgressView().tint(.black) }
-                                }
-                            }.buttonStyle(.plain)
-                                .disabled(model.busy || model.store == nil || model.recipes.isEmpty
-                                    || ((!camera.isRunning || !camera.isOrientationReady || nativeDiagnosticPreview || camera.isSwitchingZoom) && !model.isDemo))
-                                .opacity(camera.isRunning || model.isDemo ? 1 : 0.4)
-                                .accessibilityLabel(model.isDemo ? "试拍演示样片" : "拍照")
-                            Spacer()
-                            Button { showingSettings = true } label: {
-                                Image(systemName: "gearshape").font(.system(size: 23))
-                                    .frame(width: 46, height: 52)
-                            }.buttonStyle(.plain).accessibilityLabel("我的拍照偏好").disabled(model.busy)
-                        }.padding(.horizontal, 23)
-                    }.padding(.vertical, 18)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 30))
-                        .overlay(RoundedRectangle(cornerRadius: 30).stroke(.white.opacity(0.07), lineWidth: 1))
-                        .padding(.horizontal, 14).padding(.bottom, 4)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background {
-                    ZStack {
-                        Color.black
-                        if model.isDemo, let image = model.demoImage {
-                            Image(uiImage: image).resizable().scaledToFill()
-                                .frame(width: previewSize.width, height: previewSize.height).clipped()
-                        } else if nativeDiagnosticPreview {
-                            NativeCameraPreview(session: camera.session, isRunning: camera.isRunning)
-                        } else {
-                            FilteredCameraPreview(frames: model.frames, session: camera.session,
-                                isRunning: camera.isRunning,
-                                isActive: camera.isRunning && camera.isOrientationReady
-                                    && scenePhase == .active && model.reviewing == nil
-                                    && !showingHistory && !showingSettings,
-                                onConnectionAngle: { source, angle in camera.setConnectionAngle(from: source, angle: angle) })
-                        }
-                        LinearGradient(colors: [.black.opacity(0.32), .clear, .clear, .black.opacity(0.25)],
-                            startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
-                    }.ignoresSafeArea()
-                }
-            .onAppear { model.setAspect(previewSize) }
-            .onChange(of: previewSize) { _, size in model.setAspect(size) }
+        VStack(spacing: 0) {
+            header
+            if tab == 0 {
+                viewfinder
+                shutterRow
+            } else { CameraRollScreen(capture: model) }
+            bottomBar
         }
-        .foregroundStyle(.white)
-        .tint(CameraPalette.accent)
+        .background(.black).foregroundStyle(.white)
+        .preferredColorScheme(.dark).tint(.white)
         .task {
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
-                print("OK_PREVIEW_MODE native=\(nativeDiagnosticPreview) demo=\(model.isDemo)")
-                fflush(stdout)
+            camera.onFrame = { [frames = model.frames, services] buffer in
+                frames.updateFrame(buffer)
+                if let frame = frames.snapshot() { services.submit(pixelBuffer: buffer, beauty: frame.stack.beauty) }
             }
-            #endif
-            camera.onFrame = { [frames = model.frames] buffer in frames.updateFrame(buffer) }
             camera.onFramesInvalidated = { [frames = model.frames] in frames.clear() }
-            if !model.isDemo { camera.start() }
+            services.selectRecipe(id: model.selectedRecipe.id)
+            services.setRecommendationsEnabled(recommendationsEnabled)
+            updateActivity()
+            refreshDemo()
             await model.loadRecords()
         }
-        .onDisappear { camera.stop(); model.frames.clear() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active && model.reviewing == nil && !showingHistory && !showingSettings && !model.isDemo { camera.start() }
-            else if phase != .active { camera.stop() }
+        .onDisappear { camera.stop(); model.frames.clear(); services.setActive(false) }
+        .onChange(of: scenePhase) { _, _ in updateActivity() }
+        .onChange(of: tab) { _, _ in
+            updateActivity()
+            if tab == 1 { Task { await model.loadRecords() } }
         }
-        .onChange(of: model.reviewing?.id) { _, id in
-            if id != nil { camera.stop() }
-            else {
-                if scenePhase == .active && !model.isDemo { camera.start() }
-                Task { await model.loadRecords() }
-            }
+        .onChange(of: model.selectedRecipe.id) { _, id in services.selectRecipe(id: id) }
+        .onChange(of: model.stack.beauty) { _, _ in refreshDemo() }
+        .onChange(of: recommendationsEnabled) { _, enabled in services.setRecommendationsEnabled(enabled) }
+        .sheet(isPresented: $showingBeauty) { beautySheet }
+        .sheet(isPresented: $showingInspiration) {
+            VStack(spacing: 16) {
+                Image(systemName: "sparkles").font(.largeTitle)
+                Text("Inspiration").font(.title2)
+                Text("即将开放").foregroundStyle(.secondary)
+                Button("返回拍照") { showingInspiration = false }.padding(.top)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .presentationDetents([.height(260)]).preferredColorScheme(.dark)
         }
-        .onChange(of: showingHistory) { _, showing in
-            if showing { camera.stop() }
-            else {
-                if scenePhase == .active && !model.isDemo { camera.start() }
-                Task { await model.loadRecords() }
-            }
-        }
-        .sheet(isPresented: $showingHistory) { HistoryScreen(capture: model) }
-        .onChange(of: showingSettings) { _, showing in
-            if showing { camera.stop() }
-            else {
-                model.applyPreferences()
-                if scenePhase == .active && !model.isDemo { camera.start() }
-            }
-        }
-        .fullScreenCover(isPresented: $showingSettings) {
-            SettingsScreen(preferences: model.preferences, recipes: model.recipes, defaultBeauty: model.selectedRecipe.beauty)
-        }
-        .fullScreenCover(item: $model.reviewing) { record in
-            if let store = model.store { ReviewScreen(record: record, store: store, capture: model) }
-        }
-        .alert("提示", isPresented: Binding(get: { model.errorMessage != nil && model.reviewing == nil }, set: { if !$0 { model.errorMessage = nil } })) {
-            Button("知道了", role: .cancel) { model.errorMessage = nil }
+        .alert("暂时无法完成", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
+            Button("好") { model.errorMessage = nil }
         } message: { Text(model.errorMessage ?? "") }
-        .alert("镜头切换失败", isPresented: Binding(get: { camera.zoomError != nil },
-            set: { if !$0 { camera.clearZoomError() } })) {
-            Button("知道了", role: .cancel) { camera.clearZoomError() }
-        } message: { Text(camera.zoomError ?? "") }
     }
 
+    private var header: some View {
+        HStack {
+            Text("OK Moment").font(.system(size: 25, weight: .medium, design: .serif))
+            Spacer()
+            Button { showingInspiration = true } label: {
+                Image(systemName: "sparkles").font(.system(size: 20)).frame(width: 40, height: 44)
+            }.accessibilityLabel("灵感，即将开放")
+            Menu {
+                Button("本卷", systemImage: "square.grid.2x2") { tab = 1 }
+                Toggle("取景推荐", isOn: $recommendationsEnabled)
+            } label: { Image(systemName: "line.3.horizontal").font(.system(size: 21)).frame(width: 36, height: 44) }
+                .accessibilityLabel("菜单")
+        }.buttonStyle(.plain).padding(.horizontal, 20).frame(height: 56)
+    }
+
+    private var viewfinder: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color(white: 0.07)
+                if model.isDemo, let image = model.demoImage {
+                    Image(uiImage: image).resizable().scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height).clipped()
+                } else if CameraController.usesNativePreview {
+                    NativeCameraPreview(session: camera.session, isRunning: camera.isRunning)
+                } else {
+                    FilteredCameraPreview(frames: model.frames, session: camera.session, isRunning: camera.isRunning,
+                        isActive: camera.isRunning && camera.isOrientationReady && tab == 0 && scenePhase == .active,
+                        onConnectionAngle: { source, angle in camera.setConnectionAngle(from: source, angle: angle) },
+                        onPreviewFrame: { [services] id in services.recordPreviewFrame(id: id) })
+                }
+                Color.clear.contentShape(Rectangle()).gesture(focusGesture(size: geometry.size))
+                if let point = focusPoint {
+                    RoundedRectangle(cornerRadius: 3).stroke(.white.opacity(0.9), lineWidth: 1)
+                        .frame(width: 58, height: 58).position(point).allowsHitTesting(false)
+                    if exposureStart != nil {
+                        Text(String(format: "%+.1f EV", camera.exposureBias)).font(.caption.monospacedDigit())
+                            .padding(6).background(.black.opacity(0.5), in: Capsule())
+                            .position(x: min(geometry.size.width - 42, max(42, point.x)), y: max(18, point.y - 44))
+                            .allowsHitTesting(false)
+                    }
+                }
+                VStack {
+                    if !camera.availableZoomOptions.isEmpty && !model.isDemo { zoomControls.padding(.top, 10) }
+                    Spacer(minLength: 0)
+                    if let recommendation = services.recommendation {
+                        HStack(spacing: 8) {
+                            Button { acceptRecommendation(recommendation.recipeID) } label: {
+                                Label("\(recommendation.reason) · 推荐 \(model.recipes.first { $0.id == recommendation.recipeID }?.name ?? "")", systemImage: "sparkles").font(.system(size: 12, weight: .medium))
+                                    .lineLimit(1).padding(.leading, 12).padding(.vertical, 9)
+                            }
+                            Button { services.dismissRecommendation() } label: {
+                                Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).frame(width: 32, height: 34)
+                            }.accessibilityLabel("关闭本次场景推荐")
+                        }.foregroundStyle(.black).background(.white.opacity(0.9), in: Capsule())
+                            .padding(.horizontal, 20).padding(.bottom, 6)
+                            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                                if abs(value.translation.width) > 32 { services.dismissRecommendation() }
+                            }).transition(.opacity)
+                    }
+                    filmStrip.padding(.top, 18).padding(.bottom, 10)
+                        .background(LinearGradient(colors: [.clear, .black.opacity(0.58)], startPoint: .top, endPoint: .bottom))
+                }
+                if let message = camera.message, !model.isDemo {
+                    VStack(spacing: 14) {
+                        Image(systemName: "camera").font(.title)
+                        Text(message).font(.subheadline).multilineTextAlignment(.center)
+                        if camera.permissionDenied {
+                            Button("前往设置") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+                        } else { Button("重试") { camera.start() } }
+                    }.padding(22).background(.black.opacity(0.8), in: RoundedRectangle(cornerRadius: 16)).padding(24)
+                }
+            }.clipped()
+            .onAppear { updatePreviewSize(geometry.size) }
+            .onChange(of: geometry.size) { _, size in updatePreviewSize(size) }
+        }
+    }
+
+    private var filmStrip: some View {
+        HStack(alignment: .top, spacing: 8) {
+            ForEach(model.recipes) { recipe in
+                let selected = recipe.id == model.selectedRecipe.id
+                Button { model.select(recipe) } label: {
+                    VStack(spacing: 5) {
+                        ZStack(alignment: .topTrailing) {
+                            Group {
+                                if let image = services.thumbnails[recipe.id] { Image(uiImage: image).resizable().scaledToFill() }
+                                else { Rectangle().fill(.white.opacity(0.12)) }
+                            }.frame(height: 64).clipped().clipShape(RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? .white : .white.opacity(0.15), lineWidth: selected ? 2 : 0.5))
+                            if services.recommendation?.recipeID == recipe.id {
+                                Image(systemName: "sparkle").font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.black).padding(4).background(.white, in: Circle()).padding(4)
+                            }
+                        }
+                        Text(recipe.name).font(.system(size: 11, weight: selected ? .semibold : .regular)).lineLimit(1)
+                        Circle().fill(selected ? .white : .clear).frame(width: 4, height: 4)
+                    }.frame(maxWidth: .infinity)
+                }.buttonStyle(.plain).accessibilityLabel("\(recipe.name)配方")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }.padding(.horizontal, 16).disabled(model.busy)
+    }
+
+    private var shutterRow: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 12) {
+                Button { model.capture(using: camera) } label: {
+                    ZStack {
+                        Circle().stroke(.white, lineWidth: 3).frame(width: 76, height: 76)
+                        Circle().stroke(.white.opacity(0.4), lineWidth: 1).frame(width: 64, height: 64)
+                        if model.busy { ProgressView().tint(.white) }
+                    }.frame(width: 82, height: 82)
+                }.accessibilityLabel("拍照")
+                    .disabled(model.busy || model.store == nil || model.recipes.isEmpty || (!model.isDemo && (!camera.isRunning || !camera.isOrientationReady || camera.isSwitchingZoom || CameraController.usesNativePreview)))
+                Button { showingBeauty = true } label: {
+                    VStack(spacing: 4) {
+                        Text("\(model.selectedRecipe.name) · 瘦脸 \(Int((model.stack.beauty.slimFace * 100).rounded()))")
+                            .font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text("瘦脸待开放").font(.system(size: 9)).foregroundStyle(.white.opacity(0.55))
+                    }.padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 46)
+                        .background(.white.opacity(0.09), in: Capsule())
+                }.accessibilityLabel("拍照状态与强度")
+                Button { showingInspiration = true } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: "sparkles").font(.system(size: 21))
+                        Text("Inspiration").font(.system(size: 10))
+                    }.frame(width: 68, height: 54)
+                }.accessibilityLabel("灵感，即将开放")
+            }.buttonStyle(.plain)
+            Text(camera.focusExposureError ?? camera.zoomError ?? model.status)
+                .font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(1).frame(height: 14)
+        }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 2)
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 0) {
+            tabButton("拍照", index: 0)
+            Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 18)
+            tabButton("修图", index: 1)
+        }.frame(height: 54).overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5) }
+    }
+    private func tabButton(_ title: String, index: Int) -> some View {
+        Button { tab = index } label: { Text(title).font(.system(size: 15, weight: tab == index ? .semibold : .regular))
+            .foregroundStyle(.white.opacity(tab == index ? 1 : 0.4)).frame(maxWidth: .infinity).frame(height: 54) }
+            .buttonStyle(.plain).accessibilityAddTraits(tab == index ? .isSelected : [])
+    }
+    private var beautySheet: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("拍照强度").font(.headline)
+            HStack { Text("\(model.selectedRecipe.name) 强度"); Spacer(); Text("\(Int(model.stack.recipeStrength * 100))") }.font(.subheadline)
+            Slider(value: Binding(get: { model.stack.recipeStrength }, set: model.setStrength), in: 0...1).accessibilityLabel("配方强度")
+            HStack { Text("瘦脸 · 待开放"); Spacer(); Text("\(Int(model.stack.beauty.slimFace * 100))") }.font(.subheadline)
+            Slider(value: Binding(get: { model.stack.beauty.slimFace }, set: model.setSlimFace), in: 0...1).accessibilityLabel("瘦脸偏好数值")
+            Text("仅保存瘦脸偏好，当前不改变脸型。").font(.caption).foregroundStyle(.secondary)
+        }.padding(24).presentationDetents([.height(310)]).preferredColorScheme(.dark)
+    }
     private var zoomControls: some View {
-        HStack(spacing: 8) {
-            ForEach(displayedZoomOptions) { option in
-                let selected = camera.selectedZoomID == option.id
+        let main = camera.availableZoomOptions.first(where: { $0.id == camera.selectedZoomID && $0.isMainCamera })
+            ?? camera.availableZoomOptions.first(where: \.isMainCamera)
+        let options = camera.availableZoomOptions.filter { !$0.isMainCamera || $0.id == main?.id }
+        return HStack(spacing: 8) {
+            ForEach(options) { option in
                 Button {
                     if option.isMainCamera, let next = camera.nextMainCameraZoomOption() { camera.selectZoom(next) }
                     else { camera.selectZoom(option) }
                 } label: {
-                    Text(option.title)
-                        .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                        .monospacedDigit()
-                        .frame(minWidth: 44, minHeight: 44)
-                        .padding(.horizontal, option.isMainCamera ? 6 : 0)
-                        .foregroundStyle(selected ? CameraPalette.accent : .white)
-                        .background(selected ? Color.white.opacity(0.16) : Color.clear, in: Capsule())
+                    Text(option.title).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 10).frame(height: 30)
+                        .background(camera.selectedZoomID == option.id ? .white.opacity(0.32) : .black.opacity(0.4), in: Capsule())
                 }.buttonStyle(.plain)
-                    .accessibilityLabel(option.isUltraWide ? "超广角，\(option.title)" : "\(option.title)倍率")
-                    .accessibilityHint(option.isMainCamera && camera.mainCameraZoomOptions.count > 1
-                        ? "轻点切换下一个主摄裁切档位" : "")
-                    .accessibilityAddTraits(selected ? .isSelected : [])
             }
-        }
-        .padding(4)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(.white.opacity(0.12), lineWidth: 1))
-        .disabled(model.busy || !camera.isRunning || camera.isSwitchingZoom)
+        }.disabled(model.busy || camera.isSwitchingZoom)
     }
-
-    private var displayedZoomOptions: [CameraZoomOption] {
-        let main = camera.mainCameraZoomOptions.first(where: { $0.id == camera.selectedZoomID })
-            ?? camera.mainCameraZoomOptions.first
-        return camera.availableZoomOptions.compactMap { option in
-            if option.id == "wide" { return main }
-            return option.isMainCamera ? nil : option
-        }
-    }
-
-    private var liveAdjustments: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                ForEach(LiveAdjustment.allCases) { item in
-                    Button { adjustment = item } label: {
-                        Text(item.rawValue).font(.caption.weight(adjustment == item ? .semibold : .regular))
-                            .frame(maxWidth: .infinity).frame(minHeight: 32)
-                            .background(adjustment == item ? Color.white.opacity(0.13) : Color.clear, in: Capsule())
-                    }.buttonStyle(.plain)
-                        .foregroundStyle(adjustment == item ? CameraPalette.accent : .white.opacity(0.65))
-                        .accessibilityLabel("调整\(item.rawValue)")
-                        .accessibilityAddTraits(adjustment == item ? .isSelected : [])
+    private func focusGesture(size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                if exposureStart == nil {
+                    focusGeneration += 1
+                    exposureStart = camera.exposureBias
+                    focusPoint = value.startLocation
+                    if !model.isDemo, let frame = model.frames.snapshot() {
+                        camera.focus(at: value.startLocation, previewSize: size,
+                            bufferSize: CGSize(width: CVPixelBufferGetWidth(frame.pixelBuffer), height: CVPixelBufferGetHeight(frame.pixelBuffer)))
+                    }
                 }
+                if abs(value.translation.height) > 6 {
+                    camera.setExposureBias((exposureStart ?? 0) - Float(value.translation.height / 100))
+                }
+            }.onEnded { _ in
+                exposureStart = nil
+                focusGeneration += 1
+                let generation = focusGeneration
+                Task { try? await Task.sleep(for: .seconds(2)); if generation == focusGeneration { focusPoint = nil } }
             }
-            ParameterSlider(title: adjustment.rawValue, value: liveValue, range: adjustment.range)
-                .accessibilityHint("拖动时实时更新取景效果")
-        }.padding(.horizontal, 23)
     }
-
-    private func adjustmentTab(_ title: String, color: Bool) -> some View {
-        Button { showsColorAdjustments = color } label: {
-            Text(title).font(.caption.weight(.semibold))
-                .padding(.horizontal, 16).frame(minHeight: 44)
-                .foregroundStyle(showsColorAdjustments == color ? CameraPalette.accent : .white.opacity(0.6))
-                .background(showsColorAdjustments == color ? Color.white.opacity(0.1) : .clear, in: Capsule())
-        }.buttonStyle(.plain)
-            .accessibilityAddTraits(showsColorAdjustments == color ? .isSelected : [])
+    private func updatePreviewSize(_ size: CGSize) {
+        previewSize = size
+        model.setAspect(size)
+        services.setCropAspect(Float(size.width / max(1, size.height)))
+        refreshDemo()
     }
-
-    private var liveValue: Binding<Float> {
-        Binding {
-            if let key = adjustment.key { return model.stack.tweaks[key] ?? 0 }
-            return model.stack.recipeStrength
-        } set: { value in
-            if let key = adjustment.key { model.setTweak(key, value) }
-            else { model.setStrength(value) }
-        }
+    private func refreshDemo() {
+        if model.isDemo, let image = CIImage(data: SampleScene.data()) { services.setDemoImage(image, beauty: model.stack.beauty) }
     }
-}
-
-private enum LiveAdjustment: String, CaseIterable, Identifiable {
-    case strength = "强度", warmth = "色温", grain = "颗粒", fade = "褪色"
-    var id: String { rawValue }
-    var range: ClosedRange<Float> { self == .warmth ? -1...1 : 0...1 }
-    var key: String? {
-        switch self {
-        case .strength: nil
-        case .warmth: "warmth"
-        case .grain: "grain"
-        case .fade: "fade"
-        }
+    private func updateActivity() {
+        let active = tab == 0 && scenePhase == .active
+        if !active { focusGeneration += 1; focusPoint = nil; exposureStart = nil }
+        services.setActive(active)
+        if active { refreshDemo() }
+        if active && !model.isDemo { camera.start() }
+        else { camera.stop(); model.frames.clear() }
+    }
+    private func acceptRecommendation(_ id: String) {
+        if let recipe = model.recipes.first(where: { $0.id == id }) { model.select(recipe) }
     }
 }

@@ -2,6 +2,15 @@ import XCTest
 @testable import OKMoment
 
 final class RecipeLibraryTests: XCTestCase {
+    func testHomeRecipesAndMonochromeLUTAreBundled() throws {
+        let bundle = ColorStyleLUTCache.resourceBundle
+        let recipes = try RecipeLibrary.load(bundle: bundle)
+        XCTAssertEqual(recipes.map(\.id), ["portra", "ccd", "gr", "chrome", "mono"])
+        XCTAssertEqual(recipes.map(\.name), ["Portra", "CCD", "GR", "Chrome", "Mono"])
+        let lut = try XCTUnwrap(bundle.url(forResource: "ok_mono_v1", withExtension: "cube"))
+        XCTAssertTrue(try String(contentsOf: lut).contains("LUT_3D_SIZE 32"))
+    }
+
     func testValidJSONPreservesRecipeAndIndependentBeautyDefaults() throws {
         let expected = recipe()
         let decoded = try RecipeLibrary.decode(JSONEncoder().encode([expected]))

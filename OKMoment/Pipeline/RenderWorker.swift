@@ -10,6 +10,13 @@ actor RenderWorker {
         return image
     }
     func jpeg(_ data: Data, recipe: CameraRecipe, stack: EditStack) throws -> Data {
-        try ImagePipeline.shared.jpegData(source: data, recipe: recipe, stack: stack)
+        try encoded(data, recipe: recipe, stack: stack, format: .jpeg)
+    }
+    func encoded(_ data: Data, recipe: CameraRecipe, stack: EditStack,
+                 format: PhotoExportFormat = .jpeg) throws -> Data {
+        try Task.checkCancellation()
+        let output = try ImagePipeline.shared.encodedData(source: data, recipe: recipe, stack: stack, format: format)
+        try Task.checkCancellation()
+        return output
     }
 }

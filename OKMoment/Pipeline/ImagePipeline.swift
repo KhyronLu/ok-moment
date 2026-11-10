@@ -124,6 +124,20 @@ final class ImagePipeline: @unchecked Sendable {
         return data
     }
 
+    func encodedData(source: Data, recipe: CameraRecipe, stack: EditStack,
+                     format: PhotoExportFormat) throws -> Data {
+        if format == .jpeg { return try jpegData(source: source, recipe: recipe, stack: stack) }
+        try validateSavedStyle(recipe)
+        let image = try decoded(source, preserveProfile: ColorStyleLUTCache.handles(recipe.lutName))
+        try validateColor13(image, stack: stack)
+        let output = process(image, recipe: recipe, stack: stack)
+        guard let data = context.heifRepresentation(of: output, format: .RGBA8, colorSpace: colorSpace,
+            options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.94]) else {
+            throw PipelineError.heifUnavailable
+        }
+        return data
+    }
+
     /// The capture connection supplies upright pixels. Only normalize, center
     /// and aspect-fill here; do not rotate or mirror the CI image.
     func imageFittedForPreview(_ image: CIImage, size: CGSize) -> CIImage {
@@ -254,12 +268,13 @@ final class ImagePipeline: @unchecked Sendable {
 }
 
 enum PipelineError: LocalizedError {
-    case invalidImage, renderFailed
+    case invalidImage, renderFailed, heifUnavailable
 
     var errorDescription: String? {
         switch self {
         case .invalidImage: "无法读取这张原图。"
         case .renderFailed: "照片处理失败，请重试。"
+        case .heifUnavailable: "当前设备无法导出 HEIF，可选择 JPEG。"
         }
     }
 }

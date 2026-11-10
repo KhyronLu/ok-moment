@@ -11,14 +11,17 @@ final class CaptureModel: ObservableObject {
     @Published private(set) var stack: EditStack
     @Published private(set) var records: [CaptureRecord] = []
     @Published private(set) var busy = false
+    @Published private(set) var exportingRecordID: UUID?
     @Published private(set) var lastImage: UIImage?
     @Published private(set) var demoImage: UIImage?
     @Published var reviewing: CaptureRecord?
     @Published var errorMessage: String?
-    @Published var status = "原图与参数 · 留在本机"
+    @Published var status = ""
     private var demoGeneration = 0
     private var demoTask: Task<Void, Never>?
     private var recordLoadGeneration = 0
+    private var pendingExports: [CaptureRecord] = []
+    private var exportTask: Task<Void, Never>?
 
     init() {
         var loadError: String?
@@ -28,10 +31,11 @@ final class CaptureModel: ObservableObject {
         recipes = loaded
         let preferences = PreferenceStore()
         self.preferences = preferences
-        let initial = loaded.first(where: { $0.id == preferences.lastRecipeID }) ?? loaded.first ?? .neutral
+        let initial = loaded.first(where: { $0.id == preferences.lastRecipeID })
+            ?? loaded.first(where: { $0.id == "gr" }) ?? loaded.first ?? .neutral
         selectedRecipe = initial
         stack = EditStack(recipeId: initial.id, recipeStrength: initial.defaultStrength,
-                          beauty: preferences.beauty ?? initial.beauty)
+                          beauty: preferences.beauty ?? .zero)
         do { store = try CaptureStore() }
         catch { store = nil; loadError = error.localizedDescription }
         errorMessage = loadError ?? preferences.errorMessage
@@ -42,7 +46,7 @@ final class CaptureModel: ObservableObject {
         guard !busy else { return }
         let aspect = stack.tweaks["cropAspect"]
         selectedRecipe = recipe
-        stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: preferences.beauty ?? recipe.beauty)
+        stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: stack.beauty)
         stack.tweaks["cropAspect"] = aspect
         preferences.lastRecipeID = recipe.id
         if let error = preferences.errorMessage { errorMessage = error }
@@ -67,6 +71,16 @@ final class CaptureModel: ObservableObject {
     func setStrength(_ value: Float) {
         guard !busy, value.isFinite else { return }
         stack.recipeStrength = min(1, max(0, value))
+        updateFrames()
+    }
+
+    func setSlimFace(_ value: Float) {
+        guard value.isFinite else { return }
+        var beauty = stack.beauty
+        beauty.slimFace = min(1, max(0, value))
+        preferences.beauty = beauty
+        if let error = preferences.errorMessage { errorMessage = error; return }
+        stack.beauty = beauty
         updateFrames()
     }
 
@@ -126,8 +140,17 @@ final class CaptureModel: ObservableObject {
 
     func recordDeleted(_ id: UUID) {
         recordLoadGeneration += 1
+        pendingExports.removeAll { $0.id == id }
         if records.first?.id == id { lastImage = nil }
         records.removeAll { $0.id == id }
+    }
+
+    /// A queued export can be removed; an active Photos transaction must finish
+    /// before the roll offers deletion, so a deleted capture cannot export later.
+    func prepareDeletion(_ id: UUID) -> Bool {
+        guard exportingRecordID != id else { return false }
+        pendingExports.removeAll { $0.id == id }
+        return true
     }
 
     func capture(using camera: CameraController) {
@@ -143,18 +166,15 @@ final class CaptureModel: ObservableObject {
                 do {
                     let source = try result.get()
                     let record = try await store.save(original: source, stack: capturedStack, recipe: capturedRecipe)
+                    self.recordLoadGeneration += 1
+                    self.records.removeAll { $0.id == record.id }
                     self.records.insert(record, at: 0)
                     // The local original and stack are durable before rendering or Photos permissions.
-                    self.reviewing = record
-                    do {
-                        let jpeg = try await RenderWorker.shared.jpeg(source, recipe: capturedRecipe, stack: capturedStack)
-                        self.lastImage = UIImage(data: jpeg)
-                        try await PhotosExporter.save(jpeg)
-                        self.status = "已保存原图、参数与相册成片"
-                    } catch {
-                        self.status = "原图与参数已保存 · 相册导出未完成"
-                        self.errorMessage = "本地记录已安全保存，可在回看中再次导出。\n\(error.localizedDescription)"
-                    }
+                    self.status = "已存入本卷"
+                    // Stay on the camera. Rendering/Photos permission never holds
+                    // the shutter busy after the original and stack are durable.
+                    self.pendingExports.append(record)
+                    self.drainExports()
                 } catch {
                     self.status = "拍摄未保存，请重试"
                     self.errorMessage = error.localizedDescription
@@ -163,6 +183,30 @@ final class CaptureModel: ObservableObject {
         }
         if isDemo { receive(.success(SampleScene.data())) }
         else { camera.capture(completion: receive) }
+    }
+
+    private func drainExports() {
+        guard exportTask == nil, let store else { return }
+        exportTask = Task {
+            defer { exportTask = nil }
+            while !pendingExports.isEmpty {
+                let record = pendingExports.removeFirst()
+                exportingRecordID = record.id
+                do {
+                    // Load only the item being exported, not every queued original.
+                    let source = try await store.original(for: record)
+                    let jpeg = try await RenderWorker.shared.jpeg(source, recipe: record.recipeSnapshot, stack: record.stack)
+                    guard records.contains(where: { $0.id == record.id }) else { exportingRecordID = nil; continue }
+                    if records.first?.id == record.id { lastImage = UIImage(data: jpeg) }
+                    try await PhotosExporter.save(jpeg)
+                    status = "已保存到本卷与相册"
+                } catch {
+                    // Nonmodal: the capture is safe and another shutter remains available.
+                    status = "已存本卷 · 可稍后导出到相册"
+                }
+                exportingRecordID = nil
+            }
+        }
     }
 
     func recordChanged(_ record: CaptureRecord) {

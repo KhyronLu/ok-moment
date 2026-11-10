@@ -146,6 +146,28 @@ final class LiveAdjustmentTests: XCTestCase {
         XCTAssertNil(model.preferences.errorMessage)
     }
 
+    @MainActor
+    func testSlimFacePreferenceSurvivesRecipeSwitchAndModelReloadWithoutChangingOtherBeauty() throws {
+        let model = CaptureModel()
+        let previousID = model.preferences.lastRecipeID
+        let previousBeauty = model.preferences.beauty
+        defer {
+            model.preferences.lastRecipeID = previousID
+            model.preferences.beauty = previousBeauty
+        }
+        let original = model.stack.beauty
+        model.setSlimFace(0.37)
+        for recipe in model.recipes { model.select(recipe) }
+        XCTAssertEqual(model.stack.beauty.slimFace, 0.37)
+        XCTAssertEqual(model.stack.beauty.smooth, original.smooth)
+        XCTAssertEqual(model.stack.beauty.brighten, original.brighten)
+        let reloaded = CaptureModel()
+        XCTAssertEqual(reloaded.stack.beauty, model.stack.beauty)
+        XCTAssertEqual(reloaded.selectedRecipe.id, model.selectedRecipe.id)
+        model.setSlimFace(.nan)
+        XCTAssertEqual(model.stack.beauty.slimFace, 0.37)
+    }
+
     func testZoomRampRateUsesLogarithmicDistanceInEitherDirection() throws {
         // The same perceived travel gets the same rate on a physical or virtual
         // raw scale. Constant-rate duration excludes AVFoundation's easing.

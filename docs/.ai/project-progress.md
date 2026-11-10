@@ -2,7 +2,7 @@
 title: Project Progress
 type: project-progress
 project: OK Moment
-updated: 2026-11-08
+updated: 2026-11-10
 description: >
   项目开发进度实时记录：阶段、分支、代码状态、最近进展。每次会话更新。
   AI 在本文件新增进展或修改当前状态后，必须同步更新 frontmatter 的 updated 字段为当日日期（YYYY-MM-DD）。
@@ -17,8 +17,8 @@ description: >
 
 ## 当前状态
 
-- **当前分支**：codex/ui-mock-20261108
-- **阶段**：系统角connection滤镜版已获真机确认：预览、回看、相册方向均正常；BUG-005按当前竖持范围关闭
+- **当前分支**：codex/home-camera-recommendations-20261110
+- **阶段**：新首页、五配方、本地推荐与临时本卷已实现并通过本地回归；iPhone 18 Pro 已连接，准备安装。保留此前方向通过的系统角 connection 方案
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
 - **最后更新**：2026-11-08 取景实时强度确认、折叠内屏方向问题重新打开
@@ -132,3 +132,17 @@ CameraController选择后置虚拟双广角/三摄，按系统显示乘数与硬
 ## 2026-11-08 最新验收：滤镜版方向通过
 
 用户对已安装提交70a8b7e明确回复“预览、回看、相册都正常”。本次系统角只写connection的滤镜方向修复获得真实用户确认，BUG-005按当前取景屏竖持范围关闭。保留系统角→connection、CI/Metal不旋转的实现，不再改角度策略。37核心/51模拟器为独立回归证据；fps、发热、全部内外屏组合与后台恢复没有额外验收证据。本轮仅更新文档和记忆，不改代码、不重新安装、不重复跑测试。
+
+## 2026-11-10：普通竖屏首页与本地取景推荐
+
+用户再次确认保留系统角→connection、CI/Metal不旋转，覆盖附件固定90旧段落；瘦脸仅存数值且标待开放。验收设备改为iPhone18Pro，参考JPG缺失时按文字布局。
+
+已实现安全区顶栏、中央滤镜预览、Portra/CCD/GR/Chrome/Mono五格同景小图、独立快门/状态/灵感行、拍照/修图双底栏。缩略图128px目标15fps；独立256px Vision初始1.5Hz，规则优先级、稳定/dismiss、持久化开关与辅助负载降级。保留焦距循环并增加触点对焦/EV。快门先保存原图及栈后留首页，后台串行导出；临时本卷只读大图、JPEG/HEIF、确认删除，保留旧LUT与不可变拍摄快照。
+
+并行归属：pipeline负责推荐/辅助队列与规则测试；storage负责本卷/Photos/格式/编码回归；basic_memory负责对焦几何/Camera接口与只读复核；主agent负责首页、CaptureModel、帧计数、资源、工程和验证。整合时修正新记录被旧加载覆盖/重复插入、在途自动导出与删除互斥、旧定时器清除新对焦手势，以及整个AVFoundation捕获完成后才释放快门UI。未改方向算法。
+
+验证：50项macOS核心通过（`bash scripts/test_core.sh --build-system native`，/tmp/okmoment-home-core.log）；最终66项iPhone18Pro模拟器XCTest通过（/tmp/okmoment-home-ios-final.log）；模拟器和签名generic iOS构建、strict codesign通过（/tmp/okmoment-home-{sim,device}-build.log）。两格式EXIF1/3/6/8一次解码/重复导出、推荐稳定与关闭、触点/EV、beauty跨配方与重载、历史存储均有回归。不是相机采集或性能验收。
+
+CUA检查模拟器五格、Mono灰阶、拍完不跳转、本卷新旧记录、大图及拒相册后本地保留/设置恢复。截图见docs/ui-mock/home-20261110。AX slider赋值未触发实际拖动，不计触摸验收；未伪造推荐展示或fps。
+
+用户连接iPhone18Pro，实读iOS27.2(24B119)、wired。初次安装因开发者模式关闭被系统拒绝；用户开启后已读到Enabled，正在按该设备签名/安装。尚未声明新版真机验收或帧率通过。个人Team保留工作区，暂存生成器通用工程。Basic Memory已写本轮决策，最终安装/验证状态待补；GitHub此前Repository not found未解除。

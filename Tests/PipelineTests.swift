@@ -52,10 +52,6 @@ final class PipelineTests: XCTestCase {
             let originalProperties = try XCTUnwrap(CGImageSourceCreateWithData(source as CFData, nil))
             XCTAssertEqual((CGImageSourceCopyPropertiesAtIndex(originalProperties, 0, nil) as? [CFString: Any])?[kCGImagePropertyOrientation] as? Int, orientation)
             let stack = EditStack(recipeId: "neutral", recipeStrength: 0, beauty: .zero, tweaks: [:])
-            let exported = try pipeline.jpegData(source: source, recipe: .neutral, stack: stack)
-            let reexported = try pipeline.jpegData(source: exported, recipe: .neutral, stack: stack)
-            let restored = try pipeline.jpegData(source: source, recipe: .neutral, stack: stack)
-            XCTAssertEqual(exported, restored)
             let expected = order.map { colors[$0] }
             let outputWidth = swapsAxes ? height : width
             let outputHeight = swapsAxes ? width : height
@@ -71,10 +67,40 @@ final class PipelineTests: XCTestCase {
                     }
                 }
             }
-            for data in [exported, reexported] {
-                let image = try XCTUnwrap(CIImage(data: data, options: [.applyOrientationProperty: true]))
-                try checkImage(XCTUnwrap(pipeline.context.createCGImage(image, from: image.extent,
-                    format: .RGBA8, colorSpace: pipeline.colorSpace)))
+            for format in PhotoExportFormat.allCases {
+                let exported: Data
+                do {
+                    exported = try pipeline.encodedData(source: source, recipe: .neutral, stack: stack, format: format)
+                } catch let error as PipelineError where format == .heif {
+                    // Hardware/runtime encoder availability differs. Only this
+                    // explicit capability error is allowed; no JPEG substitution
+                    // and no swallowing invalid source/render failures as a skip.
+                    guard case .heifUnavailable = error else { throw error }
+                    XCTAssertTrue(error.localizedDescription.contains("HEIF"))
+                    XCTAssertTrue(error.localizedDescription.contains("JPEG"))
+                    print("HEIF encoding unavailable on this test host; verified explicit error only: \(error.localizedDescription)")
+                    continue
+                }
+                if format == .jpeg {
+                    // Existing callers and the new format-selecting API agree.
+                    XCTAssertEqual(exported, try pipeline.jpegData(source: source, recipe: .neutral, stack: stack))
+                }
+                let reexported = try pipeline.encodedData(source: exported, recipe: .neutral, stack: stack, format: format)
+                for data in [exported, reexported] {
+                    let decoded = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+                    let actualType = try XCTUnwrap(CGImageSourceGetType(decoded)) as String
+                    let expectedType = format == .jpeg ? "public.jpeg" : "public.heic"
+                    XCTAssertEqual(actualType, expectedType, "\(format.title) must contain its actual codec")
+                    XCTAssertEqual(format.uniformTypeIdentifier, actualType, "Photos must receive the encoded data's UTI")
+                    let properties = CGImageSourceCopyPropertiesAtIndex(decoded, 0, nil) as? [CFString: Any]
+                    XCTAssertEqual(properties?[kCGImagePropertyPixelWidth] as? Int, outputWidth)
+                    XCTAssertEqual(properties?[kCGImagePropertyPixelHeight] as? Int, outputHeight)
+                    XCTAssertEqual(properties?[kCGImagePropertyOrientation] as? Int ?? 1, 1,
+                                   "Exported pixels are upright; sensor EXIF must not rotate them again")
+                    let image = try XCTUnwrap(CIImage(data: data, options: [.applyOrientationProperty: true]))
+                    try checkImage(XCTUnwrap(pipeline.context.createCGImage(image, from: image.extent,
+                        format: .RGBA8, colorSpace: pipeline.colorSpace)))
+                }
             }
             #if canImport(UIKit)
             let review = try pipeline.preview(source: source, recipe: .neutral, stack: stack)
@@ -246,10 +272,18 @@ final class PipelineTests: XCTestCase {
     }
 
     func testInvalidOriginalDataReturnsAnError() {
-        XCTAssertThrowsError(try pipeline.jpegData(
-            source: Data("not an image".utf8), recipe: .neutral,
-            stack: EditStack(recipeId: "neutral", recipeStrength: 0, beauty: .zero, tweaks: [:])
-        ))
+        for format in PhotoExportFormat.allCases {
+            XCTAssertThrowsError(try pipeline.encodedData(
+                source: Data("not an image".utf8), recipe: .neutral,
+                stack: EditStack(recipeId: "neutral", recipeStrength: 0, beauty: .zero, tweaks: [:]),
+                format: format
+            )) { error in
+                guard let error = error as? PipelineError, case .invalidImage = error else {
+                    XCTFail("\(format.title) must report corrupt input, not an encoder-capability error: \(error)")
+                    return
+                }
+            }
+        }
     }
 
     func testCubeParserAccepts32CubeAndAddsOpaqueAlpha() throws {

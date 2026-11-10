@@ -9,8 +9,9 @@ struct FilteredCameraPreview: UIViewRepresentable {
     let isRunning: Bool
     var isActive = true
     var onConnectionAngle: (UUID, CGFloat?) -> Void
+    var onPreviewFrame: (UInt64) -> Void = { _ in }
 
-    func makeCoordinator() -> Renderer { Renderer(frames: frames) }
+    func makeCoordinator() -> Renderer { Renderer(frames: frames, onPreviewFrame: onPreviewFrame) }
 
     func makeUIView(context: Context) -> MTKView {
         let view = PreviewView(frame: .zero, device: ImagePipeline.shared.device)
@@ -134,14 +135,16 @@ struct FilteredCameraPreview: UIViewRepresentable {
         private let pipeline = ImagePipeline.shared
         private let commandQueue: MTLCommandQueue?
         private let inFlight = DispatchSemaphore(value: 2)
+        private let onPreviewFrame: (UInt64) -> Void
         #if DEBUG
         let compareCGPreview = ProcessInfo.processInfo.arguments.contains("--compare-cg-preview")
         weak var referencePreview: UIImageView?
         private var lastDiagnosticGeometry: String?
         #endif
 
-        init(frames: FrameStore) {
+        init(frames: FrameStore, onPreviewFrame: @escaping (UInt64) -> Void) {
             self.frames = frames
+            self.onPreviewFrame = onPreviewFrame
             commandQueue = ImagePipeline.shared.device?.makeCommandQueue()
             super.init()
         }
@@ -202,8 +205,10 @@ struct FilteredCameraPreview: UIViewRepresentable {
             }
             let semaphore = inFlight
             // Retain the CVPixelBuffer until the GPU finishes reading its backing IOSurface.
-            commandBuffer.addCompletedHandler { _ in
+            let onPreviewFrame = onPreviewFrame
+            commandBuffer.addCompletedHandler { command in
                 withExtendedLifetime(frame.pixelBuffer) { _ = semaphore.signal() }
+                if command.status == .completed { onPreviewFrame(frame.frameID) }
             }
             commandBuffer.present(drawable)
             commandBuffer.commit()
