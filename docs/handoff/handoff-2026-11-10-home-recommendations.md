@@ -26,3 +26,13 @@ iPhone18Pro/iOS27.2(24B119)已通过线缆识别。开发者模式初始关闭�
 ## 下次继续
 
 先读本文件末尾、项目进度最新条目，不能把此前Duo方向反馈当本轮18Pro验收。先完成上机，记录真实fps/缩略图Hz/识别Hz、方向、点按对焦和EV、推荐交互。无需重开方向策略争论。个人签名工程只在工作区；提交用暂存的通用生成工程，不要git add整个pbxproj。GitHub本轮只读重试仍Repository not found，未推送；不要把本地提交说成远端同步。Basic Memory项目固定ok-moment，已记本轮决策，最终验收待补。
+
+### 上机追加
+
+实现提交 `0406503`。clean build后strict codesign通过，iPhone18Pro安装成功（/tmp/okmoment-home-18pro-install.json）。启动被设备Security信任检查拒绝，已请用户到VPN与设备管理信任自己的开发者账号；等待回复。日志/tmp/okmoment-home-18pro-console.log。此次GitHub只读访问仍Repository not found，未推送。
+
+### 最新：已启动，停在首次相机授权
+
+用户已信任并解锁，devicectl诊断启动成功，参数仅 `--viewfinder-diagnostics --orientation-diagnostics`，非demo/native。CUA确认真实18Pro上新UI已打开，但仍显示中文“允许OK Moment访问相机？”弹窗；尚无视频或fps数据。当前控制台会话7864向/tmp/okmoment-home-18pro-console.log收集输出（后续先查进程与日志，不盲目重启）。
+
+用户尚待回答的验收问题：允许相机后竖持前台30秒，切五配方、拖胶囊强度、点按/上下拖曝光、拍两张进本卷；反馈方向、拍完留首页、流畅度和发热。不要把“已打开”当作这些均通过。下一步先让相机授权完成，再读实际日志并记录数字；无需重建重复安装，除非发现新问题。

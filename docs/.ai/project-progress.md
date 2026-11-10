@@ -18,7 +18,7 @@ description: >
 ## 当前状态
 
 - **当前分支**：codex/home-camera-recommendations-20261110
-- **阶段**：新首页、五配方、本地推荐与临时本卷已实现并通过本地回归；iPhone 18 Pro 已连接，准备安装。保留此前方向通过的系统角 connection 方案
+- **阶段**：新首页、五配方、本地推荐与临时本卷已实现，50核心/66模拟器通过；iPhone 18 Pro 已签名安装并启动，停在首次相机授权页，实际拍摄和性能待用户授权后验收。保留此前方向通过的系统角 connection 方案
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
 - **最后更新**：2026-11-08 取景实时强度确认、折叠内屏方向问题重新打开
@@ -146,3 +146,9 @@ CameraController选择后置虚拟双广角/三摄，按系统显示乘数与硬
 CUA检查模拟器五格、Mono灰阶、拍完不跳转、本卷新旧记录、大图及拒相册后本地保留/设置恢复。截图见docs/ui-mock/home-20261110。AX slider赋值未触发实际拖动，不计触摸验收；未伪造推荐展示或fps。
 
 用户连接iPhone18Pro，实读iOS27.2(24B119)、wired。初次安装因开发者模式关闭被系统拒绝；用户开启后已读到Enabled，正在按该设备签名/安装。尚未声明新版真机验收或帧率通过。个人Team保留工作区，暂存生成器通用工程。Basic Memory已写本轮决策，最终安装/验证状态待补；GitHub此前Repository not found未解除。
+
+### 本轮安装结果
+
+实现已提交 `0406503`。用户完成Xcode账号登录，为新18Pro生成profile；clean build后strict codesign通过，安装成功。用户确认信任开发者，首次启动因Locked拒绝；解锁后诊断启动成功（/tmp/okmoment-home-18pro-launch.json与console.log），使用真实滤镜而非demo/native模式。CUA两次实读手机仍停在中文相机权限弹窗；已请用户允许并竖持切配方/拖强度/对焦EV/拍两张后反馈，尚未收到。没有视频帧或fps日志，不能声称本轮方向、成片、对焦、推荐质量或性能通过。
+
+本机日志前缀/tmp/okmoment-home-18pro-；设备iPhone18Pro、iOS27.2(24B119)。GitHub本轮只读重试仍Repository not found，代码仅本地提交；工作区保留个人签名。只读独立复核三处并发修复及最终capture回调后未发现剩余问题，不等于真机验收。
