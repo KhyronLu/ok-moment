@@ -2,11 +2,12 @@
 import XCTest
 import CoreImage
 import UIKit
+import Combine
 @testable import OKMoment
 
 @MainActor
 final class ViewfinderServicesTests: XCTestCase {
-    func testDemoProducesOriginalAndFourSameFrameLooksWithoutInventedRecommendation() async throws {
+    func testDemoProducesOriginalAndFourSameFrameLooksWithoutAutomaticallyEditingStack() async throws {
         let recipes = try RecipeLibrary.load()
         XCTAssertEqual(Set(recipes.map(\.id)), Set([
             "original_srgb_v1",
@@ -19,13 +20,16 @@ final class ViewfinderServicesTests: XCTestCase {
         service.setCropAspect(3 / 4)
         let input = CIImage(color: CIColor(red: 0.4, green: 0.5, blue: 0.6))
             .cropped(to: CGRect(x: 7, y: 13, width: 320, height: 240))
-        service.setDemoImage(input, beauty: .zero)
+        let recipe = try XCTUnwrap(recipes.first)
+        var stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: .zero)
+        service.updateContext(recipe: recipe, stack: stack)
+        service.setDemoImage(input, recipe: recipe, stack: stack)
         for _ in 0..<200 where service.thumbnails.count != recipes.count {
             try await Task.sleep(nanoseconds: 25_000_000)
         }
         XCTAssertEqual(Set(service.thumbnails.keys), Set(recipes.map(\.id)))
         XCTAssertEqual(service.thumbnails.count, 5)
-        XCTAssertNil(service.recommendation)
+        XCTAssertNil(service.adjustment)
         for image in service.thumbnails.values {
             let cg = try XCTUnwrap(image.cgImage)
             XCTAssertEqual(cg.width, 96)
@@ -58,11 +62,83 @@ final class ViewfinderServicesTests: XCTestCase {
         }
         XCTAssertLessThanOrEqual(maximumDifference, 1, "Original must show this frame without a LUT")
         XCTAssertNotEqual(try XCTUnwrap(service.thumbnails["original_srgb_v1"]?.pngData()), first)
-        service.setDemoImage(input, beauty: BeautyParams(brighten: 0.5))
+        stack.beauty.brighten = 0.5
+        service.updateContext(recipe: recipe, stack: stack)
+        service.setDemoImage(input, recipe: recipe, stack: stack)
         service.setActive(false)
         try await Task.sleep(nanoseconds: 100_000_000)
         XCTAssertTrue(service.thumbnails.isEmpty, "An in-flight job cannot republish after suspension")
-        XCTAssertNil(service.recommendation)
+        XCTAssertNil(service.adjustment)
     }
+
+    func testDisabledAnalysisRejectsInFlightResult() async throws {
+        try await verifyLateResultRejected { service, _, _ in service.setAutoAdjustEnabled(false) }
+    }
+
+    func testBackgroundAnalysisRejectsInFlightResult() async throws {
+        try await verifyLateResultRejected { service, _, _ in service.setActive(false) }
+    }
+
+    func testChangedStackRejectsInFlightResult() async throws {
+        try await verifyLateResultRejected { service, recipe, stack in
+            var changed = stack
+            changed.tweaks["paji13.exposure"] = 0.7
+            service.updateContext(recipe: recipe, stack: changed)
+        }
+    }
+
+    private func verifyLateResultRejected(
+        transition: (ViewfinderServices, CameraRecipe, EditStack) -> Void
+    ) async throws {
+        let recipe = try XCTUnwrap(RecipeLibrary.load().first)
+        let stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength)
+        let entered = expectation(description: "analysis entered its independent queue")
+        let finished = expectation(description: "analysis computation returned")
+        let release = DispatchSemaphore(value: 0)
+        let pixel: [UInt8] = [18, 18, 18, 255]
+        let rgba = Array(repeating: pixel, count: 64 * 64).flatMap { $0 }
+        let statistics = try XCTUnwrap(EnvironmentStatistics.measure(rgba: rgba, width: 64, height: 64, rowBytes: 256))
+        let service = ViewfinderServices(recipes: [recipe]) { _, _, _, _ in
+            entered.fulfill()
+            guard release.wait(timeout: .now() + 5) == .success else { throw CancellationError() }
+            finished.fulfill()
+            return (statistics, statistics)
+        }
+        defer { service.setActive(false); release.signal() }
+        service.updateContext(recipe: recipe, stack: stack)
+        service.setActive(true)
+        let input = CIImage(color: CIColor(red: 0.07, green: 0.07, blue: 0.07))
+            .cropped(to: CGRect(x: 0, y: 0, width: 192, height: 144))
+        service.setDemoImage(input, recipe: recipe, stack: stack)
+        await fulfillment(of: [entered], timeout: 3)
+        transition(service, recipe, stack)
+        var latePublications = 0
+        // Even publishing nil would reveal that an obsolete completion reached the engine.
+        let subscription = service.$adjustment.dropFirst().sink { _ in latePublications += 1 }
+        release.signal()
+        await fulfillment(of: [finished], timeout: 3)
+        try await Task.sleep(nanoseconds: 150_000_000)
+        XCTAssertEqual(latePublications, 0)
+        XCTAssertNil(service.adjustment)
+        withExtendedLifetime(subscription) {}
+    }
+
+    func testEnvironmentFingerprintDoesNotChangeWithRecipeOrManualAdjustment() throws {
+        let recipes = try RecipeLibrary.load()
+        let original = try XCTUnwrap(recipes.first(where: \.isOriginal))
+        let styled = try XCTUnwrap(recipes.first(where: { !$0.isOriginal }))
+        let source = CIImage(color: CIColor(red: 0.22, green: 0.35, blue: 0.48))
+            .cropped(to: CGRect(x: 11, y: 7, width: 800, height: 600))
+        let analysis = EnvironmentAnalysis()
+        let first = try analysis.analyze(source: source, recipe: original,
+            stack: EditStack(recipeId: original.id, recipeStrength: 1))
+        let second = try analysis.analyze(source: source, recipe: styled,
+            stack: EditStack(recipeId: styled.id, recipeStrength: 1, tweaks: ["exposure": 0.8]))
+        XCTAssertEqual(first.environment, second.environment)
+        XCTAssertNotEqual(first.rendered, second.rendered)
+        XCTAssertThrowsError(try EnvironmentAnalysis.analyze(data: Data([0, 1, 2]), recipe: original,
+            stack: EditStack(recipeId: original.id)))
+    }
+
 }
 #endif

@@ -7,7 +7,7 @@ struct CameraScreen: View {
     @StateObject private var model: CaptureModel
     @StateObject private var services: ViewfinderServices
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("okmoment.viewfinderRecommendationsEnabled") private var recommendationsEnabled = true
+    @AppStorage("okmoment.autoAdjustEnabled") private var autoAdjustEnabled = true
     @State private var tab = 0
     @State private var showingBeauty = false
     @State private var showingInspiration = false
@@ -37,11 +37,11 @@ struct CameraScreen: View {
         .task {
             camera.onFrame = { [frames = model.frames, services] buffer in
                 frames.updateFrame(buffer)
-                if let frame = frames.snapshot() { services.submit(pixelBuffer: buffer, beauty: frame.stack.beauty) }
+                if let frame = frames.snapshot() { services.submit(pixelBuffer: buffer, recipe: frame.recipe, stack: frame.stack) }
             }
             camera.onFramesInvalidated = { [frames = model.frames] in frames.clear() }
-            services.selectRecipe(id: model.selectedRecipe.id)
-            services.setRecommendationsEnabled(recommendationsEnabled)
+            services.updateContext(recipe: model.selectedRecipe, stack: model.stack)
+            services.setAutoAdjustEnabled(autoAdjustEnabled)
             updateActivity()
             refreshDemo()
             await model.loadRecords()
@@ -52,9 +52,19 @@ struct CameraScreen: View {
             updateActivity()
             if tab == 1 { Task { await model.loadRecords() } }
         }
-        .onChange(of: model.selectedRecipe.id) { _, id in services.selectRecipe(id: id) }
-        .onChange(of: model.stack.beauty) { _, _ in refreshDemo() }
-        .onChange(of: recommendationsEnabled) { _, enabled in services.setRecommendationsEnabled(enabled) }
+        .onChange(of: model.stack) { _, _ in
+            services.updateContext(recipe: model.selectedRecipe, stack: model.stack)
+            refreshDemo()
+        }
+        .onChange(of: autoAdjustEnabled) { _, enabled in services.setAutoAdjustEnabled(enabled) }
+        .task(id: model.isDemo && tab == 0 && scenePhase == .active && autoAdjustEnabled) {
+            guard model.isDemo, tab == 0, scenePhase == .active, autoAdjustEnabled else { return }
+            // Re-measure the actual fixed demo image; never synthesize a suggestion.
+            while !Task.isCancelled {
+                refreshDemo()
+                do { try await Task.sleep(for: .milliseconds(700)) } catch { break }
+            }
+        }
         .sheet(isPresented: $showingBeauty) { beautySheet }
         .sheet(isPresented: $showingInspiration) {
             VStack(spacing: 16) {
@@ -79,7 +89,7 @@ struct CameraScreen: View {
             }.accessibilityLabel("灵感，即将开放")
             Menu {
                 Button("本卷", systemImage: "square.grid.2x2") { tab = 1 }
-                Toggle("取景推荐", isOn: $recommendationsEnabled)
+                Toggle("自动调整", isOn: $autoAdjustEnabled)
             } label: { Image(systemName: "line.3.horizontal").font(.system(size: 21)).frame(width: 36, height: 44) }
                 .accessibilityLabel("菜单")
         }.buttonStyle(.plain).padding(.horizontal, 20).frame(height: 56)
@@ -114,21 +124,7 @@ struct CameraScreen: View {
                 VStack {
                     if !camera.availableZoomOptions.isEmpty && !model.isDemo { zoomControls.padding(.top, 10) }
                     Spacer(minLength: 0)
-                    if let recommendation = services.recommendation {
-                        HStack(spacing: 8) {
-                            Button { acceptRecommendation(recommendation.recipeID) } label: {
-                                Label("\(recommendation.reason) · 推荐 \(model.recipes.first { $0.id == recommendation.recipeID }?.name ?? "")", systemImage: "sparkles").font(.system(size: 12, weight: .medium))
-                                    .lineLimit(1).padding(.leading, 12).padding(.vertical, 9)
-                            }
-                            Button { services.dismissRecommendation() } label: {
-                                Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).frame(width: 32, height: 34)
-                            }.accessibilityLabel("关闭本次场景推荐")
-                        }.foregroundStyle(.black).background(.white.opacity(0.9), in: Capsule())
-                            .padding(.horizontal, 20).padding(.bottom, 6)
-                            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
-                                if abs(value.translation.width) > 32 { services.dismissRecommendation() }
-                            }).transition(.opacity)
-                    }
+                    adjustmentPrompt
                     filmStrip.padding(.top, 18).padding(.bottom, 10)
                         .background(LinearGradient(colors: [.clear, .black.opacity(0.58)], startPoint: .top, endPoint: .bottom))
                 }
@@ -159,10 +155,7 @@ struct CameraScreen: View {
                                 else { Rectangle().fill(.white.opacity(0.12)) }
                             }.frame(height: 64).clipped().clipShape(RoundedRectangle(cornerRadius: 8))
                                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? .white : .white.opacity(0.15), lineWidth: selected ? 2 : 0.5))
-                            if services.recommendation?.recipeID == recipe.id {
-                                Image(systemName: "sparkle").font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(.black).padding(4).background(.white, in: Circle()).padding(4)
-                            }
+
                         }
                         Text(recipe.name).font(.system(size: 11, weight: selected ? .semibold : .regular)).lineLimit(1)
                         Circle().fill(selected ? .white : .clear).frame(width: 4, height: 4)
@@ -297,7 +290,7 @@ struct CameraScreen: View {
         refreshDemo()
     }
     private func refreshDemo() {
-        if model.isDemo, let image = CIImage(data: SampleScene.data()) { services.setDemoImage(image, beauty: model.stack.beauty) }
+        if model.isDemo, let image = CIImage(data: SampleScene.data()) { services.setDemoImage(image, recipe: model.selectedRecipe, stack: model.stack) }
     }
     private func updateActivity() {
         let active = tab == 0 && scenePhase == .active
@@ -308,7 +301,46 @@ struct CameraScreen: View {
         if active && !model.isDemo { camera.start() }
         else { camera.stop(); model.frames.clear() }
     }
-    private func acceptRecommendation(_ id: String) {
-        if let recipe = model.recipes.first(where: { $0.id == id }) { model.select(recipe) }
+    private var adjustmentPrompt: some View {
+        VStack(spacing: 4) {
+            if let proposal = services.adjustment, autoAdjustEnabled {
+                VStack(spacing: 5) {
+                    HStack(spacing: 8) {
+                        Text("\(proposal.delta.reason) · 已准备调整")
+                            .font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
+                        Spacer(minLength: 0)
+                        Button("应用") {
+                            if model.applyAutoAdjustment(proposal) { services.appliedAdjustment() }
+                        }.font(.system(size: 12, weight: .semibold)).frame(minHeight: 36)
+                            .disabled(model.busy || !proposal.delta.hasMeaningfulChange(to: model.stack))
+                            .accessibilityLabel("应用十三项建议")
+                        Button { services.dismissAdjustment() } label: {
+                            Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
+                                .frame(width: 32, height: 36)
+                        }.accessibilityLabel("不用本次调整")
+                    }
+                    if let candidate = proposal.recipeSuggestion {
+                        Button {
+                            if model.applyAutoAdjustment(proposal, includeRecipe: true) { services.appliedAdjustment() }
+                        } label: {
+                            Text("\(candidate.recipe.name) · 配方一起应用")
+                                .font(.system(size: 12, weight: .medium)).frame(minHeight: 34)
+                        }.disabled(model.busy)
+                    }
+                }.padding(.leading, 12).padding(.trailing, 4)
+                    .foregroundStyle(.black).background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 18))
+                    .padding(.horizontal, 20).padding(.bottom, 6)
+                    .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                        if abs(value.translation.width) > 32 { services.dismissAdjustment() }
+                    })
+            }
+            if model.adjustmentUndo != nil {
+                Button { _ = model.undoAutoAdjustment() } label: {
+                    Label("撤销本次调整", systemImage: "arrow.uturn.backward")
+                        .font(.system(size: 12, weight: .medium)).padding(.horizontal, 14).frame(minHeight: 36)
+                }.foregroundStyle(.black).background(.white.opacity(0.9), in: Capsule())
+                    .disabled(model.busy).padding(.bottom, 6)
+            }
+        }.buttonStyle(.plain)
     }
 }

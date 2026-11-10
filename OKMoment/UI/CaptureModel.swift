@@ -12,6 +12,7 @@ final class CaptureModel: ObservableObject {
     @Published private(set) var records: [CaptureRecord] = []
     @Published private(set) var busy = false
     @Published private(set) var exportingRecordID: UUID?
+    @Published private(set) var adjustmentUndo: AutoAdjustmentTransaction?
     @Published private(set) var lastImage: UIImage?
     @Published private(set) var demoImage: UIImage?
     @Published var reviewing: CaptureRecord?
@@ -23,20 +24,20 @@ final class CaptureModel: ObservableObject {
     private var pendingExports: [CaptureRecord] = []
     private var exportTask: Task<Void, Never>?
 
-    init() {
+    init(preferences suppliedPreferences: PreferenceStore? = nil, captureStore: CaptureStore? = nil) {
         var loadError: String?
         let loaded: [CameraRecipe]
         do { loaded = try RecipeLibrary.load() }
         catch { loaded = []; loadError = error.localizedDescription }
         recipes = loaded
-        let preferences = PreferenceStore()
+        let preferences = suppliedPreferences ?? PreferenceStore()
         self.preferences = preferences
         let initial = loaded.first(where: { $0.id == preferences.lastRecipeID })
             ?? loaded.first(where: { $0.id == "colorstyle_20261108_ricoh_neg" }) ?? loaded.first ?? .neutral
         selectedRecipe = initial
         stack = EditStack(recipeId: initial.id, recipeStrength: initial.defaultStrength,
                           beauty: preferences.beauty ?? .zero)
-        do { store = try CaptureStore() }
+        do { store = try captureStore ?? CaptureStore() }
         catch { store = nil; loadError = error.localizedDescription }
         errorMessage = loadError ?? preferences.errorMessage
         updateFrames()
@@ -44,6 +45,7 @@ final class CaptureModel: ObservableObject {
 
     func select(_ recipe: CameraRecipe) {
         guard !busy else { return }
+        adjustmentUndo = nil
         let aspect = stack.tweaks["cropAspect"]
         selectedRecipe = recipe
         stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: stack.beauty)
@@ -54,6 +56,7 @@ final class CaptureModel: ObservableObject {
     }
 
     func applyPreferences() {
+        adjustmentUndo = nil
         let recipe = recipes.first(where: { $0.id == preferences.lastRecipeID })
             ?? recipes.first(where: { $0.id == "colorstyle_20261108_ricoh_neg" }) ?? recipes.first ?? .neutral
         if recipe.id != selectedRecipe.id {
@@ -72,6 +75,7 @@ final class CaptureModel: ObservableObject {
     func setStrength(_ value: Float) {
         guard !busy, value.isFinite else { return }
         stack.recipeStrength = min(1, max(0, value))
+        if let adjustmentUndo, adjustmentUndo.undo(from: stack) == nil { self.adjustmentUndo = nil }
         updateFrames()
     }
 
@@ -93,12 +97,14 @@ final class CaptureModel: ObservableObject {
 
     func setPajiAdjustment(_ field: PajiAdjustment, _ value: Float) {
         guard !busy, value.isFinite else { return }
+        adjustmentUndo = nil
         stack.tweaks["paji13." + field.rawValue] = min(1, max(0, value))
         updateFrames()
     }
 
     func resetPajiAdjustments() {
         guard !busy else { return }
+        adjustmentUndo = nil
         var updated = stack
         // Absence is the pipeline's neutral default. Commit all 13 changes once,
         // preserving cropAspect, style tweaks, strength, and personal beauty.
@@ -107,6 +113,49 @@ final class CaptureModel: ObservableObject {
         }
         stack = updated
         updateFrames()
+    }
+
+    /// A proposal is inert until this explicit UI action. Reject a stale baseline
+    /// instead of applying an estimate over manual adjustments made afterward.
+    @discardableResult
+    func applyAutoAdjustment(_ proposal: AutoAdjustmentProposal, includeRecipe: Bool = false) -> Bool {
+        guard !busy, stack == proposal.baseStack else { return false }
+        let suggested = includeRecipe ? proposal.recipeSuggestion : nil
+        if includeRecipe && suggested == nil { return false }
+        if let recipe = suggested?.recipe, !recipes.contains(recipe) { return false }
+        guard let transaction = AutoAdjustmentTransaction(delta: suggested?.delta ?? proposal.delta,
+                stack: stack, recipe: suggested?.recipe) else { return false }
+        if let recipe = suggested?.recipe {
+            selectedRecipe = recipe
+            preferences.lastRecipeID = recipe.id
+            if let error = preferences.errorMessage { errorMessage = error }
+        }
+        adjustmentUndo = transaction
+        stack = transaction.after
+        status = "已应用调整"
+        updateFrames()
+        return true
+    }
+
+    @discardableResult
+    func undoAutoAdjustment() -> Bool {
+        guard !busy, let transaction = adjustmentUndo,
+              let restored = transaction.undo(from: stack),
+              let recipe = recipes.first(where: { $0.id == restored.recipeId }) else { return false }
+        if selectedRecipe.id != recipe.id {
+            selectedRecipe = recipe
+            preferences.lastRecipeID = recipe.id
+            if let error = preferences.errorMessage { errorMessage = error }
+        }
+        stack = restored
+        adjustmentUndo = nil
+        status = "已撤销调整"
+        updateFrames()
+        return true
+    }
+
+    func canMutateRecord(_ id: UUID) -> Bool {
+        exportingRecordID != id && !pendingExports.contains(where: { $0.id == id })
     }
 
     func setAspect(_ size: CGSize) {
