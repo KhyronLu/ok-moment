@@ -144,26 +144,25 @@ struct CameraScreen: View {
     }
 
     private var filmStrip: some View {
-        HStack(alignment: .top, spacing: 8) {
-            ForEach(model.recipes) { recipe in
-                let selected = recipe.id == model.selectedRecipe.id
-                Button { model.select(recipe) } label: {
-                    VStack(spacing: 5) {
-                        ZStack(alignment: .topTrailing) {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(model.recipes) { recipe in
+                    let selected = recipe.id == model.selectedRecipe.id
+                    Button { model.select(recipe) } label: {
+                        VStack(spacing: 5) {
                             Group {
                                 if let image = services.thumbnails[recipe.id] { Image(uiImage: image).resizable().scaledToFill() }
                                 else { Rectangle().fill(.white.opacity(0.12)) }
                             }.frame(height: 64).clipped().clipShape(RoundedRectangle(cornerRadius: 8))
                                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? .white : .white.opacity(0.15), lineWidth: selected ? 2 : 0.5))
-
-                        }
-                        Text(recipe.name).font(.system(size: 11, weight: selected ? .semibold : .regular)).lineLimit(1)
-                        Circle().fill(selected ? .white : .clear).frame(width: 4, height: 4)
-                    }.frame(maxWidth: .infinity)
-                }.buttonStyle(.plain).accessibilityLabel("\(recipe.name)配方")
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }.padding(.horizontal, 16).disabled(model.busy)
+                            Text(recipe.name).font(.system(size: 11, weight: selected ? .semibold : .regular)).lineLimit(1)
+                            Circle().fill(selected ? .white : .clear).frame(width: 4, height: 4)
+                        }.frame(width: max(76, min(112, (previewSize.width - 64) / 5)))
+                    }.buttonStyle(.plain).accessibilityLabel("\(recipe.name)配方")
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }.padding(.horizontal, 16)
+        }.disabled(model.busy)
     }
 
     private var shutterRow: some View {
@@ -240,7 +239,12 @@ struct CameraScreen: View {
                     Text("仅保存偏好，当前不改变脸型。").font(.caption).foregroundStyle(.secondary)
                 }.font(.subheadline)
             }.padding(24)
-        }.presentationDetents([.height(460), .large]).preferredColorScheme(.dark).tint(.white)
+        }.presentationDetents([.height(460), .large])
+            // Keep the live image undimmed while judging color/strength. The
+            // standard modal backdrop otherwise changes its apparent tones.
+            .presentationBackgroundInteraction(.enabled(upThrough: .large))
+            .presentationBackground(.black)
+            .preferredColorScheme(.dark).tint(.white)
     }
     private func liveTweak(_ key: String) -> Binding<Float> {
         Binding(get: { model.stack.tweaks[key, default: 0] }, set: { model.setTweak(key, $0) })

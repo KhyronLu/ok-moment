@@ -13,6 +13,11 @@ enum RecipeLibrary {
         for recipe in recipes where ColorStyleLUTCache.handles(recipe.lutName) {
             _ = try cache.load(name: recipe.lutName!)
         }
+        if recipes.contains(where: { PersonalRecipeRenderer.handles($0.lutName) }) {
+            // Compile immutable spatial kernels once; actual frame dimensions
+            // and quality are validated at render time, never with a fake size.
+            try PersonalRecipeRenderer.prewarm()
+        }
         return recipes
     }
     static func decode(_ data: Data) throws -> [CameraRecipe] {

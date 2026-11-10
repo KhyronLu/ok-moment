@@ -7,10 +7,13 @@ import Combine
 
 @MainActor
 final class ViewfinderServicesTests: XCTestCase {
-    func testDemoProducesOriginalAndFourSameFrameLooksWithoutAutomaticallyEditingStack() async throws {
+    func testDemoProducesOriginalAndSevenSameFrameLooksWithoutAutomaticallyEditingStack() async throws {
         let recipes = try RecipeLibrary.load()
         XCTAssertEqual(Set(recipes.map(\.id)), Set([
             "original_srgb_v1",
+            "colorstyle_20261110_recipes_trial1_fuji_nc_recipe",
+            "colorstyle_20261110_recipes_trial1_ricoh_neg_recipe",
+            "colorstyle_20261110_recipes_trial1_ricoh_posi_recipe",
             "colorstyle_20261108_fuji_nc", "colorstyle_20261108_fuji_cc",
             "colorstyle_20261108_ricoh_neg", "colorstyle_20261108_ricoh_posi"
         ]))
@@ -28,7 +31,7 @@ final class ViewfinderServicesTests: XCTestCase {
             try await Task.sleep(nanoseconds: 25_000_000)
         }
         XCTAssertEqual(Set(service.thumbnails.keys), Set(recipes.map(\.id)))
-        XCTAssertEqual(service.thumbnails.count, 5)
+        XCTAssertEqual(service.thumbnails.count, 8)
         XCTAssertNil(service.adjustment)
         for image in service.thumbnails.values {
             let cg = try XCTUnwrap(image.cgImage)

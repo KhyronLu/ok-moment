@@ -16,6 +16,54 @@
     }
   },
   {
+    "id": "colorstyle_20261110_recipes_trial1_fuji_nc_recipe",
+    "name": "我的富士 NC",
+    "lutName": "colorstyle_20261110_recipes_trial1_fuji_nc_recipe.rgba32f",
+    "grain": 0,
+    "fade": 0,
+    "contrast": 0,
+    "warmth": 0,
+    "vignette": 0,
+    "defaultStrength": 1,
+    "beauty": {
+      "smooth": 0,
+      "slimFace": 0,
+      "brighten": 0
+    }
+  },
+  {
+    "id": "colorstyle_20261110_recipes_trial1_ricoh_neg_recipe",
+    "name": "我的理光负片",
+    "lutName": "colorstyle_20261110_recipes_trial1_ricoh_neg_recipe.rgba32f",
+    "grain": 0,
+    "fade": 0,
+    "contrast": 0,
+    "warmth": 0,
+    "vignette": 0,
+    "defaultStrength": 1,
+    "beauty": {
+      "smooth": 0,
+      "slimFace": 0,
+      "brighten": 0
+    }
+  },
+  {
+    "id": "colorstyle_20261110_recipes_trial1_ricoh_posi_recipe",
+    "name": "我的理光正片",
+    "lutName": "colorstyle_20261110_recipes_trial1_ricoh_posi_recipe.rgba32f",
+    "grain": 0,
+    "fade": 0,
+    "contrast": 0,
+    "warmth": 0,
+    "vignette": 0,
+    "defaultStrength": 1,
+    "beauty": {
+      "smooth": 0,
+      "slimFace": 0,
+      "brighten": 0
+    }
+  },
+  {
     "id": "colorstyle_20261108_fuji_nc",
     "name": "富士 NC",
     "lutName": "colorstyle_20261108_fuji_nc.rgba32f",

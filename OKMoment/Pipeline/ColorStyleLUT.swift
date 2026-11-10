@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 import Metal
 
-/// The 2026-11-08 display-sRGB handoff. Versioned names are part of saved recipes:
+/// Versioned display-sRGB handoffs. Names are part of saved recipes:
 /// never overwrite these assets when a future color model is delivered.
 final class ColorStyleLUTCache {
     struct Manifest: Decodable {
@@ -29,7 +29,13 @@ final class ColorStyleLUTCache {
     }
 
     static func handles(_ name: String?) -> Bool {
-        name?.hasPrefix("colorstyle_20261108_") == true
+        name.flatMap(manifestName(for:)) != nil
+    }
+
+    private static func manifestName(for name: String) -> String? {
+        if name.hasPrefix("colorstyle_20261108_") { return "colorstyle_20261108" }
+        if name.hasPrefix("colorstyle_20261110_recipes_trial1_") { return "colorstyle_20261110_recipes_trial1" }
+        return nil
     }
 
     private let bundle: Bundle
@@ -44,7 +50,8 @@ final class ColorStyleLUTCache {
         defer { lock.unlock() }
         if let image = cached[name] { return image }
         guard let device = ColorStyleProcessor.device, ColorStyleProcessor.pipeline != nil,
-              let manifestURL = bundle.url(forResource: "colorstyle_20261108", withExtension: "json") else {
+              let manifestName = Self.manifestName(for: name),
+              let manifestURL = bundle.url(forResource: manifestName, withExtension: "json") else {
             throw RecipeError.invalid("滤镜渲染器或资源缺失")
         }
         let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: manifestURL))

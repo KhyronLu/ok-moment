@@ -43,16 +43,32 @@ final class ImagePipeline: @unchecked Sendable {
                         colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
     }
 
-    func process(_ source: CIImage, recipe: CameraRecipe, stack: EditStack) -> CIImage {
+    func process(_ source: CIImage, recipe: CameraRecipe, stack: EditStack,
+                 quality: PersonalRecipeRenderer.Quality = .preview) -> CIImage {
         var original = source
         if let aspect = stack.tweaks["cropAspect"], aspect.isFinite, aspect > 0 {
             original = centerCrop(original, aspect: CGFloat(aspect))
+        }
+        // Display-only budget for the multi-pass personal looks. Full export never
+        // takes this path; it keeps the captured pixels and the package's full coefficients.
+        if quality == .preview, PersonalRecipeRenderer.handles(recipe.lutName) {
+            let scale = min(1, 1280 / max(original.extent.width, original.extent.height))
+            if scale < 1 { original = original.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) }
         }
         let extent = original.extent
         var result = original
         // “Original” bypasses recipe styling only. Personal beauty, crop and
         // deliberate manual adjustments remain independent below.
-        if !recipe.isOriginal {
+        if let name = recipe.lutName, PersonalRecipeRenderer.handles(name) {
+            // New version owns quantization, spatial effects and the whole-look
+            // intensity. Never stack the old default LUT or a second intensity blend.
+            do {
+                result = try PersonalRecipeRenderer.apply(to: original, name: name,
+                    strength: stack.recipeStrength, quality: quality)
+            } catch {
+                result = PajiColor13Renderer.failedImage(extent: extent, error: error)
+            }
+        } else if !recipe.isOriginal {
             var styled = original
             if let name = recipe.lutName, ColorStyleLUTCache.handles(name) {
                 // RecipeLibrary preflights all shipped styles before exposing the picker.
@@ -119,8 +135,9 @@ final class ImagePipeline: @unchecked Sendable {
     func jpegData(source: Data, recipe: CameraRecipe, stack: EditStack) throws -> Data {
         try validateSavedStyle(recipe)
         let image = try decoded(source, preserveProfile: recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName))
+        try validatePersonalRecipe(image, recipe: recipe, stack: stack, quality: .full)
         try validateColor13(image, stack: stack)
-        let output = process(image, recipe: recipe, stack: stack)
+        let output = process(image, recipe: recipe, stack: stack, quality: .full)
         guard let data = context.jpegRepresentation(of: output, colorSpace: colorSpace,
             options: [CIImageRepresentationOption(rawValue:
                 kCGImageDestinationLossyCompressionQuality as String): 0.94]) else {
@@ -134,8 +151,9 @@ final class ImagePipeline: @unchecked Sendable {
         if format == .jpeg { return try jpegData(source: source, recipe: recipe, stack: stack) }
         try validateSavedStyle(recipe)
         let image = try decoded(source, preserveProfile: recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName))
+        try validatePersonalRecipe(image, recipe: recipe, stack: stack, quality: .full)
         try validateColor13(image, stack: stack)
-        let output = process(image, recipe: recipe, stack: stack)
+        let output = process(image, recipe: recipe, stack: stack, quality: .full)
         guard let data = context.heifRepresentation(of: output, format: .RGBA8, colorSpace: colorSpace,
             options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.94]) else {
             throw PipelineError.heifUnavailable
@@ -181,6 +199,7 @@ final class ImagePipeline: @unchecked Sendable {
         var image = try decoded(source, preserveProfile: recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName))
         let scale = min(1, max(1, maxDimension) / max(image.extent.width, image.extent.height))
         if scale < 1 { image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) }
+        try validatePersonalRecipe(image, recipe: recipe, stack: stack, quality: .preview)
         try validateColor13(image, stack: stack)
         let output = process(image, recipe: recipe, stack: stack)
         guard let cgImage = context.createCGImage(output, from: output.extent,
@@ -190,6 +209,13 @@ final class ImagePipeline: @unchecked Sendable {
         return UIImage(cgImage: cgImage)
     }
     #endif
+
+    private func validatePersonalRecipe(_ image: CIImage, recipe: CameraRecipe, stack: EditStack,
+                                        quality: PersonalRecipeRenderer.Quality) throws {
+        guard let name = recipe.lutName, PersonalRecipeRenderer.handles(name), stack.recipeStrength > 0 else { return }
+        let input = stack.tweaks["cropAspect"].flatMap { $0.isFinite && $0 > 0 ? centerCrop(image, aspect: CGFloat($0)) : nil } ?? image
+        try PersonalRecipeRenderer.preflight(name: name, size: input.extent.size, quality: quality)
+    }
 
     private func validateColor13(_ image: CIImage, stack: EditStack) throws {
         guard stack.tweaks.keys.contains(where: { $0.hasPrefix("paji13.") }) else { return }

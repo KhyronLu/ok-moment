@@ -138,3 +138,12 @@ description: >
 ### BUG-005 关闭：系统角connection滤镜版真机通过（2026-11-08）
 
 提交70a8b7e安装后，用户在本次滤镜版验收问题下明确回复“预览、回看、相册都正常”。按只Portrait、后置、当前取景屏范围关闭本次方向bug。系统角只作用于connection、CI/Metal零旋转及一次EXIF解码获得此次实测支持；不声称已覆盖横屏、所有内外屏状态、后台恢复、fps或发热。原四方向失败记录保留作为历史，不能用于恢复旧特例。
+
+
+## BUG-008：强度面板使取景发灰（已关闭）
+
+- **日期**：2026-11-10
+- **现象**：个人配方上机后，用户确认可见，但点开调强度面板时画面变浅/灰、难判断。
+- **根因**：SwiftUI标准sheet在可见取景上叠系统dimming层，且默认面板材质透出模糊图像。参数未改也会改变观看亮度；不是LUT/13项或方向问题。
+- **修复**：CameraScreen.beautySheet加presentationBackgroundInteraction(.enabled(upThrough:.large))，面板背景纯黑；不改stack、图像算法和原本布局。系统API依据：[Apple WWDC23 Inspectors in SwiftUI](https://developer.apple.com/videos/play/wwdc2023/10161/)。
+- **证据**：同模拟器固定样片/同我的理光正片/强度1，打开面板与关闭面板的900×450可见取景区域逐分量比较，旧面板平均差105.93/max122，新面板平均0/max0；脚本/tmp/okmoment-compare-panel.swift，截图docs/ui-mock/personal-recipes-20261110/04-undimmed-strength.png。构建与严格签名成功、18Pro/Duo更新并正常启动；用户回复“现在清楚了，打开面板不变灰”，按该问题关闭。

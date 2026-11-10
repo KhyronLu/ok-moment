@@ -108,6 +108,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
             ?? CIContext(options: options)
     }()
     private lazy var analyzer = EnvironmentAnalysis()
+    private lazy var candidateAnalyzer = EnvironmentAnalysis(maximumDimension: 96)
     private let analysis: EnvironmentAnalysis.Operation?
     private var currentRecipe: CameraRecipe?
     private var currentStack: EditStack?
@@ -131,6 +132,9 @@ private final class ViewfinderWorker: @unchecked Sendable {
     private var recognitions = 0
     private var metrics = ViewfinderMetrics()
     private var budget = ViewfinderBudget()
+    private var thumbnailRate: Double {
+        budget.thumbnailFPS * (recipes.contains { PersonalRecipeRenderer.handles($0.lutName) } ? 0.4 : 1)
+    }
 
     init(recipes: [CameraRecipe], analysis: EnvironmentAnalysis.Operation?) {
         self.recipes = recipes
@@ -186,7 +190,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         metrics.recognitionHz = Double(recognitions) / elapsed
         metrics.previewSlow = metrics.previewFPS < 24
         budget.record(previewFPS: metrics.previewFPS)
-        metrics.thumbnailTargetFPS = budget.thumbnailFPS
+        metrics.thumbnailTargetFPS = thumbnailRate
         metrics.thumbnailDimension = budget.thumbnailDimension
         metrics.recognitionTargetHz = autoAdjustEnabled ? budget.recognitionHz : 0
         let snapshot = metrics, token = generation
@@ -217,7 +221,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         guard active, currentRecipe == recipe, currentStack == stack else { lock.unlock(); return }
         let token = generation, crop = aspect, dimension = budget.thumbnailDimension
         var doThumbnails = false, doAnalysis = false
-        if demo || thumbnailCadence.consumeIfDue(at: now, rate: budget.thumbnailFPS) {
+        if demo || thumbnailCadence.consumeIfDue(at: now, rate: thumbnailRate) {
             if thumbnailInFlight {
                 metrics.droppedThumbnailFrames += 1
                 if demo { pendingDemo = (source, recipe, stack) }
@@ -310,7 +314,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
                result.environment.distance(to: cachedRecipe.environment) <= 0.045 {
                 suggestion = cachedRecipe.suggestion
             } else { cachedRecipe = nil }
-            if analysis == nil, ProcessInfo.processInfo.systemUptime - started < 0.08,
+            if analysis == nil, ProcessInfo.processInfo.systemUptime - started < 0.6,
                result.rendered.sampleCount >= 4_096,
                result.rendered.p95 - result.rendered.p05 >= 0.08,
                reserveRecipeAnalysis(at: started, token: token) {
@@ -345,7 +349,9 @@ private final class ViewfinderWorker: @unchecked Sendable {
     private func evaluateRecipes(_ source: CIImage, legacySource: CIImage,
                                  current: EnvironmentAnalysis.Measurements,
                                  recipe: CameraRecipe, stack: EditStack, token: UInt64) -> AutoRecipeSuggestion? {
-        let currentCost = AutoAdjustmentEstimator.correctionCost(current.rendered)
+        guard let baseline = try? candidateAnalyzer.analyze(source: source, legacySource: legacySource,
+                recipe: recipe, stack: stack) else { return nil }
+        let currentCost = AutoAdjustmentEstimator.correctionCost(baseline.rendered)
         // A chosen look may intentionally be warm/dark/contrasty. Do not suggest
         // neutralizing it when the unstyled environment itself has no clear defect.
         guard currentCost >= 0.04,
@@ -353,11 +359,11 @@ private final class ViewfinderWorker: @unchecked Sendable {
         var candidates: [(CameraRecipe, EnvironmentStatistics, Float)] = []
         let started = ProcessInfo.processInfo.systemUptime
         for candidate in recipes where !candidate.isOriginal && ColorStyleLUTCache.handles(candidate.lutName) {
-            guard acceptsAnalysis(token), ProcessInfo.processInfo.systemUptime - started < 0.24 else { return nil }
+            guard acceptsAnalysis(token), ProcessInfo.processInfo.systemUptime - started < 0.6 else { return nil }
             var candidateStack = stack
             candidateStack.recipeId = candidate.id
             candidateStack.recipeStrength = candidate.defaultStrength
-            guard let measured = try? analyzer.analyze(source: source, legacySource: legacySource,
+            guard let measured = try? candidateAnalyzer.analyze(source: source, legacySource: legacySource,
                     recipe: candidate, stack: candidateStack) else { return nil }
             candidates.append((candidate, measured.rendered, AutoAdjustmentEstimator.correctionCost(measured.rendered)))
         }

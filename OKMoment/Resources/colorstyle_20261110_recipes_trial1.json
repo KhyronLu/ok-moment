@@ -1,0 +1,118 @@
+{
+  "schema": "iphone-display-look-1",
+  "version": "2026.11.10-recipes-trial.1",
+  "input": "display_sRGB_encoded_0_1",
+  "output": "display_sRGB_encoded_0_1",
+  "order": "red_fastest_rgba_float32_le",
+  "interpolation": "tetrahedral",
+  "dimension": 65,
+  "release": "outputs/style_release/srgb_input_v2_20261021_provisional",
+  "status": "Engineering trial: standard-rendering inverse bridge + current recipe color + separate spatial effects; not camera-equivalent",
+  "iphone_applicability": "approximate_display_look_not_camera_reproduction",
+  "styles": [
+    {
+      "id": "fuji_nc_recipe",
+      "dimension": 65,
+      "file": "colorstyle_20261110_recipes_trial1_fuji_nc_recipe.rgba32f",
+      "sha256": "ad5e771cc0cb1ebc3f2a6ec7ae638431125644d25b24058433831222b9c60b78",
+      "source_cube": "Reference/OriginalLUTs/fuji_nc_recipe/fuji_nc_recipe_65.cube",
+      "source_sha256": "a186585897773d8e319334b4f71220c9b51bf1cfac856f512e9cfe783e5f9491",
+      "contract": {
+        "schema": "srgb-look-cube-1",
+        "model_id": "fuji_nc_recipe",
+        "version": "2026.11.10-recipes-trial.1",
+        "size": 65,
+        "input": "display_sRGB_encoded_0_1",
+        "output": "display_sRGB_encoded_0_1",
+        "reference_rendering": "fuji_provia",
+        "other_sources": "approximate; SDR display adaptation via numerical standard-rendering inverse",
+        "spatial_effects": "not in CUBE; included separately in ColorStyleKit"
+      },
+      "recipe": {
+        "highlight": -2,
+        "shadow": -2,
+        "color": 1,
+        "chrome": "weak",
+        "blue": "weak",
+        "wb_red": -2,
+        "wb_blue": 2,
+        "dr": 100
+      },
+      "spatial": {
+        "shading": 0,
+        "sharpness": "Normal",
+        "clarity": 0
+      }
+    },
+    {
+      "id": "ricoh_neg_recipe",
+      "dimension": 65,
+      "file": "colorstyle_20261110_recipes_trial1_ricoh_neg_recipe.rgba32f",
+      "sha256": "00d5d664b3b47feffb1b3c12ab755c4eab384ed4228b21393b5b02ef2f3defac",
+      "source_cube": "Reference/OriginalLUTs/ricoh_neg_recipe/ricoh_neg_recipe_65.cube",
+      "source_sha256": "7dfd9b9a4e6ccd825110d64e700879e8b6d458b559c71a1de934afd3075cc184",
+      "contract": {
+        "schema": "srgb-look-cube-1",
+        "model_id": "ricoh_neg_recipe",
+        "version": "2026.11.10-recipes-trial.1",
+        "size": 65,
+        "input": "display_sRGB_encoded_0_1",
+        "output": "display_sRGB_encoded_0_1",
+        "reference_rendering": "ricoh_std",
+        "other_sources": "approximate; SDR display adaptation via numerical standard-rendering inverse",
+        "spatial_effects": "not in CUBE; included separately in ColorStyleKit"
+      },
+      "recipe": {
+        "saturation": 2,
+        "hue": 0,
+        "key": 0,
+        "contrast": 3,
+        "highlight": -2,
+        "shadow": -1,
+        "sharpness": 1,
+        "shading": 0,
+        "clarity": 1
+      },
+      "spatial": {
+        "shading": 0,
+        "sharpness": 1,
+        "clarity": 1
+      }
+    },
+    {
+      "id": "ricoh_posi_recipe",
+      "dimension": 65,
+      "file": "colorstyle_20261110_recipes_trial1_ricoh_posi_recipe.rgba32f",
+      "sha256": "b042855de23d06c55d196ae402d0073acc1d194f4461edaec27aaf20ed4853cd",
+      "source_cube": "Reference/OriginalLUTs/ricoh_posi_recipe/ricoh_posi_recipe_65.cube",
+      "source_sha256": "b7f4a968f1c0a1d8f90589115af3ae9ca1f41329f734ca50dbcc29c5e76b6acc",
+      "contract": {
+        "schema": "srgb-look-cube-1",
+        "model_id": "ricoh_posi_recipe",
+        "version": "2026.11.10-recipes-trial.1",
+        "size": 65,
+        "input": "display_sRGB_encoded_0_1",
+        "output": "display_sRGB_encoded_0_1",
+        "reference_rendering": "ricoh_std",
+        "other_sources": "approximate; SDR display adaptation via numerical standard-rendering inverse",
+        "spatial_effects": "not in CUBE; included separately in ColorStyleKit"
+      },
+      "recipe": {
+        "saturation": 1,
+        "hue": 1,
+        "key": 2,
+        "contrast": 2,
+        "highlight": -2,
+        "shadow": 2,
+        "sharpness": 1,
+        "shading": 2,
+        "clarity": 1
+      },
+      "spatial": {
+        "shading": 2,
+        "sharpness": 1,
+        "clarity": 1
+      }
+    }
+  ]
+}

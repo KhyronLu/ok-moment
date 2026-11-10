@@ -8,7 +8,11 @@ final class EnvironmentAnalysis {
     typealias Measurements = (rendered: EnvironmentStatistics, environment: EnvironmentStatistics)
     typealias Operation = (CIImage, CIImage, CameraRecipe, EditStack) throws -> Measurements
     static let maximumDimension = 192
+    private let analysisDimension: Int
     private let pipeline = ImagePipeline()
+    init(maximumDimension: Int = 192) {
+        analysisDimension = max(32, min(Self.maximumDimension, maximumDimension))
+    }
     private lazy var context: CIContext = {
         let options: [CIContextOption: Any] = [.cacheIntermediates: false, .priorityRequestLow: true,
             .workingColorSpace: pipeline.colorSpace, .outputColorSpace: pipeline.colorSpace]
@@ -65,7 +69,7 @@ final class EnvironmentAnalysis {
             source = source.cropped(to: CGRect(x: extent.midX - size.width / 2,
                 y: extent.midY - size.height / 2, width: size.width, height: size.height))
         }
-        let e = source.extent, dimension = CGFloat(Self.maximumDimension)
+        let e = source.extent, dimension = CGFloat(analysisDimension)
         let scale = min(1, dimension / max(e.width, e.height))
         let bounds = CGRect(x: 0, y: 0, width: max(1, floor(e.width * scale)), height: max(1, floor(e.height * scale)))
         return source.transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))

@@ -2,16 +2,17 @@ import XCTest
 @testable import OKMoment
 
 final class RecipeLibraryTests: XCTestCase {
-    func testHomePrependsOriginalToTheFourUnchangedColorStyleRecipes() throws {
+    func testHomeAddsVersionedPersonalRecipesAndKeepsOriginalFourUnchanged() throws {
         let recipes = try RecipeLibrary.load(bundle: ColorStyleLUTCache.resourceBundle)
-        let names = ["原图", "富士 NC", "富士 CC", "理光负片", "理光正片"]
+        let names = ["原图", "我的富士 NC", "我的理光负片", "我的理光正片", "富士 NC", "富士 CC", "理光负片", "理光正片"]
+        let personalIDs = ["fuji_nc_recipe", "ricoh_neg_recipe", "ricoh_posi_recipe"].map { "colorstyle_20261110_recipes_trial1_" + $0 }
         let ids = ["fuji_nc", "fuji_cc", "ricoh_neg", "ricoh_posi"].map { "colorstyle_20261108_" + $0 }
-        XCTAssertEqual(recipes.map(\.id), ["original_srgb_v1"] + ids)
+        XCTAssertEqual(recipes.map(\.id), ["original_srgb_v1"] + personalIDs + ids)
         XCTAssertEqual(recipes.map(\.name), names)
         let original = try XCTUnwrap(recipes.first)
         XCTAssertNil(original.lutName, "Original is the no-LUT option, not a fifth color filter")
         XCTAssertFalse(ColorStyleLUTCache.handles(original.lutName))
-        XCTAssertEqual(recipes.filter { $0.lutName != nil }.count, 4)
+        XCTAssertEqual(recipes.filter { $0.lutName != nil }.count, 7)
         for recipe in recipes.dropFirst() {
             XCTAssertEqual(recipe.lutName, recipe.id + ".rgba32f")
         }
