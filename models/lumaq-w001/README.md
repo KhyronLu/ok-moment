@@ -15,3 +15,5 @@
 `OKMoment/Resources/Models/LumaQDetectRawV1.mlpackage` 是同一 Detect w001 的 FP32 三原始头转换，尚未接到相机或成片。转换源提交、权重摘要与操作见 `scripts/convert_face_detect_coreml.py`；包内 `model.mlmodel` SHA-256 为 `691a63f5ead91deecc35f3f2bcff86e749e2ee5596afd92fe6688f819a557b21`，`weights/weight.bin` 为 `27e4def5b77a0214589d1af4a4883460288cf3083729e499d9b59556b0069452`。实图张量对照及预处理误差范围见 `docs/handoff/handoff-2026-11-14-face-runtime-foundation.md`。
 
 `OKMoment/Resources/Models/LumaQTouliangV1.mlpackage` 是既有双边仿射 w001 FP32 Core ML 测速转换包，尚未接到相机或成片。模型、权重哈希和三份真实张量转换检查见上述交接；它的 t102 输出必须经过纹理合成，不能直接当成片。
+
+`LumaQAlignVideoV4.mlpackage` 和 `LumaQAlignAdvancedV4.mlpackage` 是 Align w001 FP32 Core ML 转换，转换脚本为 `scripts/convert_face_align_coreml.py`，使用本目录中发布的网络源码与 EMA 权重。它们只接受已裁切并归一化的输入；真实检测框到最终裁片的前端及追踪尚未接入。

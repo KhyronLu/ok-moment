@@ -19,3 +19,9 @@ updated: 2026-11-14
 - 新 `TouliangModel` 接受 NCHW 张量、输出未裁剪纹理；`TouliangRaster` 实现参考的二次缩放、3×3 blur、RGBA8 量化和 soft-light 成片。它们当前是独立工具，**尚未连接取景、导出或 UI**。
 - 重新在 macOS 实测三份已准备真实验证输入，Core ML 与原 PyTorch 全纹理最大差分别为 `3.58e-7 / 5.96e-7 / 5.96e-7`。19×13 合成图 CPU 预处理与参考逐元素一致，0.7 强度合成最大差 1 个 8-bit 色阶（58 个通道不同）；未验证所有尺寸或 iPhone GPU。72 项共享核心测试及模拟器无签名构建通过。
 - 用户回复模拟器已启动，但 `simctl` 和 XcodeBuildMCP 均仍显示全部 Shutdown；未执行模拟器运行测试。不要把用户回复误记为已启动或模型已运行。完整相机、成片及关键点工作仍待实现。
+
+## Align 运行时基础补充
+
+- 加入 Video 112 和 Advanced 192 的 w001 FP32 Core ML 包、EMA 来源源码与转换脚本；`FaceAlignmentModel` 对给定 192×192 z-score 最终裁片执行网络、Video 的 area 降采样和 282 点仿射回映射。**没有实现从检测框生成最终裁片的 Template/多轮跟踪，尚未接到相机、成片或脸型变形。**
+- 下载并校验模型卡绑定的 3 张最终裁片张量，在 macOS 用实际 Core ML 和 Swift 对照各自 EMA PyTorch 的全部 571 个输出分量：Video 最大差 `5.34e-5`，Advanced `8.40e-5`；不包含自动框到裁片或近景误差。未上传裁片或原图。73 项 macOS 核心测试与模拟器无签名构建通过，没有模拟器或手机运行验收。
+- Video Core ML `model.mlmodel` SHA `e154733e93fd52ae8f910f6e07d0e51bf90f59313b118796f1d8c17695c0d5b4`、`weight.bin` SHA `c4b6f63a9e068b197e265d8434d5a6327ad8ed8784b94c082efdc6a938ad604d`；Advanced 分别为 `6faa7d818edc6c99a012ad670d0fc0942f15efc6858f566f7a3c66de098b9c00`、`9719d930e87e8670d1d58848efa34e5ecd1f401c876b9b7eca61e894d901e44f`。

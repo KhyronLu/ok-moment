@@ -4,6 +4,11 @@
   "source_root": "oss://ppu-train/users/lsy/beauty-model-training/published-models/",
   "files": [
     {
+      "path": "lumaq_perception_align_advanced_b_v4_h192w192/w001/align_model.py",
+      "size": 2302,
+      "sha256": "dfbe29a2f19dc7f38c44173718d7046c263ff23f36bb42b0ffeb1eaab87945be"
+    },
+    {
       "path": "lumaq_perception_align_advanced_b_v4_h192w192/w001/inference-config.yaml",
       "size": 694,
       "sha256": "6a82b043cb8dc1c72c0531c4116024014946b293f071f4da4d7d55e5bdf638ba"
@@ -22,6 +27,11 @@
       "path": "lumaq_perception_align_advanced_b_v4_h192w192/w001/model-card.md",
       "size": 11803,
       "sha256": "fce39d00342ee4763693dda442c98225d16c5da49e988f48454b9c473d44f7a1"
+    },
+    {
+      "path": "lumaq_perception_align_video_b_v4_h112w112/w001/align_model.py",
+      "size": 2302,
+      "sha256": "dfbe29a2f19dc7f38c44173718d7046c263ff23f36bb42b0ffeb1eaab87945be"
     },
     {
       "path": "lumaq_perception_align_video_b_v4_h112w112/w001/inference-config.yaml",
