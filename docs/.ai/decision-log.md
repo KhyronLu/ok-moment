@@ -191,3 +191,12 @@ VSCO 的「For This Photo」在编辑单张照片时做端侧分类，由影像�
 用户询问跨MacBook开发。说明Git私有远端同步源码/资源/交接，各Mac独立Xcode和自动签名，保持同Team/Bundle ID；不同开发者账号须有该Team权限。换机前推送、开工前拉取，同步开发使用不同分支。不复制构建缓存或把签名私钥放Git，不把App沙盒/聊天/Memory误称随源码自动同步。
 
 本机实际git ls-remote返回Repository not found，当前功能分支codex/environment-adjustments-20261110尚不能证明已在远端；新机clone前需先修复访问并推送。本次未改签名策略、仓库权限或工程，仅给出建议。依据：GitHub克隆/推送官方文档、Apple自动签名官方文档。
+
+
+## DEC-022：项目Git使用KhyronLu认证并同步可快进的最新版
+
+- **日期**：2026-11-14
+- **用户授权**：恢复KhyronLu/ok-moment私有仓库访问、推送最新代码，并“git换成Khyronlu”。
+- **决策**：复用已授权KhyronLu的系统钥匙串登录，本仓库单独指定GitHub CLI helper和用户名，避免Git沿用OdilerCai。后续本项目提交使用KhyronLu及由REST确认账号ID构成的noreply邮箱；不改写已有历史。官方CLI校验SHA，不把令牌写入仓库或日志。
+- **远端**：确认目标private=true且可push；fetch后main为本地HEAD祖先，可安全快进。保留功能分支并将同一最新版快进到main，便于新Mac默认clone。无force push、不删除分支、不更改仓库可见性。
+- **边界**：只提交源码/资源/过程文档，个人Xcode Team差异留本机；此认证及同步操作不产生新App性能/真机验收结论。最终远端SHA与clone验证见进度/交接。

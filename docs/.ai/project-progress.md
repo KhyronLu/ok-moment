@@ -21,6 +21,12 @@ description: >
 - **阶段**：环境自动建议、三套完整个人配方已接入并安装18 Pro与Duo；68核心/97模拟器通过。用户确认新配方可见、强度面板去遮罩后不变灰；长时性能与发热仍未完整通过。
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
+- **2026-11-14 GitHub认证修复与最新版推送**
+  - 用户明确要求解决GitHub访问并推送KhyronLu/ok-moment私有仓库，补充“git换成Khyronlu”。已验证Git原先从osxkeychain解析出OdilerCai，而CLI已授权KhyronLu存于系统钥匙串；两者不是同一套活动凭据。
+  - 安装官方GitHub CLI2.104.0并按官方checksums核验；沿用既有KhyronLu钥匙串登录，无需重新设备授权。本项目.git/config限定GitHub helper/username为KhyronLu，后续提交使用该账号已验证ID生成的noreply邮箱；原其他项目osxkeychain不改，不重写历史作者。
+  - REST身份/仓库权限实读：KhyronLu、private=true、push/admin=true；git fetch成功。远端main与本地HEAD关系0远端独有/22本地独有，可快进而无覆盖他人提交。个人Team仅工作区，未暂存；没有上传密钥或凭据文件。
+  - 功能分支已推送成功；远端main从c7ed885快进到ef09f40（含全部22个滞留提交），最新App代码可由默认main获取。收尾文档随后同步两分支，最终SHA由远端复核记录；本轮没有修改App/重跑构建，68/97为既有验证记录。
+  - 全新克隆默认main到/tmp独立目录成功，SHA与本地ef09f40一致，git fsck --full通过，7张LUT按manifest的SHA256全部匹配，8个入口齐全且无个人Team。多Mac指南见docs/development/multiple-macs.md；认证经验与新交接已保存，旧not found记录保留为历史。
 - **2026-11-14 多台Mac开发流程说明（未迁移）**
   - 用户询问如何在不同MacBook继续同一App；说明采用同一私有Git仓库、每机独立checkout与Xcode环境，换机前commit/push、开工前pull；并行开发用不同分支。当前功能分支为codex/environment-adjustments-20261110，不能只clone过期main当最新代码。
   - 本次只读复核：Xcode27.2(27B52)，工作区仅个人Team配置；Git ls-remote仍返回Repository not found，因此最新本地代码不能说已同步到GitHub或另一台Mac。需先核实仓库与访问权限，再推送该分支。

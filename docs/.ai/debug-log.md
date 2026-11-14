@@ -2,7 +2,7 @@
 title: Debug Log
 type: debug-log
 project: OK Moment
-updated: 2026-11-10
+updated: 2026-11-14
 description: >
   反复调试的 bug 追加记录，优先级与实现事实对齐。只追加，不删除或改写历史。
   AI 在本文件新增或修改任何条目后，必须同步更新 frontmatter 的 updated 字段为当日日期（YYYY-MM-DD）。
@@ -147,3 +147,12 @@ description: >
 - **根因**：SwiftUI标准sheet在可见取景上叠系统dimming层，且默认面板材质透出模糊图像。参数未改也会改变观看亮度；不是LUT/13项或方向问题。
 - **修复**：CameraScreen.beautySheet加presentationBackgroundInteraction(.enabled(upThrough:.large))，面板背景纯黑；不改stack、图像算法和原本布局。系统API依据：[Apple WWDC23 Inspectors in SwiftUI](https://developer.apple.com/videos/play/wwdc2023/10161/)。
 - **证据**：同模拟器固定样片/同我的理光正片/强度1，打开面板与关闭面板的900×450可见取景区域逐分量比较，旧面板平均差105.93/max122，新面板平均0/max0；脚本/tmp/okmoment-compare-panel.swift，截图docs/ui-mock/personal-recipes-20261110/04-undimmed-strength.png。构建与严格签名成功、18Pro/Duo更新并正常启动；用户回复“现在清楚了，打开面板不变灰”，按该问题关闭。
+
+
+## BUG-009：GitHub私有仓库报Repository not found（已关闭）
+
+- **日期**：2026-11-14
+- **现象**：远端KhyronLu/ok-moment已有私有仓库，git fetch/push却一直报Repository not found。
+- **根因**：git credential fill实际从osxkeychain拿到OdilerCai；REST /user核验同名。KhyronLu的已授权CLI登录另存于系统钥匙串，但Git未使用它，且CLI二进制不在可用PATH。单纯切浏览器或gh活动账号不会自动替换Git原helper。
+- **修复**：从GitHub官方release安装CLI2.104.0并验证checksums，使用现有KhyronLu keyring登录。本项目设置GitHub username和helper至该CLI，复核git credential fill解析KhyronLu、REST身份/目标private=true/push=true，再fetch和非强制push。用户同时授权切提交身份，使用API核实账号ID的noreply邮箱，历史作者不改。
+- **验证**：功能分支推送成功，main从c7ed885快进至ef09f40，无远端独有提交、无force；新克隆与最终SHA复核见最新交接。个人Team仅工作区、不入Git，未存储或输出令牌。无需重新OAuth授权或更改仓库可见性。

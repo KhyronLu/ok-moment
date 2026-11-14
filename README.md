@@ -81,6 +81,10 @@ python3 scripts/generate_project.py
 
 无相机时可在 **Edit Scheme → Run → Arguments Passed On Launch** 添加 `--demo`。它使用固定合成静物插画，支持原图、三套个人配方与四款原包风格、模拟试拍、本卷和偏好数值持久化。模拟器仍需在 Xcode 安装相应 iOS Runtime；演示模式不能验证 AVFoundation 采集、相机权限或真机帧率。
 
+## 在另一台 Mac 继续开发
+
+从私有仓库默认 `main` 克隆即可获得已同步的最新版。首次登录、Xcode签名与日常推送/拉取步骤见 [多Mac开发说明](docs/development/multiple-macs.md)。本机 `.git/config` 中的认证设置、个人签名与 Basic Memory 存储不随源码克隆。
+
 ## 修改 JSON 调色
 
 编辑 `OKMoment/Resources/cameras.json`，重新构建并运行即可更新。V0 从 bundle 加载配置，没有在线下载或运行中监视文件。
