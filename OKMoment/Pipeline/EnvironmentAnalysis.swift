@@ -33,11 +33,19 @@ final class EnvironmentAnalysis {
         // ImageIO applied EXIF exactly once; CI receives upright pixels and the embedded profile.
         let native = CIImage(cgImage: thumbnail)
         let legacy = CIImage(cgImage: thumbnail, options: [.colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
-        return try EnvironmentAnalysis().analyze(source: native, legacySource: legacy, recipe: recipe, stack: stack)
+        var modelBeauty: ModelBeautyAnalysis?
+        if stack.tweaks["beauty.modelVersion"] == 1,
+           stack.beauty.smooth > 0 || stack.beauty.slimFace > 0 || stack.beauty.brighten > 0 {
+            let pipeline = ImagePipeline.shared
+            let input = pipeline.beautySource(native,recipe:recipe,stack:stack,quality:.preview)
+            modelBeauty = try ModelBeautyAnalyzer.shared.analyze(input,beauty:stack.beauty,preview:false)
+        }
+        return try EnvironmentAnalysis().analyze(source: native, legacySource: legacy, recipe: recipe, stack: stack,beautyAnalysis:modelBeauty)
     }
 
     func analyze(source: CIImage, legacySource: CIImage? = nil,
-                 recipe: CameraRecipe, stack: EditStack) throws -> Measurements {
+                 recipe: CameraRecipe, stack: EditStack,
+                 beautyAnalysis: ModelBeautyAnalysis? = nil) throws -> Measurements {
         try Task.checkCancellation()
         let raw = try scaled(source, aspect: stack.tweaks["cropAspect"])
         let environment = try statistics(raw)
@@ -51,7 +59,10 @@ final class EnvironmentAnalysis {
             _ = try ColorStyleLUTCache.shared.load(name: name)
         }
         try Task.checkCancellation()
-        let rendered = try statistics(pipeline.process(input, recipe: recipe, stack: stack))
+        if stack.tweaks["beauty.modelVersion"] == 1,
+           stack.beauty.smooth > 0 || stack.beauty.slimFace > 0 || stack.beauty.brighten > 0,
+           beautyAnalysis == nil { throw PipelineError.renderFailed }
+        let rendered = try statistics(pipeline.process(input, recipe: recipe, stack: stack,beautyAnalysis:beautyAnalysis))
         try Task.checkCancellation()
         return (rendered, environment)
     }

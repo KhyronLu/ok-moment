@@ -41,11 +41,13 @@ struct FilteredCameraPreview: UIViewRepresentable {
 
     func updateUIView(_ uiView: MTKView, context: Context) {
         uiView.isPaused = !isActive
+        if !isActive { context.coordinator.invalidateBeauty() }
         (uiView as? PreviewView)?.connect(session, isRunning: isRunning, onAngle: onConnectionAngle)
     }
 
     static func dismantleUIView(_ uiView: MTKView, coordinator: Renderer) {
         uiView.isPaused = true
+        coordinator.invalidateBeauty()
         uiView.delegate = nil
         (uiView as? PreviewView)?.disconnect()
     }
@@ -135,6 +137,7 @@ struct FilteredCameraPreview: UIViewRepresentable {
         private let pipeline = ImagePipeline.shared
         private let commandQueue: MTLCommandQueue?
         private let inFlight = DispatchSemaphore(value: 2)
+        private let beautyWorker = ModelBeautyPreviewWorker()
         private let onPreviewFrame: (UInt64) -> Void
         #if DEBUG
         let compareCGPreview = ProcessInfo.processInfo.arguments.contains("--compare-cg-preview")
@@ -150,6 +153,7 @@ struct FilteredCameraPreview: UIViewRepresentable {
         }
 
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+        func invalidateBeauty() { beautyWorker.invalidate() }
 
         func draw(in view: MTKView) {
             guard view.bounds.width > 0, view.bounds.height > 0,
@@ -186,7 +190,10 @@ struct FilteredCameraPreview: UIViewRepresentable {
             if downsample < 1 {
                 source = source.transformed(by: CGAffineTransform(scaleX: downsample, y: downsample))
             }
-            let filtered = pipeline.process(source, recipe: frame.recipe, stack: frame.stack)
+            let analysis = beautyWorker.request(source:source,retaining:frame.pixelBuffer,
+                                                frameID:frame.frameID,epoch:frame.epoch,recipe:frame.recipe,stack:frame.stack)
+            frames.updateBeauty(analysis,for:frame.stack,epoch:frame.epoch)
+            let filtered = pipeline.process(source, recipe: frame.recipe, stack: frame.stack,beautyAnalysis:analysis)
             #if DEBUG
             if compareCGPreview {
                 if let cgImage = pipeline.context.createCGImage(filtered, from: filtered.extent) {

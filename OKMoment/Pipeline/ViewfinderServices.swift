@@ -81,8 +81,9 @@ final class ViewfinderServices: ObservableObject {
     }
 
     /// Connection supplies upright pixels. No extra rotation/mirroring here.
-    nonisolated func submit(pixelBuffer: CVPixelBuffer, recipe: CameraRecipe, stack: EditStack) {
-        worker.submit(pixelBuffer: pixelBuffer, recipe: recipe, stack: stack)
+    nonisolated func submit(pixelBuffer: CVPixelBuffer, recipe: CameraRecipe, stack: EditStack,
+                            beautyAnalysis: ModelBeautyAnalysis? = nil) {
+        worker.submit(pixelBuffer: pixelBuffer, recipe: recipe, stack: stack,beautyAnalysis:beautyAnalysis)
     }
     nonisolated func recordPreviewFrame(id: UInt64) { worker.recordPreviewFrame(id: id) }
     func setDemoImage(_ image: CIImage, recipe: CameraRecipe, stack: EditStack) {
@@ -204,18 +205,20 @@ private final class ViewfinderWorker: @unchecked Sendable {
         #endif
     }
 
-    func submit(pixelBuffer: CVPixelBuffer, recipe: CameraRecipe, stack: EditStack) {
+    func submit(pixelBuffer: CVPixelBuffer, recipe: CameraRecipe, stack: EditStack,
+                beautyAnalysis: ModelBeautyAnalysis? = nil) {
         submitImage(CIImage(cvPixelBuffer: pixelBuffer),
             legacySource: CIImage(cvPixelBuffer: pixelBuffer, options: [.colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!]),
-            recipe: recipe, stack: stack, demo: false)
+            recipe: recipe, stack: stack, demo: false,beautyAnalysis:beautyAnalysis)
     }
 
     func submitDemo(_ image: CIImage, recipe: CameraRecipe, stack: EditStack) {
-        submitImage(image, legacySource: image, recipe: recipe, stack: stack, demo: true)
+        submitImage(image, legacySource: image, recipe: recipe, stack: stack, demo: true,beautyAnalysis:nil)
     }
 
     private func submitImage(_ source: CIImage, legacySource: CIImage,
-                             recipe: CameraRecipe, stack: EditStack, demo: Bool) {
+                             recipe: CameraRecipe, stack: EditStack, demo: Bool,
+                             beautyAnalysis: ModelBeautyAnalysis?) {
         let now = ProcessInfo.processInfo.systemUptime
         lock.lock()
         guard active, currentRecipe == recipe, currentStack == stack else { lock.unlock(); return }
@@ -235,13 +238,13 @@ private final class ViewfinderWorker: @unchecked Sendable {
         // CIImage retains the CVPixelBuffer through these synchronous queue jobs.
         if doThumbnails {
             thumbnailQueue.async { [self] in
-                autoreleasepool { renderThumbnails(source, legacySource: legacySource, beauty: stack.beauty,
-                    crop: crop, dimension: dimension, token: token) }
+                autoreleasepool { renderThumbnails(source, legacySource: legacySource, stack:stack,
+                    beautyAnalysis:beautyAnalysis,crop: crop, dimension: dimension, token: token) }
             }
         }
         if doAnalysis {
             recognitionQueue.async { [self] in
-                autoreleasepool { analyze(source, legacySource: legacySource, recipe: recipe, stack: stack, token: token) }
+                autoreleasepool { analyze(source, legacySource: legacySource, recipe: recipe, stack: stack,beautyAnalysis:beautyAnalysis, token: token) }
             }
         }
     }
@@ -264,8 +267,8 @@ private final class ViewfinderWorker: @unchecked Sendable {
             .transformed(by: CGAffineTransform(scaleX: factor, y: factor)).cropped(to: target)
     }
 
-    private func renderThumbnails(_ source: CIImage, legacySource: CIImage, beauty: BeautyParams,
-                                  crop: Float?, dimension: Int, token: UInt64) {
+    private func renderThumbnails(_ source: CIImage, legacySource: CIImage, stack: EditStack,
+                                  beautyAnalysis: ModelBeautyAnalysis?, crop: Float?, dimension: Int, token: UInt64) {
         let started = ProcessInfo.processInfo.systemUptime
         var images: [String: UIImage] = [:]
         if isCurrent(token) {
@@ -274,8 +277,9 @@ private final class ViewfinderWorker: @unchecked Sendable {
             for recipe in recipes {
                 guard isCurrent(token) else { break }
                 let input = (recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName)) ? native : legacy
-                let stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: beauty)
-                let image = thumbnailPipeline.process(input, recipe: recipe, stack: stack)
+                var thumbnailStack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: stack.beauty)
+                thumbnailStack.tweaks["beauty.modelVersion"] = stack.tweaks["beauty.modelVersion"]
+                let image = thumbnailPipeline.process(input, recipe: recipe, stack: thumbnailStack,beautyAnalysis:beautyAnalysis)
                 if let cg = thumbnailContext.createCGImage(image, from: image.extent.integral,
                         format: .RGBA8, colorSpace: thumbnailPipeline.colorSpace) {
                     images[recipe.id] = UIImage(cgImage: cg)
@@ -298,14 +302,14 @@ private final class ViewfinderWorker: @unchecked Sendable {
     }
 
     private func analyze(_ source: CIImage, legacySource: CIImage,
-                         recipe: CameraRecipe, stack: EditStack, token: UInt64) {
+                         recipe: CameraRecipe, stack: EditStack,beautyAnalysis:ModelBeautyAnalysis?,token: UInt64) {
         let started = ProcessInfo.processInfo.systemUptime
         var result: EnvironmentAnalysis.Measurements?
         var suggestion: AutoRecipeSuggestion?
         if acceptsAnalysis(token) {
             do {
                 if let analysis { result = try analysis(source, legacySource, recipe, stack) }
-                else { result = try analyzer.analyze(source: source, legacySource: legacySource, recipe: recipe, stack: stack) }
+                else { result = try analyzer.analyze(source: source, legacySource: legacySource, recipe: recipe, stack: stack,beautyAnalysis:beautyAnalysis) }
             } catch { /* Auxiliary failure must never block the shutter or change the stack. */ }
         }
         if let result {
@@ -319,7 +323,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
                result.rendered.p95 - result.rendered.p05 >= 0.08,
                reserveRecipeAnalysis(at: started, token: token) {
                 suggestion = evaluateRecipes(source, legacySource: legacySource,
-                    current: result, recipe: recipe, stack: stack, token: token)
+                    current: result, recipe: recipe, stack: stack,beautyAnalysis:beautyAnalysis,token: token)
                 cachedRecipe = suggestion.map { ($0, result.environment, started, token) }
             }
         } else { cachedRecipe = nil }
@@ -348,9 +352,9 @@ private final class ViewfinderWorker: @unchecked Sendable {
     /// A result may survive briefly only while the same raw environment/context stays stable.
     private func evaluateRecipes(_ source: CIImage, legacySource: CIImage,
                                  current: EnvironmentAnalysis.Measurements,
-                                 recipe: CameraRecipe, stack: EditStack, token: UInt64) -> AutoRecipeSuggestion? {
+                                 recipe: CameraRecipe, stack: EditStack,beautyAnalysis:ModelBeautyAnalysis?,token: UInt64) -> AutoRecipeSuggestion? {
         guard let baseline = try? candidateAnalyzer.analyze(source: source, legacySource: legacySource,
-                recipe: recipe, stack: stack) else { return nil }
+                recipe: recipe, stack: stack,beautyAnalysis:beautyAnalysis) else { return nil }
         let currentCost = AutoAdjustmentEstimator.correctionCost(baseline.rendered)
         // A chosen look may intentionally be warm/dark/contrasty. Do not suggest
         // neutralizing it when the unstyled environment itself has no clear defect.
@@ -364,7 +368,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
             candidateStack.recipeId = candidate.id
             candidateStack.recipeStrength = candidate.defaultStrength
             guard let measured = try? candidateAnalyzer.analyze(source: source, legacySource: legacySource,
-                    recipe: candidate, stack: candidateStack) else { return nil }
+                    recipe: candidate, stack: candidateStack,beautyAnalysis:beautyAnalysis) else { return nil }
             candidates.append((candidate, measured.rendered, AutoAdjustmentEstimator.correctionCost(measured.rendered)))
         }
         candidates.sort { $0.2 < $1.2 }

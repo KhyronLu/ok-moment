@@ -37,7 +37,7 @@ struct CameraScreen: View {
         .task {
             camera.onFrame = { [frames = model.frames, services] buffer in
                 frames.updateFrame(buffer)
-                if let frame = frames.snapshot() { services.submit(pixelBuffer: buffer, recipe: frame.recipe, stack: frame.stack) }
+                if let frame = frames.snapshot() { services.submit(pixelBuffer: buffer, recipe: frame.recipe, stack: frame.stack,beautyAnalysis:frame.beautyAnalysis) }
             }
             camera.onFramesInvalidated = { [frames = model.frames] in frames.clear() }
             services.updateContext(recipe: model.selectedRecipe, stack: model.stack)
@@ -172,7 +172,7 @@ struct CameraScreen: View {
                     VStack(spacing: 4) {
                         Text("\(model.selectedRecipe.name) · 瘦脸 \(Int((model.stack.beauty.slimFace * 100).rounded()))")
                             .font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
-                        Text("瘦脸待开放").font(.system(size: 9)).foregroundStyle(.white.opacity(0.55))
+                        Text("磨皮 · 提亮 · 瘦脸").font(.system(size: 9)).foregroundStyle(.white.opacity(0.55))
                     }.padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 46)
                         .background(.white.opacity(0.09), in: Capsule())
                 }.accessibilityLabel("拍照状态与强度")
@@ -225,19 +225,20 @@ struct CameraScreen: View {
                 Picker("调节分类", selection: $adjustmentSection) {
                     Text("风格").tag(0)
                     Text("13项调色").tag(1)
+                    Text("美颜").tag(2)
                 }.pickerStyle(.segmented)
                 if adjustmentSection == 0 {
                     ParameterSlider(title: "风格色温", value: liveTweak("warmth"), range: -1...1)
                     ParameterSlider(title: "颗粒", value: liveTweak("grain"))
                     ParameterSlider(title: "褪色", value: liveTweak("fade"))
-                } else {
+                } else if adjustmentSection == 1 {
                     ColorAdjustmentControls(stack: model.stack, onChange: model.setPajiAdjustment,
                         onReset: model.resetPajiAdjustments)
+                } else {
+                    ParameterSlider(title:"磨皮",value:Binding(get:{ model.stack.beauty.smooth },set:model.setSmooth))
+                    ParameterSlider(title:"提亮",value:Binding(get:{ model.stack.beauty.brighten },set:model.setBrighten))
+                    ParameterSlider(title:"瘦脸",value:Binding(get:{ model.stack.beauty.slimFace },set:model.setSlimFace))
                 }
-                DisclosureGroup("瘦脸 · 待开放") {
-                    ParameterSlider(title: "偏好数值", value: Binding(get: { model.stack.beauty.slimFace }, set: model.setSlimFace))
-                    Text("仅保存偏好，当前不改变脸型。").font(.caption).foregroundStyle(.secondary)
-                }.font(.subheadline)
             }.padding(24)
         }.presentationDetents([.height(460), .large])
             // Keep the live image undimmed while judging color/strength. The

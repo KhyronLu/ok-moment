@@ -2,7 +2,7 @@ import Combine
 import Foundation
 
 /// A nil beauty override means "use this recipe's beauty defaults".
-/// slimFace is persisted for future compatibility; V0 performs no face deformation.
+/// Captured stacks separately record the beauty renderer version.
 @MainActor
 final class PreferenceStore: ObservableObject {
     @Published var lastRecipeID: String? {

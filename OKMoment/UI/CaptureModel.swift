@@ -35,8 +35,16 @@ final class CaptureModel: ObservableObject {
         let initial = loaded.first(where: { $0.id == preferences.lastRecipeID })
             ?? loaded.first(where: { $0.id == "colorstyle_20261108_ricoh_neg" }) ?? loaded.first ?? .neutral
         selectedRecipe = initial
-        stack = EditStack(recipeId: initial.id, recipeStrength: initial.defaultStrength,
-                          beauty: preferences.beauty ?? .zero)
+        var initialStack = EditStack(recipeId: initial.id, recipeStrength: initial.defaultStrength,
+                                     beauty: preferences.beauty ?? .zero)
+        initialStack.tweaks["beauty.modelVersion"] = 1
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--beauty-diagnostics") {
+            // Test only; never write these diagnostic values to the user's preferences.
+            initialStack.beauty = BeautyParams(smooth:0.6,slimFace:0.4,brighten:0.6)
+        }
+        #endif
+        stack = initialStack
         do { store = try captureStore ?? CaptureStore() }
         catch { store = nil; loadError = error.localizedDescription }
         errorMessage = loadError ?? preferences.errorMessage
@@ -49,6 +57,7 @@ final class CaptureModel: ObservableObject {
         let aspect = stack.tweaks["cropAspect"]
         selectedRecipe = recipe
         stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: stack.beauty)
+        stack.tweaks["beauty.modelVersion"] = 1
         stack.tweaks["cropAspect"] = aspect
         preferences.lastRecipeID = recipe.id
         if let error = preferences.errorMessage { errorMessage = error }
@@ -64,6 +73,7 @@ final class CaptureModel: ObservableObject {
             selectedRecipe = recipe
             stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength,
                               beauty: preferences.beauty ?? recipe.beauty)
+            stack.tweaks["beauty.modelVersion"] = 1
             stack.tweaks["cropAspect"] = aspect
         } else {
             // Opening settings must not discard the live adjustments just made.
@@ -80,12 +90,20 @@ final class CaptureModel: ObservableObject {
     }
 
     func setSlimFace(_ value: Float) {
-        guard value.isFinite else { return }
+        setBeauty(\.slimFace,value)
+    }
+
+    func setSmooth(_ value: Float) { setBeauty(\.smooth,value) }
+    func setBrighten(_ value: Float) { setBeauty(\.brighten,value) }
+
+    private func setBeauty(_ key: WritableKeyPath<BeautyParams, Float>, _ value: Float) {
+        guard !busy, value.isFinite else { return }
         var beauty = stack.beauty
-        beauty.slimFace = min(1, max(0, value))
+        beauty[keyPath:key] = min(1, max(0, value))
         preferences.beauty = beauty
         if let error = preferences.errorMessage { errorMessage = error; return }
         stack.beauty = beauty
+        stack.tweaks["beauty.modelVersion"] = 1
         updateFrames()
     }
 

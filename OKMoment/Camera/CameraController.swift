@@ -53,6 +53,9 @@ final class CameraController: NSObject, ObservableObject {
     @MainActor private var previewSourceID: UUID?
     private var activeFrameRevision: Int? // videoQueue only
     private var receivedFrame = false // videoQueue only
+    #if DEBUG
+    private var lastFrameDiagnostic = 0.0 // videoQueue only
+    #endif
     private var configured = false
     private var wantsRunning = false
     private var sessionFailure: String? // sessionQueue; retained until a successful retry
@@ -195,6 +198,13 @@ final class CameraController: NSObject, ObservableObject {
         let input = try AVCaptureDeviceInput(device: device)
         guard session.canAddInput(input) else { throw CameraError.unavailable }
         session.addInput(input)
+        #if DEBUG
+        // Isolate the system preview from photo/video outputs and zoom settings.
+        if Self.usesNativePreview && ProcessInfo.processInfo.arguments.contains("--camera-minimal") {
+            configured = true
+            return
+        }
+        #endif
         let video = videoOutput
         video.alwaysDiscardsLateVideoFrames = true
         video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String:
@@ -289,6 +299,11 @@ final class CameraController: NSObject, ObservableObject {
     // Prefer the virtual device so AVFoundation coordinates physical cameras
     // without tearing down the session or its outputs.
     private static func rearDevice() -> AVCaptureDevice? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--camera-physical-wide") {
+            return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+        }
+        #endif
         for type: AVCaptureDevice.DeviceType in [.builtInDualWideCamera, .builtInTripleCamera, .builtInWideAngleCamera] {
             if let device = AVCaptureDevice.default(type, for: .video, position: .back),
                displayMultiplier(for: device) != nil {
@@ -723,6 +738,34 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                        from connection: AVCaptureConnection) {
         guard let revision = activeFrameRevision,
               let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--frame-diagnostics") {
+            let now = CFAbsoluteTimeGetCurrent()
+            if now - lastFrameDiagnostic >= 2, CVPixelBufferIsPlanar(buffer),
+               CVPixelBufferGetPlaneCount(buffer) > 0,
+               CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess {
+                defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+                if let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) {
+                    let width = CVPixelBufferGetWidthOfPlane(buffer, 0)
+                    let height = CVPixelBufferGetHeightOfPlane(buffer, 0)
+                    let rowBytes = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+                    let pixels = base.assumingMemoryBound(to: UInt8.self)
+                    var sum = 0, low = 255, high = 0, count = 0
+                    for y in stride(from: 0, to: height, by: max(1, height / 24)) {
+                        for x in stride(from: 0, to: width, by: max(1, width / 24)) {
+                            let value = Int(pixels[y * rowBytes + x])
+                            sum += value; low = min(low, value); high = max(high, value); count += 1
+                        }
+                    }
+                    if count > 0 {
+                        print("OK_FRAME luma_mean=\(sum / count) min=\(low) max=\(high)")
+                        fflush(stdout)
+                        lastFrameDiagnostic = now
+                    }
+                }
+            }
+        }
+        #endif
         onFrame?(buffer)
         if !receivedFrame {
             receivedFrame = true

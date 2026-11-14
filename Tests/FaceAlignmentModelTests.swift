@@ -2,6 +2,16 @@ import XCTest
 @testable import OKMoment
 
 final class FaceAlignmentModelTests: XCTestCase {
+    func testDetectedFaceCropAndNormalization() throws {
+        let face = FaceDetectionDecode.Face(x1:40,y1:40,x2:160,y2:160,score:0.9,points:[])
+        let crop = try XCTUnwrap(FaceAlignmentInput.prepare(gray:[UInt8](repeating:127,count:200*200),
+                                                            width:200,height:200,face:face))
+        XCTAssertEqual(crop.transform[0],0.75,accuracy:0.0001)
+        XCTAssertEqual(crop.transform[2],28,accuracy:0.0001)
+        XCTAssertEqual(crop.transform[5],28,accuracy:0.0001)
+        XCTAssertTrue(crop.tensor.allSatisfy { abs($0) < 0.00001 })
+        XCTAssertNil(FaceAlignmentInput.prepare(gray:[],width:200,height:200,face:face))
+    }
     func testAreaDownsamplingUsesAdaptivePoolingWindows() {
         let input = (0..<(192*192)).map { Float($0) }
         let output = FaceAlignmentModel.area112(input)

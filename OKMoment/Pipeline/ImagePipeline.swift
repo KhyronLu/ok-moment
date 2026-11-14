@@ -6,7 +6,7 @@ import UIKit
 #endif
 
 /// One color pipeline for camera frames, editing previews, and full-resolution exports.
-/// V0 smooth is light, whole-image noise reduction; slimFace intentionally has no effect.
+/// Legacy captures retain V0 beauty; new model beauty is explicitly versioned.
 final class ImagePipeline: @unchecked Sendable {
     static let shared = ImagePipeline()
 
@@ -43,8 +43,8 @@ final class ImagePipeline: @unchecked Sendable {
                         colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
     }
 
-    func process(_ source: CIImage, recipe: CameraRecipe, stack: EditStack,
-                 quality: PersonalRecipeRenderer.Quality = .preview) -> CIImage {
+    func beautySource(_ source: CIImage, recipe: CameraRecipe, stack: EditStack,
+                      quality: PersonalRecipeRenderer.Quality) -> CIImage {
         var original = source
         if let aspect = stack.tweaks["cropAspect"], aspect.isFinite, aspect > 0 {
             original = centerCrop(original, aspect: CGFloat(aspect))
@@ -55,6 +55,13 @@ final class ImagePipeline: @unchecked Sendable {
             let scale = min(1, 1280 / max(original.extent.width, original.extent.height))
             if scale < 1 { original = original.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) }
         }
+        return original
+    }
+
+    func process(_ source: CIImage, recipe: CameraRecipe, stack: EditStack,
+                 quality: PersonalRecipeRenderer.Quality = .preview,
+                 beautyAnalysis: ModelBeautyAnalysis? = nil) -> CIImage {
+        let original = beautySource(source, recipe:recipe, stack:stack, quality:quality)
         let extent = original.extent
         var result = original
         // “Original” bypasses recipe styling only. Personal beauty, crop and
@@ -108,18 +115,22 @@ final class ImagePipeline: @unchecked Sendable {
                 kCIInputEVKey: bounded(exposure, -2, 2)
             ])
         }
+        let modelBeauty = stack.tweaks["beauty.modelVersion"] == 1
         let smooth = bounded(stack.beauty.smooth, 0, 1)
-        if smooth > 0 {
+        if !modelBeauty && smooth > 0 {
             result = result.applyingFilter("CINoiseReduction", parameters: [
                 "inputNoiseLevel": smooth * 0.035,
                 kCIInputSharpnessKey: 0.2
             ])
         }
         let brighten = bounded(stack.beauty.brighten, 0, 1)
-        if brighten > 0 {
+        if !modelBeauty && brighten > 0 {
             result = result.applyingFilter("CIColorControls", parameters: [
                 kCIInputBrightnessKey: brighten * 0.12
             ])
+        }
+        if modelBeauty, let beautyAnalysis {
+            result = ModelBeautyRenderer.apply(result,beauty:stack.beauty,analysis:beautyAnalysis)
         }
         if stack.tweaks.keys.contains(where: { $0.hasPrefix("paji13.") }) {
             do {
@@ -137,7 +148,8 @@ final class ImagePipeline: @unchecked Sendable {
         let image = try decoded(source, preserveProfile: recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName))
         try validatePersonalRecipe(image, recipe: recipe, stack: stack, quality: .full)
         try validateColor13(image, stack: stack)
-        let output = process(image, recipe: recipe, stack: stack, quality: .full)
+        let analysis = try analyzeBeauty(image,recipe:recipe,stack:stack,quality:.full)
+        let output = process(image, recipe: recipe, stack: stack, quality: .full, beautyAnalysis:analysis)
         guard let data = context.jpegRepresentation(of: output, colorSpace: colorSpace,
             options: [CIImageRepresentationOption(rawValue:
                 kCGImageDestinationLossyCompressionQuality as String): 0.94]) else {
@@ -153,7 +165,8 @@ final class ImagePipeline: @unchecked Sendable {
         let image = try decoded(source, preserveProfile: recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName))
         try validatePersonalRecipe(image, recipe: recipe, stack: stack, quality: .full)
         try validateColor13(image, stack: stack)
-        let output = process(image, recipe: recipe, stack: stack, quality: .full)
+        let analysis = try analyzeBeauty(image,recipe:recipe,stack:stack,quality:.full)
+        let output = process(image, recipe: recipe, stack: stack, quality: .full, beautyAnalysis:analysis)
         guard let data = context.heifRepresentation(of: output, format: .RGBA8, colorSpace: colorSpace,
             options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.94]) else {
             throw PipelineError.heifUnavailable
@@ -201,7 +214,8 @@ final class ImagePipeline: @unchecked Sendable {
         if scale < 1 { image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) }
         try validatePersonalRecipe(image, recipe: recipe, stack: stack, quality: .preview)
         try validateColor13(image, stack: stack)
-        let output = process(image, recipe: recipe, stack: stack)
+        let analysis = try analyzeBeauty(image,recipe:recipe,stack:stack,quality:.preview)
+        let output = process(image, recipe: recipe, stack: stack, beautyAnalysis:analysis)
         guard let cgImage = context.createCGImage(output, from: output.extent,
                                                   format: .RGBA8, colorSpace: colorSpace) else {
             throw PipelineError.renderFailed
@@ -209,6 +223,15 @@ final class ImagePipeline: @unchecked Sendable {
         return UIImage(cgImage: cgImage)
     }
     #endif
+
+    private func analyzeBeauty(_ image: CIImage, recipe: CameraRecipe, stack: EditStack,
+                               quality: PersonalRecipeRenderer.Quality) throws -> ModelBeautyAnalysis? {
+        guard stack.tweaks["beauty.modelVersion"] == 1,
+              stack.beauty.smooth > 0 || stack.beauty.brighten > 0 || stack.beauty.slimFace > 0 else { return nil }
+        guard ModelBeautyRenderer.supports(stack.beauty) else { throw PipelineError.renderFailed }
+        let input = beautySource(image,recipe:recipe,stack:stack,quality:quality)
+        return try ModelBeautyAnalyzer.shared.analyze(input,beauty:stack.beauty,preview:false)
+    }
 
     private func validatePersonalRecipe(_ image: CIImage, recipe: CameraRecipe, stack: EditStack,
                                         quality: PersonalRecipeRenderer.Quality) throws {
