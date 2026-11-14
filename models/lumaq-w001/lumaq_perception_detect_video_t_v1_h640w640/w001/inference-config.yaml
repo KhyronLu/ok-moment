@@ -1,0 +1,24 @@
+schema_version: 1
+contract_id: yolov7-lite-t-pad-gray640-v1
+checkpoint_model_id: advanced-detect
+deployment_targets: [advanced-detect, video-detect]
+input:
+  name: images
+  dtype: float32
+  shape: [N, 1, 640, 640]
+  layout: NCHW
+  long_edge: 480
+  canvas_pad_uint8: 114
+  resize: opencv_inter_linear
+  grayscale: opencv_rgb2gray_after_resize
+  scale_divisor: 255
+outputs:
+  p3: [N, 3, 80, 80, 21]
+  p4: [N, 3, 40, 40, 21]
+  p5: [N, 3, 20, 20, 21]
+  predictions: [N, 25200, 21]
+postprocess:
+  score: objectness_times_face_probability
+  score_threshold: 0.25
+  nms_iou: 0.45
+  coordinates: zero_based_continuous_xyxy

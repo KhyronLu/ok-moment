@@ -17,6 +17,8 @@ description: >
 
 ## 当前状态
 
+- **2026-11-14 人脸模型接入准备（未完成）**：用户明确磨皮、提亮、瘦脸需取景与成片生效。已打开 Xcode；从 OSS 下载指定两组 detect、两组 align 及 Touliang 双边仿射 w001，十个权重 SHA 均匹配模型卡，20 个资产校验通过。两种检测权重相同；Align 手机近景误差和三轮前端依赖、Touliang 纹理后处理及版本限制见 `docs/handoff/handoff-2026-11-14-face-model-integration.md`。Align 两版及 detect 三个 raw heads 已做单次合成输入 Core ML 转换对拍；完整 detect decode 因 rank-6 不支持而未转。尚无 App 集成、整图对拍、模拟器或真机验收，不能声称已实现美颜或性能达标。
+
 - **当前分支**：codex/environment-adjustments-20261110
 - **阶段**：环境自动建议、三套完整个人配方已接入并安装18 Pro与Duo；68核心/97模拟器通过。用户确认新配方可见、强度面板去遮罩后不变灰；长时性能与发热仍未完整通过。
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md

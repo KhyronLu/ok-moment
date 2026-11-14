@@ -1,0 +1,27 @@
+name: lumaq_perception_align_advanced_b_v4_h192w192
+model_id: advanced-align
+source_model_id: advanced-align
+input_size: 192
+canonical_crop_size: 192
+input:
+  name: input
+  shape:
+  - N
+  - 1
+  - 192
+  - 192
+  dtype: float32
+  layout: NCHW
+input_resample: identity
+frontend: atlas-python-advanced-roi-v2/final-align-call
+output_profile: align-v4-four-heads-crop192-v1
+output_names:
+- result
+- face_score
+- eye_score
+- mouth_score
+pytorch: lumaq_perception_align_advanced_b_v4_h192w192__w001__ema__fp32.pt
+onnx: lumaq_perception_align_advanced_b_v4_h192w192__w001__ema__fp32.onnx
+source_checkpoint_sha256: 3572cdf2a940d769f28f213aa00b0f20663019957d9774a75454a3bf7e8769a7
+epoch: 200
+weights: ema

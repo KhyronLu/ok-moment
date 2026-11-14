@@ -1,0 +1,70 @@
+model_id: touliang
+student_name: lumaq_restoration_touliang_bilateral-affine_b_v1_h384w288
+publication_revision: w001
+status: staged
+role: independent-new-structure-candidate-not-accepted
+source_sha: 5001b721a57efdb875eede703935a9262c31bdda
+network:
+  type: TouliangBilateralAffineStudent
+  model_id: touliang
+  grid_size:
+  - 48
+  - 36
+  depth: 8
+  initial_bias:
+  - 0.7295888156949066
+  - 0.6872665274883304
+  - 0.69442240309922
+  initialization: kaiming_relu_zero_affine_grid_train_mean
+checkpoint:
+  file: lumaq_restoration_touliang_bilateral-affine_b_v1_h384w288__w001__raw__fp32.pt
+  sha256: fbc2b64ad181419ab9ef42fa2f15ea41fc847ee0f09b03cf762a91a74f7b9a2e
+  state_dict_key: model
+  precision: fp32
+  epoch_zero_based: 136
+  completed_epochs: 137
+onnx:
+  file: lumaq_restoration_touliang_bilateral-affine_b_v1_h384w288__w001__raw__fp32.onnx
+  opset: 20
+  required_operator: GridSample with 5D volumetric input
+inputs:
+  input:
+    shape:
+    - N
+    - 3
+    - 384
+    - 288
+    dtype: float32
+    layout: NCHW
+    color: RGB
+    range:
+    - 0
+    - 1
+    domain: prepared whole-image network tensor
+outputs:
+  t102:
+    shape:
+    - N
+    - 3
+    - 384
+    - 288
+    dtype: float32
+    domain: raw soft-light texture, not rendered RGB
+    clipped: false
+preprocessing:
+  contract: touliang-ppr10k-20261109-v2
+  source: src/beauty_training/inference/restoration.py:preprocess
+  requires_original_full_image: true
+  deployment_input: prepared tensor; do not replace preprocessing with a naive resize
+  builder: tools/prepare_touliang_gt.py
+  steps: Full RGBA8 image -> resize H768 W576 -> blur -> resize H384 W288 -> native_packed4_upload,
+    float32 RGB NCHW [0,1]
+postprocessing:
+  contract: touliang-shared-no-lookup-rgba8-v1
+  strength: 1.0
+  source: src/beauty_training/inference/restoration.py:postprocess
+  included_in_onnx: false
+device: cpu
+threads: 1
+parameters: 18364
+training_student_name: lumaq_restoration_touliang_bilateral_affine_b_v1_h384w288

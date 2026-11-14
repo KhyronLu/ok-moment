@@ -1,0 +1,27 @@
+name: lumaq_perception_align_video_b_v4_h112w112
+model_id: video-align
+source_model_id: advanced-align
+input_size: 112
+canonical_crop_size: 192
+input:
+  name: input
+  shape:
+  - N
+  - 1
+  - 112
+  - 112
+  dtype: float32
+  layout: NCHW
+input_resample: area-after-zscore
+frontend: atlas-python-advanced-roi-v2/final-align-call
+output_profile: align-v4-four-heads-crop192-v1
+output_names:
+- result
+- face_score
+- eye_score
+- mouth_score
+pytorch: lumaq_perception_align_video_b_v4_h112w112__w001__ema__fp32.pt
+onnx: lumaq_perception_align_video_b_v4_h112w112__w001__ema__fp32.onnx
+source_checkpoint_sha256: a03d899c3e08a2cf521a424481cd342b3b6ae38500c173c577d4398225b15e87
+epoch: 200
+weights: ema

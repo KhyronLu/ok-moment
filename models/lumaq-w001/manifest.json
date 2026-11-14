@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "verified_on": "2026-11-14",
+  "source_root": "oss://ppu-train/users/lsy/beauty-model-training/published-models/",
+  "files": [
+    {
+      "path": "lumaq_perception_align_advanced_b_v4_h192w192/w001/inference-config.yaml",
+      "size": 694,
+      "sha256": "6a82b043cb8dc1c72c0531c4116024014946b293f071f4da4d7d55e5bdf638ba"
+    },
+    {
+      "path": "lumaq_perception_align_advanced_b_v4_h192w192/w001/lumaq_perception_align_advanced_b_v4_h192w192__w001__ema__fp32.onnx",
+      "size": 5789354,
+      "sha256": "a8f7b94cae24ffe295c0334939ce4a6b3611b6f5baad5605229aa6e03fad54fd"
+    },
+    {
+      "path": "lumaq_perception_align_advanced_b_v4_h192w192/w001/lumaq_perception_align_advanced_b_v4_h192w192__w001__ema__fp32.pt",
+      "size": 5914183,
+      "sha256": "c5192f8abfe275a28c16b34b1d33af3c4f2a5dbdfc0443579fb1bca9a35ded98"
+    },
+    {
+      "path": "lumaq_perception_align_advanced_b_v4_h192w192/w001/model-card.md",
+      "size": 11803,
+      "sha256": "fce39d00342ee4763693dda442c98225d16c5da49e988f48454b9c473d44f7a1"
+    },
+    {
+      "path": "lumaq_perception_align_video_b_v4_h112w112/w001/inference-config.yaml",
+      "size": 691,
+      "sha256": "a38c4184d9e3efef7d9d7554fe3ed62643a616fb783c34e37025d89c62562d1d"
+    },
+    {
+      "path": "lumaq_perception_align_video_b_v4_h112w112/w001/lumaq_perception_align_video_b_v4_h112w112__w001__ema__fp32.onnx",
+      "size": 5790164,
+      "sha256": "7c1e1fc901edfb6b05ce6ca2b17d0478b27b9d5798a994ca11e01c936aa7271d"
+    },
+    {
+      "path": "lumaq_perception_align_video_b_v4_h112w112/w001/lumaq_perception_align_video_b_v4_h112w112__w001__ema__fp32.pt",
+      "size": 5912675,
+      "sha256": "7e6428de9702a543fc527b08ca68e609ff64ebbd962af99efbffde82cf1ad860"
+    },
+    {
+      "path": "lumaq_perception_align_video_b_v4_h112w112/w001/model-card.md",
+      "size": 12046,
+      "sha256": "50187b33fe6189c161de3f9d57ea330e406034b1aaf7cb0d589783d89bc079a8"
+    },
+    {
+      "path": "lumaq_perception_detect_advanced_t_v1_h640w640/w001/inference-config.yaml",
+      "size": 615,
+      "sha256": "f7a6b49dd2caa323046b521e1484f208acc9be7edc24ad97b901fbe2ed9c56bf"
+    },
+    {
+      "path": "lumaq_perception_detect_advanced_t_v1_h640w640/w001/lumaq_perception_detect_advanced_t_v1_h640w640__w001__raw__fp32.onnx",
+      "size": 1164273,
+      "sha256": "4b9720629eee312af269850819291348e2614c7a19bcb6d2bc095889ba61e6e4"
+    },
+    {
+      "path": "lumaq_perception_detect_advanced_t_v1_h640w640/w001/lumaq_perception_detect_advanced_t_v1_h640w640__w001__raw__fp32.pt",
+      "size": 3313301,
+      "sha256": "9297704f4e12b228bb8fe2a84423f2f2183db5d562f294e8f9784323391afbc6"
+    },
+    {
+      "path": "lumaq_perception_detect_advanced_t_v1_h640w640/w001/model-card.md",
+      "size": 10431,
+      "sha256": "1e2200cfbcce3102f1168bad43b5301e4e2e44dea977dcd1134818e4de966be3"
+    },
+    {
+      "path": "lumaq_perception_detect_video_t_v1_h640w640/w001/inference-config.yaml",
+      "size": 615,
+      "sha256": "f7a6b49dd2caa323046b521e1484f208acc9be7edc24ad97b901fbe2ed9c56bf"
+    },
+    {
+      "path": "lumaq_perception_detect_video_t_v1_h640w640/w001/lumaq_perception_detect_video_t_v1_h640w640__w001__raw__fp32.onnx",
+      "size": 1164273,
+      "sha256": "4b9720629eee312af269850819291348e2614c7a19bcb6d2bc095889ba61e6e4"
+    },
+    {
+      "path": "lumaq_perception_detect_video_t_v1_h640w640/w001/lumaq_perception_detect_video_t_v1_h640w640__w001__raw__fp32.pt",
+      "size": 3313301,
+      "sha256": "9297704f4e12b228bb8fe2a84423f2f2183db5d562f294e8f9784323391afbc6"
+    },
+    {
+      "path": "lumaq_perception_detect_video_t_v1_h640w640/w001/model-card.md",
+      "size": 10693,
+      "sha256": "26e1d9e78e4fd5aa69033147cb4fc6418f042b47ab642986c5e599c9e9d030a2"
+    },
+    {
+      "path": "lumaq_restoration_touliang_bilateral-affine_b_v1_h384w288/w001/inference-config.yaml",
+      "size": 1966,
+      "sha256": "4a140cf1fba48327e504c83b9be8fcad7500695db3a1729068202738e30f723a"
+    },
+    {
+      "path": "lumaq_restoration_touliang_bilateral-affine_b_v1_h384w288/w001/lumaq_restoration_touliang_bilateral-affine_b_v1_h384w288__w001__raw__fp32.onnx",
+      "size": 1020786,
+      "sha256": "eebba4de0591a19759c93fdbcc2a1eb0aba3e891a5a9eaf90944bf2cf124374c"
+    },
+    {
+      "path": "lumaq_restoration_touliang_bilateral-affine_b_v1_h384w288/w001/lumaq_restoration_touliang_bilateral-affine_b_v1_h384w288__w001__raw__fp32.pt",
+      "size": 249461,
+      "sha256": "fbc2b64ad181419ab9ef42fa2f15ea41fc847ee0f09b03cf762a91a74f7b9a2e"
+    },
+    {
+      "path": "lumaq_restoration_touliang_bilateral-affine_b_v1_h384w288/w001/model-card.md",
+      "size": 18564,
+      "sha256": "065505681004f5e58a695d74db939aaf4ac010e5ba420e7c09b4d84eb97ed1be"
+    }
+  ]
+}
