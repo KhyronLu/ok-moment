@@ -8,6 +8,7 @@ final class ModelBeautyPreviewWorker: @unchecked Sendable {
     private struct Key: Equatable {
         let aspect: Float?
         let epoch: UInt64
+        let version: Int?
         let needsFace: Bool
         let needsTexture: Bool
     }
@@ -26,8 +27,8 @@ final class ModelBeautyPreviewWorker: @unchecked Sendable {
     }
     func request(source: CIImage, retaining buffer: CVPixelBuffer,
                  frameID: UInt64, epoch:UInt64 = 0,recipe: CameraRecipe, stack: EditStack) -> ModelBeautyAnalysis? {
-        let active = stack.tweaks["beauty.modelVersion"] == 1
-        let current = Key(aspect:stack.tweaks["cropAspect"],epoch:epoch,
+        let active = stack.modelBeautyVersion != nil
+        let current = Key(aspect:stack.tweaks["cropAspect"],epoch:epoch,version:stack.modelBeautyVersion,
                           needsFace:stack.beauty.smooth > 0 || stack.beauty.slimFace > 0,
                           needsTexture:stack.beauty.brighten > 0)
         let now = ProcessInfo.processInfo.systemUptime

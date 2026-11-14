@@ -71,4 +71,50 @@ final class ModelBeautyRendererTests: XCTestCase {
         let maxError=zip(actual,expected).map { abs(Int($0)-Int($1)) }.max() ?? 0
         XCTAssertLessThanOrEqual(maxError,2,"GPU soft-light differs from the RGBA8 reference")
     }
+
+    func testVersionTwoBrightnessDoesNotCarrySpatialDetailFromOldFrame() {
+        let n = 288*384
+        var a = [UInt8](repeating:255,count:n*4), b = a
+        for y in 0..<384 { for x in 0..<288 {
+            let i=(y*288+x)*4
+            let first: UInt8 = x < 144 ? 110 : 210
+            let second: UInt8 = x < 144 ? 210 : 110
+            for c in 0..<3 { a[i+c]=first; b[i+c]=second }
+        } }
+        let image=CIImage(color:CIColor(red:0.5,green:0.5,blue:0.5)).cropped(to:CGRect(x:0,y:0,width:64,height:64))
+        let beauty=BeautyParams(brighten:1)
+        let first=ModelBeautyAnalysis(faces:[],texture:Data(a)), second=ModelBeautyAnalysis(faces:[],texture:Data(b))
+        let v1a=pixels(ModelBeautyRenderer.apply(image,beauty:beauty,analysis:first))
+        let v1b=pixels(ModelBeautyRenderer.apply(image,beauty:beauty,analysis:second))
+        XCTAssertNotEqual(v1a,v1b)
+        let v2a=pixels(ModelBeautyRenderer.apply(image,beauty:beauty,analysis:first,version:2))
+        let v2b=pixels(ModelBeautyRenderer.apply(image,beauty:beauty,analysis:second,version:2))
+        XCTAssertEqual(v2a,v2b,"Equal global predictions must not imprint an old frame's structure")
+        XCTAssertNotEqual(v2a,pixels(image),"The model still affects brightness")
+    }
+
+    func testVersionTwoSmoothsSkinAndTargetsLowerJaw() {
+        let face=ModelBeautyAnalysis.Face(left:CGPoint(x:0.2,y:0.48),right:CGPoint(x:0.8,y:0.48),
+            chin:CGPoint(x:0.5,y:0.86),leftEye:CGPoint(x:0.38,y:0.3),rightEye:CGPoint(x:0.62,y:0.3))
+        let analysis=ModelBeautyAnalysis(faces:[face],texture:nil)
+        XCTAssertTrue(ModelBeautyRenderer.supports(BeautyParams(smooth:1,slimFace:1),version:2))
+        var bytes=[UInt8](repeating:255,count:64*64*4)
+        for y in 0..<64 { for x in 0..<64 {
+            let i=(y*64+x)*4, v=UInt8(112 + ((x+y)%2)*20)
+            bytes[i]=v;bytes[i+1]=v;bytes[i+2]=v
+        } }
+        let texture=CIImage(bitmapData:Data(bytes),bytesPerRow:64*4,size:CGSize(width:64,height:64),format:.RGBA8,colorSpace:color)
+        let smoothed=pixels(ModelBeautyRenderer.apply(texture,beauty:BeautyParams(smooth:1),analysis:analysis,version:2))
+        let unchanged=pixels(texture)
+        let changes=stride(from:0,to:unchanged.count,by:4).filter { abs(Int(unchanged[$0])-Int(smoothed[$0])) >= 2 }.count
+        XCTAssertGreaterThan(changes,50,"Skin-scale texture must visibly change")
+
+        for y in 0..<64 { for x in 0..<64 {
+            let i=(y*64+x)*4; bytes[i]=UInt8(x*4);bytes[i+1]=UInt8(x*4);bytes[i+2]=UInt8(x*4)
+        } }
+        let gradient=CIImage(bitmapData:Data(bytes),bytesPerRow:64*4,size:CGSize(width:64,height:64),format:.RGBA8,colorSpace:color)
+        let before=pixels(gradient), after=pixels(ModelBeautyRenderer.apply(gradient,beauty:BeautyParams(slimFace:1),analysis:analysis,version:2))
+        XCTAssertEqual(before[0],after[0],"Background must remain unchanged")
+        XCTAssertGreaterThan(zip(before,after).filter { abs(Int($0.0)-Int($0.1)) >= 2 }.count,10)
+    }
 }

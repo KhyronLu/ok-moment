@@ -115,7 +115,7 @@ final class ImagePipeline: @unchecked Sendable {
                 kCIInputEVKey: bounded(exposure, -2, 2)
             ])
         }
-        let modelBeauty = stack.tweaks["beauty.modelVersion"] == 1
+        let modelBeauty = stack.modelBeautyVersion != nil
         let smooth = bounded(stack.beauty.smooth, 0, 1)
         if !modelBeauty && smooth > 0 {
             result = result.applyingFilter("CINoiseReduction", parameters: [
@@ -130,7 +130,8 @@ final class ImagePipeline: @unchecked Sendable {
             ])
         }
         if modelBeauty, let beautyAnalysis {
-            result = ModelBeautyRenderer.apply(result,beauty:stack.beauty,analysis:beautyAnalysis)
+            result = ModelBeautyRenderer.apply(result,beauty:stack.beauty,analysis:beautyAnalysis,
+                                               version:stack.modelBeautyVersion ?? 1)
         }
         if stack.tweaks.keys.contains(where: { $0.hasPrefix("paji13.") }) {
             do {
@@ -226,9 +227,9 @@ final class ImagePipeline: @unchecked Sendable {
 
     private func analyzeBeauty(_ image: CIImage, recipe: CameraRecipe, stack: EditStack,
                                quality: PersonalRecipeRenderer.Quality) throws -> ModelBeautyAnalysis? {
-        guard stack.tweaks["beauty.modelVersion"] == 1,
+        guard stack.modelBeautyVersion != nil,
               stack.beauty.smooth > 0 || stack.beauty.brighten > 0 || stack.beauty.slimFace > 0 else { return nil }
-        guard ModelBeautyRenderer.supports(stack.beauty) else { throw PipelineError.renderFailed }
+        guard ModelBeautyRenderer.supports(stack.beauty,version:stack.modelBeautyVersion ?? 1) else { throw PipelineError.renderFailed }
         let input = beautySource(image,recipe:recipe,stack:stack,quality:quality)
         return try ModelBeautyAnalyzer.shared.analyze(input,beauty:stack.beauty,preview:false)
     }

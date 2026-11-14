@@ -22,9 +22,13 @@ final class ModelBeautyRuntimeTests: XCTestCase {
         let context=CIContext()
         XCTAssertNotNil(context.createCGImage(output,from:output.extent))
         let jpeg=try XCTUnwrap(context.jpegRepresentation(of:image,colorSpace:color))
-        let stack=EditStack(recipeId:"neutral",beauty:beauty,tweaks:["beauty.modelVersion":1])
-        let stats=try EnvironmentAnalysis.analyze(data:jpeg,recipe:.neutral,stack:stack)
-        XCTAssertGreaterThan(stats.rendered.sampleCount,0)
+        for version:Float in [1,2] {
+            let stack=EditStack(recipeId:"neutral",beauty:beauty,tweaks:["beauty.modelVersion":version])
+            let stats=try EnvironmentAnalysis.analyze(data:jpeg,recipe:.neutral,stack:stack)
+            XCTAssertGreaterThan(stats.rendered.sampleCount,0)
+            let encoded=try ImagePipeline.shared.jpegData(source:jpeg,recipe:.neutral,stack:stack)
+            XCTAssertFalse(encoded.isEmpty)
+        }
     }
 }
 #endif

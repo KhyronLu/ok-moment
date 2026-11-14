@@ -6,6 +6,15 @@ struct EditStack: Codable, Equatable {
     var beauty: BeautyParams = .zero
     var tweaks: [String: Float] = [:]
 
+    /// Existing photographs retain the rendering version saved at capture time.
+    var modelBeautyVersion: Int? {
+        switch tweaks["beauty.modelVersion"] {
+        case 1: return 1
+        case 2: return 2
+        default: return nil
+        }
+    }
+
     // Future extension only: Intent → EditStack.delta. No Agent UI in V0.
 }
 

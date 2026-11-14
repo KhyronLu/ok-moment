@@ -34,7 +34,7 @@ final class EnvironmentAnalysis {
         let native = CIImage(cgImage: thumbnail)
         let legacy = CIImage(cgImage: thumbnail, options: [.colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
         var modelBeauty: ModelBeautyAnalysis?
-        if stack.tweaks["beauty.modelVersion"] == 1,
+        if stack.modelBeautyVersion != nil,
            stack.beauty.smooth > 0 || stack.beauty.slimFace > 0 || stack.beauty.brighten > 0 {
             let pipeline = ImagePipeline.shared
             let input = pipeline.beautySource(native,recipe:recipe,stack:stack,quality:.preview)
@@ -59,7 +59,7 @@ final class EnvironmentAnalysis {
             _ = try ColorStyleLUTCache.shared.load(name: name)
         }
         try Task.checkCancellation()
-        if stack.tweaks["beauty.modelVersion"] == 1,
+        if stack.modelBeautyVersion != nil,
            stack.beauty.smooth > 0 || stack.beauty.slimFace > 0 || stack.beauty.brighten > 0,
            beautyAnalysis == nil { throw PipelineError.renderFailed }
         let rendered = try statistics(pipeline.process(input, recipe: recipe, stack: stack,beautyAnalysis:beautyAnalysis))

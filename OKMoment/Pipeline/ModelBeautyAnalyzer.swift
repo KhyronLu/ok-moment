@@ -11,6 +11,23 @@ struct ModelBeautyAnalysis: Sendable {
     let faces: [Face]
     /// Packed RGBA8 texture in top-to-bottom row order, 288×384.
     let texture: Data?
+    /// Computed once per inference so each preview frame can use a flat model
+    /// prediction without repeatedly reducing a large texture on the GPU.
+    let averageTexture: Data?
+
+    init(faces: [Face], texture: Data?) {
+        self.faces = faces
+        self.texture = texture
+        guard let texture, texture.count == 288*384*4 else { averageTexture = nil; return }
+        let sums = texture.withUnsafeBytes { bytes -> (Int, Int, Int) in
+            let p = bytes.bindMemory(to: UInt8.self)
+            var r = 0, g = 0, b = 0
+            for i in stride(from:0,to:p.count,by:4) { r += Int(p[i]); g += Int(p[i+1]); b += Int(p[i+2]) }
+            return (r,g,b)
+        }
+        let n = 288*384
+        averageTexture = Data([UInt8((sums.0+n/2)/n),UInt8((sums.1+n/2)/n),UInt8((sums.2+n/2)/n),255])
+    }
 
     /// Smooth only nearby face matches. Large motion or a new face takes the
     /// new position immediately, so a previous subject cannot pull it back.
