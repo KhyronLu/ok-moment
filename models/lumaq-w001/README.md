@@ -9,3 +9,7 @@
 - Touliang 选用当前已发布的双边仿射 w001；它为 staged，验证集 PSNR 40.36 dB，未达到 45 dB 目标。网络输出是纹理，不是成片 RGB，须执行模型卡规定的前后处理。
 
 上述模型均为阶段版；源文件、模型卡和已记录的离线对拍不代表 Core ML 转换、整链效果、取景帧率或真机验收通过。历史照片的原图、`capturedStack`、`recipeSnapshot` 与既有参数解释不能因后续接入而被静默改变。
+
+## Detect Core ML 运行时基础
+
+`OKMoment/Resources/Models/LumaQDetectRawV1.mlpackage` 是同一 Detect w001 的 FP32 三原始头转换，尚未接到相机或成片。转换源提交、权重摘要与操作见 `scripts/convert_face_detect_coreml.py`；包内 `model.mlmodel` SHA-256 为 `691a63f5ead91deecc35f3f2bcff86e749e2ee5596afd92fe6688f819a557b21`，`weights/weight.bin` 为 `27e4def5b77a0214589d1af4a4883460288cf3083729e499d9b59556b0069452`。实图张量对照及预处理误差范围见 `docs/handoff/handoff-2026-11-14-face-runtime-foundation.md`。

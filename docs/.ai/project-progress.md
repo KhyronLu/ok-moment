@@ -17,6 +17,8 @@ description: >
 
 ## 当前状态
 
+- **2026-11-14 人脸检测运行时开发（未完成美颜）**：加入 w001 Detect 的 FP32 Core ML 原始头、Swift 预处理/解码/NMS 与独立模型加载器，Xcode 正确编译模型；尚未接到相机帧或成片渲染。Mac 上三张发布验证图的已准备张量经 Core ML 和 Swift 解码，得到 1/1/2 张脸，与发布 PyTorch 检测框最大坐标差约 0.0002 px；一张 377×531 合成图的预处理与 OpenCV 灰度画布最大差 1 个 8 位等级，尚需实图端到端验证。71 项 macOS 核心测试、模拟器无签名构建通过；模拟器模型 XCTest 及真机效果/性能尚未运行。模型和美颜链路仍未完成，详见新交接。
+
 - **2026-11-14 人脸模型接入准备（未完成）**：用户明确磨皮、提亮、瘦脸需取景与成片生效。已打开 Xcode；从 OSS 下载指定两组 detect、两组 align 及 Touliang 双边仿射 w001，十个权重 SHA 均匹配模型卡，20 个资产校验通过。两种检测权重相同；Align 手机近景误差和三轮前端依赖、Touliang 纹理后处理及版本限制见 `docs/handoff/handoff-2026-11-14-face-model-integration.md`。Align 两版及 detect 三个 raw heads 已做单次合成输入 Core ML 转换对拍；完整 detect decode 因 rank-6 不支持而未转。尚无 App 集成、整图对拍、模拟器或真机验收，不能声称已实现美颜或性能达标。
 
 - **当前分支**：codex/environment-adjustments-20261110

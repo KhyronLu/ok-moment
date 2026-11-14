@@ -18,14 +18,16 @@ app_sources, test_sources, resources, test_resources, groups = [], [], [], [], {
 for folder in ['OKMoment', 'Tests']:
     refs = []
     for path in sorted((root / folder).rglob('*')):
-        if not path.is_file(): continue
+        # A Core ML package is one Xcode resource, not a collection of files.
+        if any(parent.suffix == '.mlpackage' for parent in path.parents): continue
+        if not path.is_file() and path.suffix != '.mlpackage': continue
         if folder == 'Tests' and stage < 6: continue
         if 'Pipeline' in path.parts and stage < 2: continue
         if 'Storage' in path.parts and stage < 4: continue
         if path.name == 'PreferenceStore.swift' and stage < 6: continue
         relative = path.relative_to(root).as_posix()
         ext = path.suffix
-        filetype = {'.swift':'sourcecode.swift','.plist':'text.plist.xml','.json':'text.json','.cube':'text','.xcprivacy':'text.xml'}.get(ext, 'file')
+        filetype = {'.swift':'sourcecode.swift','.plist':'text.plist.xml','.json':'text.json','.cube':'text','.xcprivacy':'text.xml','.mlpackage':'folder.mlpackage'}.get(ext, 'file')
         ref = add(relative, f'{{isa = PBXFileReference; lastKnownFileType = {filetype}; path = {quoted(relative)}; sourceTree = SOURCE_ROOT; }}')
         refs.append(ref)
         if ext == '.swift':

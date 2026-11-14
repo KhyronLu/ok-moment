@@ -10,6 +10,12 @@ description: >
 
 # Debug Log
 
+## BUG-010：共享测试错误递归编译 Core ML 包（已修复）
+
+- **日期**：2026-11-14
+- **现象与根因**：将 `.mlpackage` 放入 App 资源后，共享测试脚本复制整个 Resources，SwiftPM 将包内部 `.mlmodel` 当独立资源编译，触发 coremlcompiler 沙箱写入错误。
+- **修复与验证**：临时 SwiftPM 核心测试副本排除 `Resources/Models`；Xcode App 工程将 `.mlpackage` 作为单个资源编译。修复后 71 项共享测试通过，iOS Simulator 无签名构建成功并生成 `.mlmodelc`。独立模型通过 macOS 真正加载与推理；不代表 iOS 真机通过。
+
 ## BUG-007：快门圆心没有响应（已关闭）
 
 - **日期**：2026-11-10
