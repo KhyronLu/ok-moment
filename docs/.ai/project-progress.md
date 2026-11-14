@@ -33,6 +33,7 @@ description: >
   - 新照片版本化接入人脸检测、Video/Advanced Align、Touliang 和磨皮/瘦脸/提亮；保留历史照片重算语义。检测框单次对齐并非模型卡多轮前端，样本误差和质量边界见 DEC-027，不能当成已验收。
   - macOS 共享核心 78 项通过，模拟器及 18 Pro 美颜相关定向各 27 项通过；真实样图临时测试通过但不是实时取景验收。完整真机 109 项中 Paji 3 个测试共 63 条断言失败，在未改动基线复现相同失败；未通过全套测试。
   - 用户报告 App 取景黑屏，原生和最简相机会话、物理主摄均黑，采集帧亮度固定；重启后系统相机恢复但 App 仍黑，脱离 Xcode 调试器和控制台直接启动、Release 构建、接入前旧版及其他第三方相机均黑，根因待查，见 BUG-012。未完成实时人脸、照片效果和帧率验收。
+  - 两款受影响 App 权限均已开启；设备相机服务同期出现 VideoToolbox 参数错误。临时 BGRA 输出和零旋转对照仍黑，测试修改撤回，根因未确定。
 - **2026-11-14 GitHub认证修复与最新版推送**
   - 用户明确要求解决GitHub访问并推送KhyronLu/ok-moment私有仓库，补充“git换成Khyronlu”。已验证Git原先从osxkeychain解析出OdilerCai，而CLI已授权KhyronLu存于系统钥匙串；两者不是同一套活动凭据。
   - 安装官方GitHub CLI2.104.0并按官方checksums核验；沿用既有KhyronLu钥匙串登录，无需重新设备授权。本项目.git/config限定GitHub helper/username为KhyronLu，后续提交使用该账号已验证ID生成的noreply邮箱；原其他项目osxkeychain不改，不重写历史作者。

@@ -15,6 +15,7 @@ description: >
 - **日期**：2026-11-14
 - **现象与证据**：用户报告 OK Moment 取景黑屏；Debug 系统原生 `AVCaptureVideoPreviewLayer` 对照也黑屏。用户确认系统自带相机前、后镜头均黑屏。App 会话启动且持续收到帧，但诊断采样的亮度均为 16（最小/最大均为 16），在美颜与显示处理之前已是均匀暗帧。
 - **后续对照**：用户报告重启后系统相机恢复，但 App 仍黑；切到物理主摄、只保留主摄输入与系统 PreviewLayer 的最简会话仍黑。用户称在 Xcode 点停止调试后系统相机恢复；脱离 Xcode 调试器及控制台直接启动 App、Release 构建和美颜接入前 `c9bbff7` Release 基线仍黑。用户后来确认其他第三方相机也黑，尚不能归因于调试器。Debug `--frame-diagnostics` 仅打印采样亮度统计，不保存画面；`--camera-physical-wide`、`--camera-minimal` 仅供隔离，后者需配合 `--native-preview`，不代表可拍照。
+- **补充**：用户确认 OK Moment 和其他受影响 App 的相机权限均已开启。macOS 控制台在该设备黑屏期间可见 cameracaptured 频繁报告 `VTPixelTransferSession` `err=-12902`；本机 SDK 的 `VTErrors.h` 将其定义为 `kVTParameterErr`。这只说明同期有参数错误，不证明该日志就是黑屏根因。临时改用 BGRA 视频输出或将采集旋转置零，用户反馈均仍黑，改动已撤回。
 - **边界**：目前未查明根因，不能断言设备硬件故障或 App 已修复。需要进一步检查系统权限、设备限制及设备侧的相机服务；恢复后重测原生、滤镜取景、拍照和美颜。
 
 ## BUG-011：Touliang 预览纹理采样与参考不一致（已修复）
