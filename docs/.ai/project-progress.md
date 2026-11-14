@@ -17,6 +17,8 @@ description: >
 
 ## 当前状态
 
+- **2026-11-14 Touliang 运行时基础（尚未接入）**：加入双边仿射 w001 Core ML 与参考 RGBA8 前处理、纹理 soft-light 合成工具；三份真实输入的模型输出与 PyTorch 最大差 ≤5.97e-7，合成图预处理逐元素一致、合成最大差 1 个 8-bit 值。72 项 macOS 核心测试和无签名模拟器构建通过；代码尚未连接取景或成片，模拟器/真机运行与完整美颜功能均未验收，详见 `docs/handoff/handoff-2026-11-14-face-runtime-foundation.md`。
+
 - **2026-11-14 人脸检测运行时开发（未完成美颜）**：加入 w001 Detect 的 FP32 Core ML 原始头、Swift 预处理/解码/NMS 与独立模型加载器，Xcode 正确编译模型；尚未接到相机帧或成片渲染。Mac 上三张发布验证图的已准备张量经 Core ML 和 Swift 解码，得到 1/1/2 张脸，与发布 PyTorch 检测框最大坐标差约 0.0002 px；一张 377×531 合成图的预处理与 OpenCV 灰度画布最大差 1 个 8 位等级，尚需实图端到端验证。71 项 macOS 核心测试、模拟器无签名构建通过；模拟器模型 XCTest 及真机效果/性能尚未运行。模型和美颜链路仍未完成，详见新交接。
 
 - **2026-11-14 人脸模型接入准备（未完成）**：用户明确磨皮、提亮、瘦脸需取景与成片生效。已打开 Xcode；从 OSS 下载指定两组 detect、两组 align 及 Touliang 双边仿射 w001，十个权重 SHA 均匹配模型卡，20 个资产校验通过。两种检测权重相同；Align 手机近景误差和三轮前端依赖、Touliang 纹理后处理及版本限制见 `docs/handoff/handoff-2026-11-14-face-model-integration.md`。Align 两版及 detect 三个 raw heads 已做单次合成输入 Core ML 转换对拍；完整 detect decode 因 rank-6 不支持而未转。尚无 App 集成、整图对拍、模拟器或真机验收，不能声称已实现美颜或性能达标。
