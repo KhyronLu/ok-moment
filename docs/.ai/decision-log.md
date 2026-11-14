@@ -2,7 +2,7 @@
 title: Decision Log
 type: decision-log
 project: OK Moment
-updated: 2026-11-10
+updated: 2026-11-14
 priority: higher-than-prd
 description: >
   开发过程决策日志，优先级高于 PRD；冲突时以本文件最新条目为准并回写 PRD/ADR。
@@ -184,3 +184,10 @@ VSCO 的「For This Photo」在编辑单张照片时做端侧分类，由影像�
 - **日期**：2026-11-10
 - **决策**：参数sheet使用系统背景交互API取消所有已有detent的背景遮罩，面板本身为纯黑，不模糊透出照片；不改配方数值、图像颜色或方向。保留当前布局与实时调节入口。
 - **验证**：修复前后模拟器同图同强度，可见区域关闭/打开面板像素对比修复后max0；两机修复版安装正常启动，用户明确确认打开面板不变灰。见BUG-008。
+
+
+## 2026-11-14 多Mac开发操作建议（未执行迁移）
+
+用户询问跨MacBook开发。说明Git私有远端同步源码/资源/交接，各Mac独立Xcode和自动签名，保持同Team/Bundle ID；不同开发者账号须有该Team权限。换机前推送、开工前拉取，同步开发使用不同分支。不复制构建缓存或把签名私钥放Git，不把App沙盒/聊天/Memory误称随源码自动同步。
+
+本机实际git ls-remote返回Repository not found，当前功能分支codex/environment-adjustments-20261110尚不能证明已在远端；新机clone前需先修复访问并推送。本次未改签名策略、仓库权限或工程，仅给出建议。依据：GitHub克隆/推送官方文档、Apple自动签名官方文档。

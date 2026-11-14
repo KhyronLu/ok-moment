@@ -2,7 +2,7 @@
 title: Project Progress
 type: project-progress
 project: OK Moment
-updated: 2026-11-10
+updated: 2026-11-14
 description: >
   项目开发进度实时记录：阶段、分支、代码状态、最近进展。每次会话更新。
   AI 在本文件新增进展或修改当前状态后，必须同步更新 frontmatter 的 updated 字段为当日日期（YYYY-MM-DD）。
@@ -21,6 +21,11 @@ description: >
 - **阶段**：环境自动建议、三套完整个人配方已接入并安装18 Pro与Duo；68核心/97模拟器通过。用户确认新配方可见、强度面板去遮罩后不变灰；长时性能与发热仍未完整通过。
 - **代码**：原生采集、实时配方、拍摄存储、回看修改和偏好已实现；详见 README.md
 - **工具链**：Xcode 工程、Python 3 工程生成器、macOS 共享核心测试脚本
+- **2026-11-14 多台Mac开发流程说明（未迁移）**
+  - 用户询问如何在不同MacBook继续同一App；说明采用同一私有Git仓库、每机独立checkout与Xcode环境，换机前commit/push、开工前pull；并行开发用不同分支。当前功能分支为codex/environment-adjustments-20261110，不能只clone过期main当最新代码。
+  - 本次只读复核：Xcode27.2(27B52)，工作区仅个人Team配置；Git ls-remote仍返回Repository not found，因此最新本地代码不能说已同步到GitHub或另一台Mac。需先核实仓库与访问权限，再推送该分支。
+  - 签名建议每机Xcode登录同开发账号或同Team成员，保持同Bundle ID并使用自动签名；私钥不进Git。源码/配方/仓库交接可同步，手机沙盒照片、聊天与Basic Memory存储并非git clone内容。Basic Memory另行连同一存储或迁移必要笔记。
+  - 本轮是操作说明和只读验证，未修改App、未配置新电脑、未重跑构建/测试；68/97及手机验收仍为此前记录。建议尚不构成已完成多机迁移。
 - **2026-11-10 VSCO 智能配方推荐评估**
   - 回读 Basic Memory 的原包四款、环境测量与个人三配方记录，核对当前分支代码。取景已能在同一张 96px 小图试算七款真实风格，按显示域缺陷比较。源画面没有明显缺陷时，配方比较会提前退出。
   - 核对 VSCO 工程团队原文与 iOS 复盘。建议用用户选过的实拍样片验证审美排序，先离线盲选，再决定是否放进取景。参见决策日志的待确认评估。
