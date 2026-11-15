@@ -18,29 +18,36 @@ struct CameraAdjustmentBar: View {
     @Binding var section: CameraAdjustmentSection
     let cancel: () -> Void
     let finish: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var selectionMotion
     @State private var color: PajiAdjustment = .exposure
     @State private var beauty: CameraBeautyControl = .slimFace
 
     var body: some View {
         CameraGlassGroup { controls }
+            .sensoryFeedback(.selection, trigger: section.rawValue + ":" + selectedID)
     }
 
     private var controls: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Button("取消", action: cancel)
-                    .frame(width: 44, height: 38)
-                    .cameraGlass(in: Capsule())
+                Button(action: cancel) {
+                    Text("取消").frame(width: 44, height: 44)
+                        .cameraGlass(in: Capsule()).contentShape(Capsule())
+                }
                 Spacer(minLength: 4)
                 HStack(spacing: 18) {
                     ForEach(CameraAdjustmentSection.allCases, id: \.self) { item in
                         Button { section = item } label: {
                             Text(item.rawValue)
                                 .foregroundStyle(CameraChrome.ink.opacity(section == item ? 1 : 0.48))
-                                .frame(height: 40)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                                 .overlay(alignment: .bottom) {
                                     if section == item {
-                                        Rectangle().fill(CameraChrome.ink).frame(height: 1).padding(.bottom, 4)
+                                        Capsule().fill(CameraChrome.ink).frame(width: 25, height: 1.5)
+                                            .matchedGeometryEffect(id: "section", in: selectionMotion)
+                                            .padding(.bottom, 5)
                                     }
                                 }
                         }.accessibilityAddTraits(section == item ? .isSelected : [])
@@ -49,44 +56,56 @@ struct CameraAdjustmentBar: View {
                 .padding(.horizontal, 13)
                 .cameraGlass(in: Capsule(), interactive: false)
                 Spacer(minLength: 4)
-                Button("完成", action: finish)
-                    .frame(width: 44, height: 38)
-                    .cameraGlass(in: Capsule(), emphasized: true)
+                Button(action: finish) {
+                    Text("完成").frame(width: 44, height: 44)
+                        .cameraGlass(in: Capsule(), emphasized: true).contentShape(Capsule())
+                }
             }
             .font(.system(size: 13))
             .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
             .disabled(model.busy)
 
-            HStack(spacing: 12) {
-                Text(parameterTitle)
-                Spacer()
-                Text(displayValue).monospacedDigit()
-                if section != .filters {
-                    Button("复位", action: resetParameter)
-                        .foregroundStyle(CameraChrome.ink.opacity(0.55))
-                        .accessibilityLabel("复位\(parameterTitle)")
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    Text(parameterTitle)
+                    Spacer()
+                    Text(displayValue).monospacedDigit()
+                    if section != .filters {
+                        Button("复位", action: resetParameter)
+                            .foregroundStyle(CameraChrome.ink.opacity(0.55))
+                            .accessibilityLabel("复位\(parameterTitle)")
+                    }
                 }
-            }
-            .font(.system(size: 12))
-            .frame(height: 26)
+                .font(.system(size: 12))
+                .frame(height: 26)
 
-            CameraFineSlider(value: parameter, neutral: section == .color ? color.neutral : nil,
-                             title: parameterTitle, displayValue: displayValue)
-                .disabled(model.busy || (section == .filters && model.selectedRecipe.isOriginal))
+                CameraFineSlider(value: parameter, neutral: section == .color ? color.neutral : nil,
+                                 title: parameterTitle, displayValue: displayValue)
+                    .disabled(model.busy || (section == .filters && model.selectedRecipe.isOriginal))
+            }
+            .id(section.rawValue + ":" + parameterTitle)
+            .transition(.opacity)
 
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 7) { choices }
-                        .padding(.vertical, 4)
+                        .animation(selectionAnimation, value: selectedID)
                 }
                 .onAppear { proxy.scrollTo(selectedID, anchor: .center) }
-                .onChange(of: section) { _, _ in proxy.scrollTo(selectedID, anchor: .center) }
+                .onChange(of: selectedID) { _, _ in
+                    withAnimation(selectionAnimation) { proxy.scrollTo(selectedID, anchor: .center) }
+                }
             }
-            .frame(height: 40)
+            .id(section)
+            .transition(.opacity)
+            .frame(height: 44)
             .disabled(model.busy)
         }
+        .animation(selectionAnimation, value: section)
+        .animation(selectionAnimation, value: color)
+        .animation(selectionAnimation, value: beauty)
         .foregroundStyle(CameraChrome.ink)
-        .buttonStyle(.plain)
+        .buttonStyle(CameraPressStyle())
         .padding(.horizontal, 18)
         .padding(.top, 12)
         .padding(.bottom, 8)
@@ -123,7 +142,8 @@ struct CameraAdjustmentBar: View {
                 .padding(.horizontal, 13).frame(height: 30)
                 .cameraGlass(in: Capsule(), emphasized: selected)
                 .overlay(Capsule().strokeBorder(CameraChrome.ink.opacity(selected ? 0.7 : 0.12), lineWidth: 0.5))
-                .contentShape(Capsule())
+                .frame(height: 44)
+                .contentShape(Rectangle())
         }.accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -179,11 +199,25 @@ struct CameraAdjustmentBar: View {
     }
 
     private func resetParameter() { parameter.wrappedValue = section == .color ? color.neutral : 0 }
+
+    private var selectionAnimation: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.2) }
 }
 
 enum CameraChrome {
     static let background = Color(red: 0.043, green: 0.039, blue: 0.031)
     static let ink = Color(red: 0.94, green: 0.915, blue: 0.865)
+}
+
+/// Plain and glass controls share a visible response over their full touch area.
+struct CameraPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
 }
 
 /// A shared container lets adjacent controls participate in native glass rendering.

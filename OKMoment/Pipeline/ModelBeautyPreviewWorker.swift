@@ -113,8 +113,14 @@ final class ModelBeautyPreviewWorker: @unchecked Sendable {
                 if analyzeFace {
                     let faces = output?.faces ?? []
                     misses = faces.isEmpty ? min(2, misses+1) : 0
+                    if misses != 1 {
+                        if version >= 6, let output, !faces.isEmpty {
+                            observed = output.stabilizingLiveGeometry(previous: target,
+                                interval: lastFaceAt > 0 ? now-lastFaceAt : 0.2,
+                                slimStrength: params.slimFace).faces
+                        } else { observed = faces }
+                    }
                     if !faces.isEmpty { lastFaceAt = now }
-                    if misses != 1 { observed = faces }
                     nextFace = max(nextFace, now+min(0.65, elapsed*1.8))
                 }
                 let tone = analyzeTone ? output : nil

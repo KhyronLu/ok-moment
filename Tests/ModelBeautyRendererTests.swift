@@ -245,6 +245,64 @@ final class ModelBeautyRendererTests: XCTestCase {
         XCTAssertTrue(next.withoutFaces().transitioning(from: next, fraction: 1).faces.isEmpty)
     }
 
+    func testMaximumSlimLiveFilterReducesRenderedJawJitterAndPreservesContour() throws {
+        func analysis(jitter: CGFloat) throws -> ModelBeautyAnalysis {
+            let boundary = [CGPoint(x: 0.20+jitter, y: 0.20), CGPoint(x: 0.21+jitter, y: 0.48),
+                CGPoint(x: 0.27+jitter, y: 0.68), CGPoint(x: 0.40+jitter, y: 0.81),
+                CGPoint(x: 0.50, y: 0.85), CGPoint(x: 0.60-jitter, y: 0.81),
+                CGPoint(x: 0.73-jitter, y: 0.68), CGPoint(x: 0.79-jitter, y: 0.48),
+                CGPoint(x: 0.80-jitter, y: 0.20)]
+            let contour = try XCTUnwrap(ModelBeautyAnalysis.Face.Contour(boundary: boundary,
+                jawLeft: boundary[2], jawRight: boundary[6], mouth: CGPoint(x: 0.5, y: 0.65)))
+            return .init(faces: [.init(left: boundary[1], right: boundary[7], chin: boundary[4],
+                leftEye: CGPoint(x: 0.38, y: 0.32), rightEye: CGPoint(x: 0.62, y: 0.32), contour: contour)], texture: nil)
+        }
+        var bytes = [UInt8](repeating: 255, count: 64*64*4)
+        for y in 0..<64 { for x in 0..<64 {
+            let shade: UInt8 = (x/2+y/3).isMultiple(of: 2) ? 60 : 200
+            let i = (y*64+x)*4
+            bytes[i] = shade; bytes[i+1] = shade; bytes[i+2] = shade
+        } }
+        let image = CIImage(bitmapData: Data(bytes), bytesPerRow: 64*4, size: CGSize(width: 64, height: 64),
+                            format: .RGBA8, colorSpace: color)
+        func render(_ sample: ModelBeautyAnalysis) -> [UInt8] {
+            pixels(ModelBeautyRenderer.apply(image, beauty: .init(slimFace: 1), analysis: sample, version: 7))
+        }
+        var stable = try analysis(jitter: 0)
+        var lastRaw = render(stable), lastFiltered = lastRaw
+        var rawChange = 0, filteredChange = 0
+        for frame in 0..<16 {
+            let raw = try analysis(jitter: frame.isMultiple(of: 2) ? 0.012 : -0.012)
+            stable = raw.stabilizingLiveGeometry(previous: stable, interval: 0.2, slimStrength: 1)
+            let filteredContour = try XCTUnwrap(stable.faces.first?.contour)
+            let rebuilt = try XCTUnwrap(ModelBeautyAnalysis.Face.Contour(boundary: filteredContour.boundary,
+                jawLeft: filteredContour.jawLeft, jawRight: filteredContour.jawRight,
+                mouth: filteredContour.mouth, jawBoundary: filteredContour.jawBoundary))
+            XCTAssertEqual(filteredContour.mask, rebuilt.mask, "The skin mask must follow the stabilized outline")
+            let rawPixels = render(raw), filteredPixels = render(stable)
+            rawChange += zip(lastRaw, rawPixels).reduce(0) { $0 + abs(Int($1.0)-Int($1.1)) }
+            filteredChange += zip(lastFiltered, filteredPixels).reduce(0) { $0 + abs(Int($1.0)-Int($1.1)) }
+            lastRaw = rawPixels; lastFiltered = filteredPixels
+        }
+        XCTAssertGreaterThan(rawChange, 100)
+        XCTAssertLessThan(Double(filteredChange), Double(rawChange)*0.55,
+                          "100% slimming must damp noisy detections before building the deformation mesh")
+    }
+
+    func testLiveGeometryFollowsDeliberateMovementAndDoesNotBlendNewSubjects() throws {
+        func analysis(_ x: CGFloat) -> ModelBeautyAnalysis {
+            .init(faces: [.init(left: CGPoint(x: x, y: 0.45), right: CGPoint(x: x+0.4, y: 0.45),
+                chin: CGPoint(x: x+0.2, y: 0.8), leftEye: CGPoint(x: x+0.1, y: 0.3),
+                rightEye: CGPoint(x: x+0.3, y: 0.3))], texture: nil)
+        }
+        let old = analysis(0.2)
+        let moving = analysis(0.3).stabilizingLiveGeometry(previous: old, interval: 0.2, slimStrength: 1)
+        XCTAssertGreaterThan(try XCTUnwrap(moving.faces.first).left.x, 0.295,
+                             "Strong stabilization must still follow deliberate head motion")
+        let another = analysis(0.6).stabilizingLiveGeometry(previous: old, interval: 0.2, slimStrength: 1)
+        XCTAssertEqual(another.faces.first?.left.x, 0.6, "A new subject must not inherit the previous face's position")
+    }
+
     func testCapturedTouliangToneReplaysTheVisiblePreviewStrength() throws {
         let tone = Data([174, 162, 168, 255])
         let source = CIImage(color: CIColor(red: 0.36, green: 0.30, blue: 0.24))

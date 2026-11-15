@@ -106,6 +106,19 @@ struct ModelBeautyAnalysis: Sendable {
                         leftEye: mix(old.leftEye, leftEye), rightEye: mix(old.rightEye, rightEye),
                         contour: shape ?? contour, gain: old.gain+(gain-old.gain)*fraction)
         }
+
+        fileprivate func filteringGeometry(from old: Face, fraction: CGFloat) -> Face {
+            let moved = moving(from: old, fraction: fraction)
+            // The skin mask must describe the filtered outline as well. This
+            // runs once per inference, never on the per-frame render path.
+            let shape = moved.contour.flatMap {
+                Contour(boundary: $0.boundary, jawLeft: $0.jawLeft, jawRight: $0.jawRight,
+                        mouth: $0.mouth, jawBoundary: $0.jawBoundary)
+            }
+            return Face(left: moved.left, right: moved.right, chin: moved.chin,
+                        leftEye: moved.leftEye, rightEye: moved.rightEye,
+                        contour: shape, gain: gain)
+        }
     }
     let faces: [Face]
     /// Packed RGBA8 texture in top-to-bottom row order, 288×384.
@@ -129,6 +142,44 @@ struct ModelBeautyAnalysis: Sendable {
     func configured(faces: Bool, texture: Bool) -> Self {
         Self(faces: faces ? self.faces : [], texture: texture ? self.texture : nil,
              averageTexture: texture ? averageTexture : nil)
+    }
+
+    /// Filter detector noise before interpolating preview frames. Small motion
+    /// gets stronger damping at high slim strength; deliberate motion catches
+    /// up quickly. Stills retain the unfiltered, single-image geometry.
+    func stabilizingLiveGeometry(previous: Self, interval: TimeInterval, slimStrength: Float) -> Self {
+        var available = Array(previous.faces.indices)
+        let dt = min(0.5, max(0.05, interval))
+        let strength = CGFloat(min(1, max(0, slimStrength)))
+        let filtered = faces.map { face -> Face in
+            guard let match = available.min(by: {
+                hypot(previous.faces[$0].center.x-face.center.x, previous.faces[$0].center.y-face.center.y) <
+                hypot(previous.faces[$1].center.x-face.center.x, previous.faces[$1].center.y-face.center.y)
+            }) else { return face }
+            let old = previous.faces[match]
+            let width = hypot(face.right.x-face.left.x, face.right.y-face.left.y)
+            let oldWidth = hypot(old.right.x-old.left.x, old.right.y-old.left.y)
+            let distance = hypot(old.center.x-face.center.x, old.center.y-face.center.y)
+            guard width > 0.02, oldWidth > 0.02, distance < min(0.15, width*0.6),
+                  (0.65...1.55).contains(width/oldWidth),
+                  (old.contour == nil) == (face.contour == nil) else { return face }
+            available.removeAll { $0 == match }
+            let anchors = [(old.left, face.left), (old.right, face.right), (old.chin, face.chin),
+                           (old.leftEye, face.leftEye), (old.rightEye, face.rightEye)]
+            let motion = anchors.reduce(CGFloat(0)) {
+                $0 + hypot($1.1.x-$1.0.x, $1.1.y-$1.0.y)
+            } / CGFloat(anchors.count) / width
+            // Express motion per second so varying model inference cadence
+            // does not make the face alternate between sticky and jumpy.
+            let speed = motion / dt
+            let t = min(1, max(0, (speed-0.04)/0.45))
+            let moving = t*t*(3-2*t)
+            let stationaryTime = 0.16+0.30*strength
+            let time = stationaryTime+(0.045-stationaryTime)*moving
+            let fraction = 1-exp(-dt/time)
+            return face.filteringGeometry(from: old, fraction: fraction)
+        }
+        return Self(faces: filtered, texture: texture, averageTexture: averageTexture)
     }
 
     /// Blend landmark updates on each displayed frame. A single inference is

@@ -7,6 +7,7 @@ struct CameraScreen: View {
     @StateObject private var model: CaptureModel
     @StateObject private var services: ViewfinderServices
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("okmoment.autoAdjustEnabled") private var autoAdjustEnabled = true
     @AppStorage("okmoment.mirrorFrontPreview") private var frontPreviewMirrored = true
     @AppStorage("okmoment.frontPhotoFollowsPreview") private var frontPhotoFollowsPreview = true
@@ -29,12 +30,17 @@ struct CameraScreen: View {
         VStack(spacing: 0) {
             header
             if tab == 0 {
-                viewfinder
-                shutterRow
+                VStack(spacing: 0) {
+                    viewfinder
+                    shutterRow
+                }.transition(.opacity)
             } else {
                 CameraRollScreen(capture: model, initialRecord: rollStartsAtLatest ? model.records.first : nil)
+                    .transition(.opacity)
             }
         }
+        .animation(interfaceAnimation, value: tab)
+        .sensoryFeedback(.selection, trigger: adjustmentSection != nil) { _, expanded in expanded }
         .background(CameraChrome.background).foregroundStyle(CameraChrome.ink)
         .preferredColorScheme(.dark).tint(.white)
         .task {
@@ -174,19 +180,25 @@ struct CameraScreen: View {
                 }
                 VStack {
                     Spacer(minLength: 0)
+                    if !model.isDemo {
+                        bottomCameraControls.padding(.horizontal, 18).padding(.bottom, 2)
+                    }
                     if let section = adjustmentSection {
                         CameraAdjustmentBar(model: model, section: Binding(get: { adjustmentSection ?? section },
                             set: { adjustmentSection = $0 }), cancel: cancelAdjustments, finish: finishAdjustments)
+                            .transition(adjustmentTransition)
                     } else {
                         VStack(spacing: 0) {
                             adjustmentPrompt
                             adjustmentCategories
                         }
-                        .padding(.bottom, 8).padding(.top, 20)
+                        .padding(.bottom, 8).padding(.top, 8)
                         .background(LinearGradient(colors: [.clear, .black.opacity(0.35)],
                                                    startPoint: .top, endPoint: .bottom))
+                        .transition(adjustmentTransition)
                     }
                 }
+                .animation(interfaceAnimation, value: adjustmentSection != nil)
                 if let message = camera.message, !model.isDemo {
                     VStack(spacing: 14) {
                         Image(systemName: "camera").font(.title)
@@ -213,7 +225,7 @@ struct CameraScreen: View {
                             .cameraGlass(in: Capsule())
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CameraPressStyle())
                     .accessibilityLabel("打开\(section.rawValue)")
                 }
             }
@@ -224,7 +236,6 @@ struct CameraScreen: View {
 
     private var shutterRow: some View {
         VStack(spacing: 0) {
-            if !model.isDemo { bottomCameraControls }
             CameraGlassGroup {
                 ZStack {
                     HStack {
@@ -244,9 +255,7 @@ struct CameraScreen: View {
                             VStack(spacing: 7) {
                                 Image(systemName: "slider.horizontal.3").font(.system(size: 18, weight: .light))
                                 Text("修图").font(.system(size: 11))
-                            }.frame(width: 54, height: 64)
-                                .cameraGlass(in: RoundedRectangle(cornerRadius: 18))
-                                .frame(width: 64, height: 80)
+                            }.frame(width: 64, height: 80).contentShape(Rectangle())
                         }.accessibilityLabel("修图，打开本卷")
                     }
                     Button { model.capture(using: camera, followsFrontPreview: frontPhotoFollowsPreview) } label: {
@@ -280,7 +289,7 @@ struct CameraScreen: View {
             .frame(height: 26)
             .foregroundStyle(CameraChrome.ink.opacity(0.55))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CameraPressStyle())
         .padding(.horizontal, 18).padding(.top, 7).padding(.bottom, 1)
         .background(CameraChrome.background)
         .overlay(alignment: .top) {
@@ -312,26 +321,23 @@ struct CameraScreen: View {
     }
 
     private var bottomCameraControls: some View {
-        CameraGlassGroup {
-            ZStack {
-                if !camera.availableZoomOptions.isEmpty { zoomControls }
-                if camera.canSwitchCamera {
-                    HStack {
-                        Spacer()
-                        Button { camera.switchCamera() } label: {
-                            Image(systemName: "camera.rotate")
-                                .font(.system(size: 17, weight: .light))
-                                .frame(width: 36, height: 32)
-                                .cameraGlass(in: Capsule())
-                        }
-                        .accessibilityLabel(camera.position == .back ? "切换到前置摄像头" : "切换到后置摄像头")
-                        .disabled(model.busy || camera.isSwitchingCamera || camera.isSwitchingZoom ||
-                                  !camera.isRunning || !camera.isOrientationReady)
+        ZStack {
+            if !camera.availableZoomOptions.isEmpty { zoomControls }
+            if camera.canSwitchCamera {
+                HStack {
+                    Spacer()
+                    Button { camera.switchCamera() } label: {
+                        Image(systemName: "camera.rotate")
+                            .font(.system(size: 17, weight: .light))
+                            .frame(width: 44, height: 36).contentShape(Rectangle())
                     }
+                    .accessibilityLabel(camera.position == .back ? "切换到前置摄像头" : "切换到后置摄像头")
+                    .disabled(model.busy || camera.isSwitchingCamera || camera.isSwitchingZoom ||
+                              !camera.isRunning || !camera.isOrientationReady)
                 }
             }
-            .frame(height: 36)
         }
+        .frame(height: 36)
     }
 
     private var zoomControls: some View {
@@ -345,10 +351,18 @@ struct CameraScreen: View {
                     else { camera.selectZoom(option) }
                 } label: {
                     Text(option.title).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 10).frame(height: 30)
-                        .cameraGlass(in: Capsule(), emphasized: camera.selectedZoomID == option.id)
-                }.buttonStyle(.plain)
+                        .foregroundStyle(CameraChrome.ink.opacity(camera.selectedZoomID == option.id ? 1 : 0.5))
+                        .background(CameraChrome.ink.opacity(camera.selectedZoomID == option.id ? 0.12 : 0), in: Capsule())
+                        .frame(height: 36).contentShape(Rectangle())
+                }.buttonStyle(CameraPressStyle())
             }
         }.disabled(model.busy || camera.isSwitchingZoom || camera.isSwitchingCamera)
+    }
+
+    private var interfaceAnimation: Animation? { reduceMotion ? nil : .easeInOut(duration: 0.22) }
+
+    private var adjustmentTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 14))
     }
     private func focusGesture(size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 0)
