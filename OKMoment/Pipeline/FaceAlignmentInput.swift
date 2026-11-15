@@ -5,18 +5,20 @@ import Foundation
 enum FaceAlignmentInput {
     struct Crop { let tensor: [Float]; let transform: [Float] }
     static func prepare(gray: [UInt8], width: Int, height: Int,
-                        face: FaceDetectionDecode.Face) -> Crop? {
+                        face: FaceDetectionDecode.Face, roll: Float = 0) -> Crop? {
         guard width > 1, height > 1, gray.count == width * height else { return nil }
         let boxWidth = face.x2 - face.x1, boxHeight = face.y2 - face.y1
         guard boxWidth >= 20, boxHeight >= 20 else { return nil }
         let side = max(boxWidth, boxHeight) * 1.2
         let step = side / 192
-        let left = (face.x1 + face.x2 - side) / 2
-        let top = (face.y1 + face.y2 - side) / 2
-        let matrix: [Float] = [step, 0, left, 0, step, top]
+        let c = cos(roll) * step, s = sin(roll) * step
+        let left = roll == 0 ? (face.x1 + face.x2 - side) / 2 : (face.x1 + face.x2) / 2 - 96 * (c - s)
+        let top = roll == 0 ? (face.y1 + face.y2 - side) / 2 : (face.y1 + face.y2) / 2 - 96 * (s + c)
+        let matrix: [Float] = [c, -s, left, s, c, top]
         var patch = [Float](repeating:127, count:192*192)
         for y in 0..<192 { for x in 0..<192 {
-            let sx = Float(x) * step + left, sy = Float(y) * step + top
+            let sx = Float(x) * c - Float(y) * s + left
+            let sy = Float(x) * s + Float(y) * c + top
             let ix = Int(sx.rounded(.towardZero)), iy = Int(sy.rounded(.towardZero))
             guard ix >= 0, iy >= 0, ix + 1 < width, iy + 1 < height else { continue }
             let dx = sx - Float(ix), dy = sy - Float(iy)

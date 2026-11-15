@@ -30,6 +30,10 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var isOrientationReady = false
     @Published private(set) var permissionDenied = false
     @Published private(set) var message: String?
+    @Published private(set) var position: AVCaptureDevice.Position = .back
+    @Published private(set) var isSwitchingCamera = false
+    @Published private(set) var cameraSwitchError: String?
+    var canSwitchCamera: Bool { Self.frontDevice != nil }
     @Published private(set) var availableZoomOptions: [CameraZoomOption] = []
     @Published private(set) var selectedZoomID = "wide"
     @Published private(set) var currentDisplayZoomFactor: CGFloat = 1
@@ -57,6 +61,7 @@ final class CameraController: NSObject, ObservableObject {
     private var lastFrameDiagnostic = 0.0 // videoQueue only
     #endif
     private var configured = false
+    private var sessionPosition: AVCaptureDevice.Position = .back // sessionQueue only
     private var wantsRunning = false
     private var sessionFailure: String? // sessionQueue; retained until a successful retry
     private var photoHandler: ((Result<Data, Error>) -> Void)?
@@ -192,7 +197,7 @@ final class CameraController: NSObject, ObservableObject {
         // Retry-safe if device configuration was interrupted or failed midway.
         session.inputs.forEach { session.removeInput($0) }
         session.outputs.forEach { session.removeOutput($0) }
-        guard let device = Self.rearDevice() else {
+        guard let device = sessionPosition == .front ? Self.frontDevice : Self.rearDevice() else {
             throw CameraError.unavailable
         }
         let input = try AVCaptureDeviceInput(device: device)
@@ -219,13 +224,24 @@ final class CameraController: NSObject, ObservableObject {
         // Do not assume a sensor mounting angle. The attached display layer
         // supplies the system angle after the session is running.
         connectionAngle = nil
-        for connection in [video.connection(with: .video), photoOutput.connection(with: .video)] {
-            if let connection, connection.isVideoMirroringSupported {
-                connection.automaticallyAdjustsVideoMirroring = false
-                connection.isVideoMirrored = false
-            }
-        }
+        configureMirroring(for: device.position)
         photoOutput.maxPhotoQualityPrioritization = .balanced
+        try configureDevice(device)
+        configured = true
+    }
+
+    private func configureMirroring(for position: AVCaptureDevice.Position) {
+        if let video = videoOutput.connection(with: .video), video.isVideoMirroringSupported {
+            video.automaticallyAdjustsVideoMirroring = false
+            video.isVideoMirrored = position == .front
+        }
+        if let photo = photoOutput.connection(with: .video), photo.isVideoMirroringSupported {
+            photo.automaticallyAdjustsVideoMirroring = false
+            photo.isVideoMirrored = false
+        }
+    }
+
+    private func configureDevice(_ device: AVCaptureDevice) throws {
         try device.lockForConfiguration()
         defer { device.unlockForConfiguration() }
         if device.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }) {
@@ -234,13 +250,74 @@ final class CameraController: NSObject, ObservableObject {
         }
         try configureZoom(device) // device remains locked by configure()
         configureFocusExposure(device)
-        configured = true
+    }
+
+    @MainActor func switchCamera() {
+        guard canSwitchCamera, isRunning, !isSwitchingCamera, !isSwitchingZoom,
+              isOrientationReady || Self.usesNativePreview else { return }
+        isSwitchingCamera = true
+        cameraSwitchError = nil
+        focusExposureError = nil
+        zoomError = nil
+        setConnectionAngle(nil)
+        sessionQueue.async { self.switchCameraOnSessionQueue() }
+    }
+
+    private func switchCameraOnSessionQueue() {
+        defer {
+            let position = sessionPosition
+            DispatchQueue.main.async {
+                self.position = position
+                self.isSwitchingCamera = false
+            }
+        }
+        guard wantsRunning, session.isRunning, !session.isInterrupted, !photoCaptureInFlight,
+              !zoomRampInFlight, let previous = session.inputs.first as? AVCaptureDeviceInput else { return }
+        let next: AVCaptureDevice.Position = sessionPosition == .back ? .front : .back
+        do {
+            guard let device = next == .front ? Self.frontDevice : Self.rearDevice() else {
+                throw CameraError.unavailable
+            }
+            let input = try AVCaptureDeviceInput(device: device)
+            try replaceInput(previous, with: input)
+            sessionPosition = next
+            logSessionEvent(next == .front ? "switched-front" : "switched-rear")
+        } catch {
+            DispatchQueue.main.async { self.cameraSwitchError = "切换镜头失败，请重试。" }
+            if !configured {
+                sessionFailure = CameraError.unavailable.localizedDescription
+                synchronizeSessionState(event: "switch-restore-failed")
+            }
+        }
+    }
+
+    private func replaceInput(_ previous: AVCaptureDeviceInput, with input: AVCaptureDeviceInput) throws {
+        invalidateFrames()
+        session.beginConfiguration()
+        defer {
+            session.commitConfiguration()
+            if let active = session.inputs.first as? AVCaptureDeviceInput {
+                configureMirroring(for: active.device.position)
+            }
+        }
+        session.removeInput(previous)
+        do {
+            guard session.canAddInput(input) else { throw CameraError.unavailable }
+            session.addInput(input)
+            try configureDevice(input.device)
+        } catch {
+            if session.inputs.contains(where: { $0 === input }) { session.removeInput(input) }
+            if session.canAddInput(previous) { session.addInput(previous) }
+            else { configured = false }
+            throw error
+        }
     }
 
     /// One direction boundary: the system angle rotates video pixels at their
     /// connection. Photo EXIF receives that same angle at the shutter. No angle
     /// is sent to FrameStore or used by the CI/Metal renderer.
-    @MainActor func setConnectionAngle(from source: UUID, angle: CGFloat?) {
+    @MainActor func setConnectionAngle(from source: UUID, angle: CGFloat?, position: AVCaptureDevice.Position) {
+        guard !isSwitchingCamera, self.position == position else { return }
         if angle == nil {
             // A dismantled old view must not revoke the replacement view.
             guard previewSourceID == source else { return }
@@ -312,6 +389,8 @@ final class CameraController: NSObject, ObservableObject {
         }
         return nil
     }
+    private static let frontDevice = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)
+        ?? AVCaptureDevice.default(.builtInTrueDepthCamera, for: .video, position: .front)
 
     private static func nativeZoomFactor(for type: AVCaptureDevice.DeviceType,
                                          in device: AVCaptureDevice) -> CGFloat? {
@@ -407,7 +486,7 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     private static func zoomOptions(for device: AVCaptureDevice) -> [CameraZoomOption] {
-        guard let multiplier = displayMultiplier(for: device) else { return [] }
+        guard device.position == .back, let multiplier = displayMultiplier(for: device) else { return [] }
         return zoomOptions(displayMultiplier: multiplier,
             ultraWideVideoZoomFactor: nativeZoomFactor(for: .builtInUltraWideCamera, in: device),
             minimum: device.minAvailableVideoZoomFactor,
@@ -417,11 +496,13 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     private func configureZoom(_ device: AVCaptureDevice) throws {
-        guard let wide = Self.zoomOptions(for: device).first(where: { $0.id == "wide" }) else {
-            throw CameraError.unavailable
+        if device.position == .back {
+            guard let wide = Self.zoomOptions(for: device).first(where: { $0.id == "wide" }) else {
+                throw CameraError.unavailable
+            }
+            device.videoZoomFactor = wide.videoZoomFactor
+            requestedZoomID = wide.id
         }
-        device.videoZoomFactor = wide.videoZoomFactor
-        requestedZoomID = wide.id
         zoomDevice = device
         zoomObservations.forEach { $0.invalidate() }
         zoomObservations = [
@@ -610,8 +691,9 @@ final class CameraController: NSObject, ObservableObject {
         sessionQueue.async {
             guard self.canAdjustFocusExposure, let device = self.zoomDevice,
                   let angle = self.connectionAngle, angle == expectedAngle else { return }
+            let mirrored = self.videoOutput.connection(with: .video)?.isVideoMirrored == true
             guard let target = FocusExposureGeometry.devicePoint(at: point, previewSize: previewSize,
-                bufferSize: bufferSize, connectionAngle: angle) else {
+                bufferSize: bufferSize, connectionAngle: angle, mirrored: mirrored) else {
                 DispatchQueue.main.async { self.focusExposureError = "取景位置尚未就绪，请稍后重试。" }
                 return
             }
@@ -810,7 +892,7 @@ enum CameraError: LocalizedError {
     case unavailable, notReady, invalidPhoto, zoomUnavailable
     var errorDescription: String? {
         switch self {
-        case .unavailable: return "没有可用的后置相机。请在 iPhone 真机上拍摄。"
+        case .unavailable: return "没有可用的相机。请在 iPhone 真机上拍摄。"
         case .notReady: return "相机尚未就绪，请稍后重试。"
         case .invalidPhoto: return "未能读取照片，请重拍。"
         case .zoomUnavailable: return "当前拍摄配置不支持这个倍率。"

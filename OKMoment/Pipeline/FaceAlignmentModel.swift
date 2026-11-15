@@ -7,7 +7,8 @@ final class FaceAlignmentModel {
     enum Variant { case video, advanced }
     enum Failure: Error { case missingModel, invalidInput, invalidOutput }
     struct Point { let x: Float; let y: Float }
-    struct Result {
+    /// OK Moment 点位. The first 106 points use the released shared layout.
+    struct OKMomentLandmarks {
         let points: [Point] // all 282; first 106 are common landmarks
         let faceScore: Float
         let eyeScore: [Float]
@@ -39,7 +40,7 @@ final class FaceAlignmentModel {
         return output
     }
     /// `transform` is the 2×3 crop-to-source affine in row-major order.
-    func predict(normalizedCrop: [Float], transform: [Float]) throws -> Result {
+    func predict(normalizedCrop: [Float], transform: [Float]) throws -> OKMomentLandmarks {
         guard normalizedCrop.count == 192*192, normalizedCrop.allSatisfy(\.isFinite),
               transform.count == 6, transform.allSatisfy(\.isFinite) else { throw Failure.invalidInput }
         let input = size == 112 ? Self.area112(normalizedCrop) : normalizedCrop
@@ -60,7 +61,7 @@ final class FaceAlignmentModel {
             return Point(x:transform[0]*x+transform[1]*y+transform[2],
                          y:transform[3]*x+transform[4]*y+transform[5])
         }
-        return try Result(points:points, faceScore:values("face_score",1)[0],
+        return try OKMomentLandmarks(points:points, faceScore:values("face_score",1)[0],
                           eyeScore:values("eye_score",4), mouthScore:values("mouth_score",2))
     }
 }

@@ -161,7 +161,9 @@ struct FilteredCameraPreview: UIViewRepresentable {
                   inFlight.wait(timeout: .now()) == .success else { return }
             // Bound texture work even on high-density iPhones.
             let screenScale = view.window?.screen.scale ?? 2
-            let scale = min(screenScale, 1440 / max(view.bounds.width, view.bounds.height))
+            let liveBeauty = frame.stack.usesContourBeauty && frame.stack.beauty != .zero
+            let pixelBudget: CGFloat = liveBeauty ? 1080 : 1440
+            let scale = min(screenScale, pixelBudget / max(view.bounds.width, view.bounds.height))
             let size = CGSize(width: max(1, floor(view.bounds.width * scale)),
                               height: max(1, floor(view.bounds.height * scale)))
             if view.drawableSize != size { view.drawableSize = size }
@@ -186,7 +188,7 @@ struct FilteredCameraPreview: UIViewRepresentable {
                 }
             }
             #endif
-            let downsample = min(1, 1440 / max(source.extent.width, source.extent.height))
+            let downsample = min(1, pixelBudget / max(source.extent.width, source.extent.height))
             if downsample < 1 {
                 source = source.transformed(by: CGAffineTransform(scaleX: downsample, y: downsample))
             }

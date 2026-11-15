@@ -7,6 +7,67 @@ struct ModelBeautyAnalysis: Sendable {
         // Top-left normalized coordinates in the cropped image.
         let left: CGPoint; let right: CGPoint; let chin: CGPoint
         let leftEye: CGPoint; let rightEye: CGPoint
+        let contour: Contour?
+
+        struct Contour: Sendable {
+            let boundary: [CGPoint]
+            let jawLeft: CGPoint
+            let jawRight: CGPoint
+            let mouth: CGPoint
+            let bounds: CGRect
+            let mask: Data
+            static let maskSize = 96
+
+            init?(boundary: [CGPoint], jawLeft: CGPoint, jawRight: CGPoint, mouth: CGPoint) {
+                guard boundary.count >= 3, let minX = boundary.map(\.x).min(),
+                      let maxX = boundary.map(\.x).max(), let minY = boundary.map(\.y).min(),
+                      let maxY = boundary.map(\.y).max(), maxX - minX > 0.01, maxY - minY > 0.01 else { return nil }
+                self.boundary = boundary
+                self.jawLeft = jawLeft
+                self.jawRight = jawRight
+                self.mouth = mouth
+                bounds = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+                let side = Self.maskSize
+                let vertices = boundary.map { CGPoint(x: ($0.x - minX) / (maxX - minX),
+                                                       y: ($0.y - minY) / (maxY - minY)) }
+                let edges = zip(vertices, Array(vertices.dropFirst()) + [vertices[0]]).map { start, end in
+                    let dx = end.x - start.x, dy = end.y - start.y
+                    return (start, dx, dy, max(0.000001, dx * dx + dy * dy))
+                }
+                var bytes = [UInt8](repeating: 0, count: side * side)
+                for y in 0..<side {
+                    for x in 0..<side {
+                        let px = (CGFloat(x) + 0.5) / CGFloat(side)
+                        let py = (CGFloat(y) + 0.5) / CGFloat(side)
+                        var inside = false
+                        var distanceSquared: CGFloat = 1
+                        for (start, dx, dy, lengthSquared) in edges {
+                            let ux = px - start.x, uy = py - start.y
+                            if (start.y > py) != (start.y + dy > py), ux < (uy / dy) * dx { inside.toggle() }
+                            let t = min(1, max(0, (ux * dx + uy * dy) / lengthSquared))
+                            let ex = ux - t * dx, ey = uy - t * dy
+                            distanceSquared = min(distanceSquared, ex * ex + ey * ey)
+                        }
+                        if inside {
+                            // Keep the blur footprint inside the skin boundary.
+                            let t = min(1, max(0, (sqrt(distanceSquared) - 0.045) / 0.065))
+                            bytes[y * side + x] = UInt8((255 * t * t * (3 - 2 * t)).rounded())
+                        }
+                    }
+                }
+                mask = Data(bytes)
+            }
+        }
+
+        init(left: CGPoint, right: CGPoint, chin: CGPoint, leftEye: CGPoint, rightEye: CGPoint,
+             contour: Contour? = nil) {
+            self.left = left
+            self.right = right
+            self.chin = chin
+            self.leftEye = leftEye
+            self.rightEye = rightEye
+            self.contour = contour
+        }
     }
     let faces: [Face]
     /// Packed RGBA8 texture in top-to-bottom row order, 288×384.
@@ -14,6 +75,16 @@ struct ModelBeautyAnalysis: Sendable {
     /// Computed once per inference so each preview frame can use a flat model
     /// prediction without repeatedly reducing a large texture on the GPU.
     let averageTexture: Data?
+
+    func withoutFaces() -> Self {
+        Self(faces: [], texture: texture, averageTexture: averageTexture)
+    }
+
+    private init(faces: [Face], texture: Data?, averageTexture: Data?) {
+        self.faces = faces
+        self.texture = texture
+        self.averageTexture = averageTexture
+    }
 
     init(faces: [Face], texture: Data?) {
         self.faces = faces
@@ -59,11 +130,13 @@ struct ModelBeautyAnalysis: Sendable {
 /// still export calls run off the main thread via RenderWorker.
 final class ModelBeautyAnalyzer: @unchecked Sendable {
     static let shared = ModelBeautyAnalyzer()
+    static let live = ModelBeautyAnalyzer()
     private let lock = NSLock()
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
     private lazy var context = CIContext(options: [.workingColorSpace: colorSpace,
                                                     .outputColorSpace: colorSpace,
-                                                    .cacheIntermediates: false])
+                                                    .cacheIntermediates: false,
+                                                    .priorityRequestLow: true])
     private var detector: FaceDetectionModel?
     private var videoAlign: FaceAlignmentModel?
     private var stillAlign: FaceAlignmentModel?
@@ -73,9 +146,9 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
 
     init(bundle: Bundle = .main) { self.bundle = bundle }
 
-    func analyze(_ image: CIImage, beauty: BeautyParams, preview: Bool) throws -> ModelBeautyAnalysis {
+    func analyze(_ image: CIImage, beauty: BeautyParams, preview: Bool, version: Int = 1) throws -> ModelBeautyAnalysis {
         lock.lock(); defer { lock.unlock() }
-        let extent = image.extent.integral
+        let extent = version >= 3 ? image.extent : image.extent.integral
         guard !extent.isEmpty, !extent.isInfinite, extent.width.isFinite, extent.height.isFinite else { throw Failure.invalidImage }
         let scale = min(1, 640 / max(extent.width, extent.height))
         let width = max(2, Int((extent.width * scale).rounded()))
@@ -105,25 +178,51 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
                 let j = i*4
                 gray[i] = UInt8((0.299 * Double(rgba[j]) + 0.587 * Double(rgba[j+1]) + 0.114 * Double(rgba[j+2])).rounded())
             }
-            for box in boxes.prefix(3) where box.score >= 0.5 {
+            for box in boxes.prefix(3) where box.score >= (version >= 3 ? 0.40 : 0.50) {
                 guard let crop = FaceAlignmentInput.prepare(gray:gray,width:width,height:height,face:box) else { continue }
-                let result = try alignment.predict(normalizedCrop:crop.tensor,transform:crop.transform)
+                var result = try alignment.predict(normalizedCrop:crop.tensor,transform:crop.transform)
                 guard result.faceScore > 1, result.points.count >= 106 else { continue }
-                let points = result.points
-                let left = points[4], right = points[28], chin = points[16]
-                let le = points[104], re = points[105]
                 let bw = box.x2-box.x1, bh = box.y2-box.y1
                 func valid(_ p: FaceAlignmentModel.Point) -> Bool {
                     p.x >= box.x1-bw*0.35 && p.x <= box.x2+bw*0.35 &&
                     p.y >= box.y1-bh*0.35 && p.y <= box.y2+bh*0.35
                 }
+                if version >= 3 {
+                    let le = result.points[104], re = result.points[105]
+                    let roll = atan2(re.y - le.y, re.x - le.x)
+                    if valid(le), valid(re), re.x - le.x > bw * 0.08,
+                       (0.087...0.79).contains(abs(roll)),
+                       let rotated = FaceAlignmentInput.prepare(gray: gray, width: width, height: height, face: box, roll: roll) {
+                        let refined = try alignment.predict(normalizedCrop: rotated.tensor, transform: rotated.transform)
+                        if refined.faceScore >= max(2.5, result.faceScore - 0.5),
+                           [4, 10, 16, 22, 28, 104, 105].allSatisfy({ valid(refined.points[$0]) }) {
+                            result = refined
+                        }
+                    }
+                }
+                let points = result.points
+                let left = points[4], right = points[28], chin = points[16]
+                let le = points[104], re = points[105]
                 guard [left,right,chin,le,re].allSatisfy(valid), right.x-left.x > bw*0.2,
                       chin.y > min(le.y,re.y), abs(re.x-le.x) > bw*0.08 else { continue }
                 func normalize(_ p: FaceAlignmentModel.Point) -> CGPoint {
                     CGPoint(x:CGFloat(p.x)/CGFloat(width),y:CGFloat(p.y)/CGFloat(height))
                 }
+                var contour: ModelBeautyAnalysis.Face.Contour?
+                if version >= 3 {
+                    // The public 106-point layout runs along the jaw (0...32),
+                    // then closes above the eyes using the outer brow points.
+                    let indices = [2, 6, 10, 13, 16, 19, 22, 26, 30, 71, 68, 67, 64]
+                    guard result.faceScore >= 2.5,
+                          (indices + [84, 90]).allSatisfy({ valid(points[$0]) }) else { continue }
+                    let mouth = FaceAlignmentModel.Point(x: (points[84].x + points[90].x) / 2,
+                                                         y: (points[84].y + points[90].y) / 2)
+                    contour = .init(boundary: indices.map { normalize(points[$0]) },
+                                    jawLeft: normalize(points[10]), jawRight: normalize(points[22]),
+                                    mouth: normalize(mouth))
+                }
                 faces.append(.init(left:normalize(left),right:normalize(right),chin:normalize(chin),
-                                   leftEye:normalize(le),rightEye:normalize(re)))
+                                   leftEye:normalize(le),rightEye:normalize(re),contour:contour))
             }
         }
         var texture: Data?

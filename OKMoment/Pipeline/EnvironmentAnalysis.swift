@@ -37,8 +37,14 @@ final class EnvironmentAnalysis {
         if stack.modelBeautyVersion != nil,
            stack.beauty.smooth > 0 || stack.beauty.slimFace > 0 || stack.beauty.brighten > 0 {
             let pipeline = ImagePipeline.shared
-            let input = pipeline.beautySource(native,recipe:recipe,stack:stack,quality:.preview)
-            modelBeauty = try ModelBeautyAnalyzer.shared.analyze(input,beauty:stack.beauty,preview:false)
+            if stack.usesContourBeauty {
+                let preserveProfile = recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName)
+                let original = try pipeline.decoded(data, preserveProfile: preserveProfile)
+                modelBeauty = try pipeline.analyzeBeauty(original, recipe: recipe, stack: stack, quality: .full)
+            } else {
+                let input = pipeline.beautySource(native,recipe:recipe,stack:stack,quality:.preview)
+                modelBeauty = try ModelBeautyAnalyzer.shared.analyze(input,beauty:stack.beauty,preview:false)
+            }
         }
         return try EnvironmentAnalysis().analyze(source: native, legacySource: legacy, recipe: recipe, stack: stack,beautyAnalysis:modelBeauty)
     }

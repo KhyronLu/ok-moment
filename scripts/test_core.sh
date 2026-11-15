@@ -26,7 +26,7 @@ SWIFT
 for source in \
     Recipe/BeautyParams.swift Recipe/CameraRecipe.swift Recipe/EditStack.swift Recipe/RecipeLibrary.swift Recipe/PajiColorParameters.swift Recipe/ViewfinderMetrics.swift Recipe/AutoAdjustment.swift \
     Pipeline/CubeLUTCache.swift Pipeline/ColorStyleLUT.swift Pipeline/PersonalRecipeRenderer.swift Pipeline/PersonalRecipeShaders.swift Pipeline/ImagePipeline.swift Pipeline/EnvironmentAnalysis.swift Pipeline/PhotoExportFormat.swift Pipeline/FaceDetectionDecode.swift Pipeline/FaceDetectionInput.swift Pipeline/FaceDetectionModel.swift Pipeline/FaceAlignmentInput.swift Pipeline/FaceAlignmentModel.swift Pipeline/TouliangRaster.swift Pipeline/TouliangModel.swift Pipeline/ModelBeautyAnalyzer.swift Pipeline/ModelBeautyRenderer.swift Camera/FocusExposureGeometry.swift \
-    Pipeline/PajiColor13Renderer.swift Pipeline/PajiColor13Shaders.swift Pipeline/PajiColor13Schedule.swift \
+    Pipeline/FaceSlimMesh.swift Pipeline/PajiColor13Renderer.swift Pipeline/PajiColor13Shaders.swift Pipeline/PajiColor13Schedule.swift \
     Storage/CaptureStore.swift Storage/PreferenceStore.swift; do
     cp "$PROJECT_ROOT/OKMoment/$source" "$TEST_ROOT/Sources/OKMoment/"
 done

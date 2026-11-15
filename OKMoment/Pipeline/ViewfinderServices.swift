@@ -133,8 +133,15 @@ private final class ViewfinderWorker: @unchecked Sendable {
     private var recognitions = 0
     private var metrics = ViewfinderMetrics()
     private var budget = ViewfinderBudget()
+    private var hasLiveBeauty: Bool {
+        currentStack?.usesContourBeauty == true && currentStack?.beauty != .zero
+    }
     private var thumbnailRate: Double {
-        budget.thumbnailFPS * (recipes.contains { PersonalRecipeRenderer.handles($0.lutName) } ? 0.4 : 1)
+        let rate = budget.thumbnailFPS * (recipes.contains { PersonalRecipeRenderer.handles($0.lutName) } ? 0.4 : 1)
+        return hasLiveBeauty ? min(rate, 3) : rate
+    }
+    private var recognitionRate: Double {
+        hasLiveBeauty ? min(budget.recognitionHz, 0.75) : budget.recognitionHz
     }
 
     init(recipes: [CameraRecipe], analysis: EnvironmentAnalysis.Operation?) {
@@ -147,7 +154,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
     }
     func acceptsAnalysis(_ value: UInt64) -> Bool {
         lock.lock(); defer { lock.unlock() }
-        return active && autoAdjustEnabled && budget.recognitionHz > 0 && generation == value
+        return active && autoAdjustEnabled && recognitionRate > 0 && generation == value
     }
     func setActive(_ value: Bool) {
         lock.lock(); defer { lock.unlock() }
@@ -193,7 +200,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         budget.record(previewFPS: metrics.previewFPS)
         metrics.thumbnailTargetFPS = thumbnailRate
         metrics.thumbnailDimension = budget.thumbnailDimension
-        metrics.recognitionTargetHz = autoAdjustEnabled ? budget.recognitionHz : 0
+        metrics.recognitionTargetHz = autoAdjustEnabled ? recognitionRate : 0
         let snapshot = metrics, token = generation
         previewFrames = 0; thumbnailBatches = 0; recognitions = 0; windowStart = now
         lock.unlock()
@@ -230,7 +237,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
                 if demo { pendingDemo = (source, recipe, stack) }
             } else { thumbnailInFlight = true; doThumbnails = true }
         }
-        if autoAdjustEnabled && analysisCadence.consumeIfDue(at: now, rate: budget.recognitionHz) {
+        if autoAdjustEnabled && analysisCadence.consumeIfDue(at: now, rate: recognitionRate) {
             if recognitionInFlight { metrics.droppedRecognitionFrames += 1 }
             else { recognitionInFlight = true; doAnalysis = true }
         }
@@ -277,7 +284,8 @@ private final class ViewfinderWorker: @unchecked Sendable {
             for recipe in recipes {
                 guard isCurrent(token) else { break }
                 let input = (recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName)) ? native : legacy
-                var thumbnailStack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: stack.beauty)
+                let beauty = stack.usesContourBeauty ? BeautyParams(brighten: stack.beauty.brighten) : stack.beauty
+                var thumbnailStack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: beauty)
                 thumbnailStack.tweaks["beauty.modelVersion"] = stack.tweaks["beauty.modelVersion"]
                 let image = thumbnailPipeline.process(input, recipe: recipe, stack: thumbnailStack,beautyAnalysis:beautyAnalysis)
                 if let cg = thumbnailContext.createCGImage(image, from: image.extent.integral,
@@ -330,7 +338,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         let now = ProcessInfo.processInfo.systemUptime
         lock.lock()
         recognitionInFlight = false
-        let valid = active && autoAdjustEnabled && budget.recognitionHz > 0 && generation == token
+        let valid = active && autoAdjustEnabled && recognitionRate > 0 && generation == token
         if valid {
             metrics.recognitionMilliseconds = (now - started) * 1_000
             if result != nil { recognitions += 1 } else { metrics.auxiliaryFailures += 1 }
@@ -342,7 +350,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
     private func reserveRecipeAnalysis(at time: TimeInterval, token: UInt64) -> Bool {
         lock.lock(); defer { lock.unlock() }
         guard active, autoAdjustEnabled, generation == token,
-              budget.recognitionHz >= 1.5, metrics.previewFPS >= 26,
+              recognitionRate >= 1.5, metrics.previewFPS >= 26,
               time - lastRecipeAnalysis >= 2.5 else { return false }
         lastRecipeAnalysis = time
         return true

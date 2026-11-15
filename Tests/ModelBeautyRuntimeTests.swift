@@ -22,7 +22,7 @@ final class ModelBeautyRuntimeTests: XCTestCase {
         let context=CIContext()
         XCTAssertNotNil(context.createCGImage(output,from:output.extent))
         let jpeg=try XCTUnwrap(context.jpegRepresentation(of:image,colorSpace:color))
-        for version:Float in [1,2] {
+        for version:Float in [1,2,3,4] {
             let stack=EditStack(recipeId:"neutral",beauty:beauty,tweaks:["beauty.modelVersion":version])
             let stats=try EnvironmentAnalysis.analyze(data:jpeg,recipe:.neutral,stack:stack)
             XCTAssertGreaterThan(stats.rendered.sampleCount,0)

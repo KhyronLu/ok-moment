@@ -4,10 +4,91 @@ import Foundation
 /// Applies versioned model beauty to the same cropped image used for analysis.
 enum ModelBeautyRenderer {
     static func supports(_ beauty: BeautyParams, version: Int = 1) -> Bool {
-        (beauty.brighten <= 0 || lift != nil) &&
+        if version >= 3 {
+            return (beauty.brighten <= 0 || flatLift != nil) &&
+                (beauty.smooth <= 0 || (version == 4 ? frequencySmooth != nil : contourSmooth != nil)) &&
+                (beauty.slimFace <= 0 || (version == 4 ? meshWarp != nil : contourWarp != nil))
+        }
+        return (beauty.brighten <= 0 || lift != nil) &&
         (beauty.smooth <= 0 || (version == 2 ? smoothV2 != nil : smooth != nil)) &&
         (beauty.slimFace <= 0 || (version == 2 ? warpV2 != nil : warp != nil))
     }
+    private static let flatLift = CIColorKernel(source: """
+        kernel vec4 flatLift(__sample src, vec3 prediction, float amount) {
+            vec3 a = clamp(src.rgb, 0.0, 1.0);
+            vec3 low = 2.0*a*prediction + a*a*(1.0-2.0*prediction);
+            vec3 high = sqrt(a)*(2.0*prediction-1.0) + 2.0*a*(1.0-prediction);
+            vec3 c = mix(low, high, step(vec3(0.5), prediction));
+            return vec4(mix(a, clamp(c,0.0,1.0), amount), src.a);
+        }
+        """)
+    private static let contourSmooth = CIColorKernel(source: """
+        kernel vec4 contourSmooth(__sample src, __sample blurred, __sample mask,
+                                  vec4 eyes, vec4 mouth, vec2 eyeRadius, float amount) {
+            vec2 p=destCoord();
+            float eye1=smoothstep(0.65,1.4,length(p-eyes.xy)/eyeRadius.x);
+            float eye2=smoothstep(0.65,1.4,length(p-eyes.zw)/eyeRadius.y);
+            float lips=smoothstep(0.65,1.4,length((p-mouth.xy)/mouth.zw));
+            float delta=length(src.rgb-blurred.rgb);
+            float edge=1.0-smoothstep(0.10,0.31,delta);
+            return vec4(mix(src.rgb, blurred.rgb, mask.r*eye1*eye2*lips*edge*amount*0.85),src.a);
+        }
+        """)
+    private static let contourWarp = CIWarpKernel(source: """
+        kernel vec2 contourWarp(vec4 jaw, vec4 basis, vec4 widths, vec4 limits, vec2 mouth) {
+            vec2 p=destCoord(), axis=basis.xy, chin=basis.zw;
+            float l=1.0-smoothstep(0.0,1.0,length(p-jaw.xy)/widths.x);
+            float r=1.0-smoothstep(0.0,1.0,length(p-jaw.zw)/widths.y);
+            float lateral=dot(p-chin,axis);
+            float side=limits.z;
+            l*=smoothstep(0.0,side,-lateral);
+            r*=smoothstep(0.0,side,lateral);
+            float lips=smoothstep(limits.w*0.55,limits.w,length(p-mouth));
+            float taper=(1.0-smoothstep(0.0,1.0,length(p-chin)/limits.x))*limits.y;
+            return p+axis*(lips*(r*widths.w-l*widths.z)+lateral*taper);
+        }
+        """)
+    private static let frequencySmooth = CIColorKernel(source: """
+        kernel vec4 frequencySmooth(__sample src, __sample fine, __sample base, __sample mask,
+                                     vec4 eyes, vec4 mouth, float radius, float amount) {
+            vec2 p=destCoord();
+            float a=smoothstep(0.85,1.6,length(p-eyes.xy)/radius);
+            float b=smoothstep(0.85,1.6,length(p-eyes.zw)/radius);
+            float lips=smoothstep(0.75,1.5,length((p-mouth.xy)/mouth.zw));
+            vec3 luma=vec3(0.2126,0.7152,0.0722);
+            float detail=dot(src.rgb-fine.rgb,luma);
+            float uneven=dot(fine.rgb-base.rgb,luma);
+            float edge=1.0-smoothstep(0.09,0.24,length(fine.rgb-base.rgb));
+            float balance=clamp(0.10*detail+0.65*uneven,-0.055,0.055);
+            float correction=balance*mask.r*a*b*lips*edge*amount;
+            return vec4(clamp(src.rgb-vec3(correction),0.0,src.a),src.a);
+        }
+        """)
+    private static let meshWarp = CIWarpKernel(source: """
+        kernel vec2 meshWarp(vec4 basis, vec4 region, vec4 a, vec4 b, vec4 c,
+                              vec4 d, vec4 e, vec4 f, float amount) {
+            vec2 p=destCoord(), delta=p-basis.zw, axis=basis.xy;
+            float localX=dot(delta,axis);
+            float localY=dot(delta,vec2(axis.y,-axis.x));
+            float y=(localY-region.x)/region.y;
+            if (y<=0.0 || y>=5.0) return p;
+            vec4 row=a;
+            if (y<1.0) row=mix(a,b,y);
+            else if (y<2.0) row=mix(b,c,y-1.0);
+            else if (y<3.0) row=mix(c,d,y-2.0);
+            else if (y<4.0) row=mix(d,e,y-3.0);
+            else row=mix(e,f,y-4.0);
+            float leftSpan=max(0.0,row.y-row.x);
+            float rightSpan=max(0.0,row.z-row.y);
+            float leftGain=min(region.w*0.045,leftSpan*0.16);
+            float rightGain=min(region.w*0.045,rightSpan*0.16);
+            float left=smoothstep(row.x-region.z,row.x,localX)
+                       *(1.0-smoothstep(row.x,row.y+0.001,localX));
+            float right=smoothstep(row.y-0.001,row.z,localX)
+                        *(1.0-smoothstep(row.z,row.z+region.z,localX));
+            return p+axis*(right*rightGain-left*leftGain)*row.w*amount;
+        }
+        """)
     private static let lift = CIKernel(source: """
         kernel vec4 modelLift(sampler original, sampler texture, vec4 bounds, float amount) {
             vec2 p = destCoord();
@@ -73,6 +154,7 @@ enum ModelBeautyRenderer {
     static func apply(_ image: CIImage, beauty: BeautyParams, analysis: ModelBeautyAnalysis, version: Int = 1) -> CIImage {
         let bounds = image.extent
         guard !bounds.isEmpty, !bounds.isInfinite else { return image }
+        if version >= 3 { return applyContourBeauty(image, beauty: beauty, analysis: analysis, version: version) }
         var result = image
         let amount = max(0,min(1,beauty.brighten))
         if amount > 0, let bytes = analysis.texture, bytes.count == 288*384*4, let kernel = lift {
@@ -133,5 +215,111 @@ enum ModelBeautyRenderer {
             }
         }
         return result.cropped(to:bounds)
+    }
+
+    private static func applyContourBeauty(_ image: CIImage, beauty: BeautyParams,
+                                           analysis: ModelBeautyAnalysis, version: Int) -> CIImage {
+        let bounds = image.extent
+        var result = image
+        if beauty.brighten > 0, let color = analysis.averageTexture, let kernel = flatLift {
+            let channels = Array(color)
+            let prediction = CIVector(x: CGFloat(channels[0])/255, y: CGFloat(channels[1])/255, z: CGFloat(channels[2])/255)
+            result = kernel.apply(extent: bounds, arguments: [result, prediction, min(1, beauty.brighten)]) ?? result
+        }
+        guard beauty.smooth > 0 || beauty.slimFace > 0 else { return result }
+        func pixel(_ p: CGPoint) -> CGPoint {
+            CGPoint(x: bounds.minX + p.x*bounds.width, y: bounds.maxY - p.y*bounds.height)
+        }
+        for face in analysis.faces {
+            guard let contour = face.contour else { continue }
+            let eye1 = pixel(face.leftEye), eye2 = pixel(face.rightEye)
+            let left = pixel(face.left), right = pixel(face.right), chin = pixel(face.chin)
+            let mouth = pixel(contour.mouth)
+            let eyeSpan = hypot(eye2.x-eye1.x, eye2.y-eye1.y)
+            let width = hypot(right.x-left.x, right.y-left.y)
+            guard width > 6, eyeSpan > 3 else { continue }
+
+            if beauty.smooth > 0 {
+                let size = ModelBeautyAnalysis.Face.Contour.maskSize
+                let r = contour.bounds
+                let target = CGRect(x: bounds.minX + r.minX*bounds.width,
+                                    y: bounds.maxY - r.maxY*bounds.height,
+                                    width: r.width*bounds.width, height: r.height*bounds.height)
+                let roi = target.integral.intersection(bounds)
+                if !roi.isEmpty {
+                    let mask = CIImage(bitmapData: contour.mask, bytesPerRow: size, size: CGSize(width: size, height: size),
+                                       format: .R8, colorSpace: nil)
+                        .transformed(by: CGAffineTransform(scaleX: target.width/CGFloat(size), y: target.height/CGFloat(size)))
+                        .transformed(by: CGAffineTransform(translationX: target.minX, y: target.minY))
+                    let eyes = CIVector(x: eye1.x, y: eye1.y, z: eye2.x, w: eye2.y)
+                    let lips = CIVector(x: mouth.x, y: mouth.y, z: max(1, eyeSpan*0.47), w: max(1, width*0.095))
+                    let eyeRadius = max(1, eyeSpan*0.32)
+                    let clamped = result.clampedToExtent()
+                    let softened = clamped.applyingFilter("CIGaussianBlur", parameters: [
+                        kCIInputRadiusKey: max(0.8, min(26, width*0.022))])
+                    let amount = min(1, beauty.smooth)
+                    let patch: CIImage?
+                    if version == 4 {
+                        let fine = clamped.applyingFilter("CIGaussianBlur", parameters: [
+                            kCIInputRadiusKey: max(0.6, min(9, width*0.006))])
+                        patch = frequencySmooth?.apply(extent: roi, arguments: [
+                            result, fine, softened, mask, eyes, lips, eyeRadius, amount])
+                    } else {
+                        patch = contourSmooth?.apply(extent: roi, arguments: [
+                            result, softened, mask, eyes, lips, CIVector(x: eyeRadius, y: eyeRadius), amount])
+                    }
+                    if let patch { result = patch.composited(over: result) }
+                }
+            }
+
+            if beauty.slimFace > 0, version == 4 {
+                let outline = contour.boundary.map(pixel)
+                if let mesh = FaceSlimMesh.make(boundary: outline, chin: chin, eyes: (eye1, eye2)),
+                   let kernel = meshWarp {
+                    let r = contour.bounds
+                    let roi = CGRect(x: bounds.minX+r.minX*bounds.width, y: bounds.maxY-r.maxY*bounds.height,
+                                     width: r.width*bounds.width, height: r.height*bounds.height)
+                        .insetBy(dx: -mesh.padding-2, dy: -mesh.padding-2).integral.intersection(bounds)
+                    guard !roi.isEmpty else { continue }
+                    let basis = CIVector(x: mesh.axis.x, y: mesh.axis.y, z: chin.x, w: chin.y)
+                    let region = CIVector(x: mesh.top, y: mesh.step, z: mesh.padding, w: mesh.width)
+                    var arguments: [Any] = [basis, region]
+                    arguments += mesh.rows.map { CIVector(x: $0.left, y: $0.center, z: $0.right, w: $0.gain) }
+                    arguments.append(min(1, beauty.slimFace))
+                    let border = mesh.width*0.045+2
+                    if let patch = kernel.apply(extent: roi, roiCallback: { _, rect in rect.insetBy(dx: -border, dy: -border) },
+                                                image: result.clampedToExtent(), arguments: arguments) {
+                        result = patch.composited(over: result)
+                    }
+                }
+            } else if beauty.slimFace > 0, let kernel = contourWarp {
+                let axis = CGPoint(x: (eye2.x-eye1.x)/eyeSpan, y: (eye2.y-eye1.y)/eyeSpan)
+                let jawLeft = pixel(contour.jawLeft), jawRight = pixel(contour.jawRight)
+                // A profile collapses the far-side jaw toward the chin. Use
+                // each side's actual span to avoid pulling invisible features.
+                let leftSpan = max(0, (chin.x-jawLeft.x)*axis.x + (chin.y-jawLeft.y)*axis.y)
+                let rightSpan = max(0, (jawRight.x-chin.x)*axis.x + (jawRight.y-chin.y)*axis.y)
+                let radius = max(3, width*0.21)
+                let leftAmount = min(width*0.048, leftSpan*0.17)*CGFloat(min(1, beauty.slimFace))
+                let rightAmount = min(width*0.048, rightSpan*0.17)*CGFloat(min(1, beauty.slimFace))
+                let chinRadius = width*0.18
+                let roi = CGRect(x: min(jawLeft.x, jawRight.x, chin.x), y: min(jawLeft.y, jawRight.y, chin.y),
+                                 width: max(jawLeft.x, jawRight.x, chin.x) - min(jawLeft.x, jawRight.x, chin.x),
+                                 height: max(jawLeft.y, jawRight.y, chin.y) - min(jawLeft.y, jawRight.y, chin.y))
+                    .insetBy(dx: -radius-2, dy: -radius-2).integral.intersection(bounds)
+                guard !roi.isEmpty else { continue }
+                let jaw = CIVector(x: jawLeft.x, y: jawLeft.y, z: jawRight.x, w: jawRight.y)
+                let basis = CIVector(x: axis.x, y: axis.y, z: chin.x, w: chin.y)
+                let widths = CIVector(x: radius, y: radius, z: leftAmount, w: rightAmount)
+                let taper = min(1, min(leftSpan, rightSpan)/(width*0.20))*CGFloat(min(1, beauty.slimFace))*0.10
+                let limits = CIVector(x: chinRadius, y: taper, z: width*0.1, w: width*0.13)
+                if let patch = kernel.apply(extent: roi, roiCallback: { _, rect in rect.insetBy(dx: -radius, dy: -radius) },
+                                            image: result.clampedToExtent(),
+                                            arguments: [jaw, basis, widths, limits, CIVector(x: mouth.x, y: mouth.y)]) {
+                    result = patch.composited(over: result)
+                }
+            }
+        }
+        return result.cropped(to: bounds)
     }
 }

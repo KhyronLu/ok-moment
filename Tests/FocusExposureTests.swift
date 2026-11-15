@@ -49,6 +49,10 @@ final class FocusExposureTests: XCTestCase {
             previewSize: CGSize(width: 400, height: 200), bufferSize: CGSize(width: 400, height: 400),
             connectionAngle: 180))
         assertPoint(topCrop, equals: CGPoint(x: 1, y: 0.75))
+        let mirroredCrop = try XCTUnwrap(FocusExposureGeometry.devicePoint(at: .zero,
+            previewSize: CGSize(width: 200, height: 200), bufferSize: CGSize(width: 400, height: 300),
+            connectionAngle: 90, mirrored: true))
+        assertPoint(mirroredCrop, equals: CGPoint(x: 0, y: 0.125))
     }
 
     func testInvalidGeometryAndNonQuarterTurnAnglesAreRejected() {

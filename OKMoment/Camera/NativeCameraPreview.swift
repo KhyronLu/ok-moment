@@ -72,7 +72,7 @@ struct NativeCameraPreview: UIViewRepresentable {
             if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
             if connection.isVideoMirroringSupported {
                 connection.automaticallyAdjustsVideoMirroring = false
-                connection.isVideoMirrored = false
+                connection.isVideoMirrored = device.position == .front
             }
             #if DEBUG
             let status = "preview=\(angle) applied=\(connection.videoRotationAngle) capture=\(rotation.videoRotationAngleForHorizonLevelCapture) running=\(running) attached=true bounds=\(bounds)"

@@ -61,8 +61,16 @@ final class ImagePipeline: @unchecked Sendable {
     func process(_ source: CIImage, recipe: CameraRecipe, stack: EditStack,
                  quality: PersonalRecipeRenderer.Quality = .preview,
                  beautyAnalysis: ModelBeautyAnalysis? = nil) -> CIImage {
-        let original = beautySource(source, recipe:recipe, stack:stack, quality:quality)
+        var original = beautySource(source, recipe:recipe, stack:stack, quality:quality)
         let extent = original.extent
+        let beautyVersion = stack.modelBeautyVersion
+        if stack.usesContourBeauty, let beautyVersion, let beautyAnalysis {
+            // Geometry and skin operate on image pixels before the full-frame
+            // personal recipe. Cropped beauty passes downstream of that
+            // processor can propagate a clamped face tile into the background.
+            let geometry = BeautyParams(smooth: stack.beauty.smooth, slimFace: stack.beauty.slimFace)
+            original = ModelBeautyRenderer.apply(original, beauty: geometry, analysis: beautyAnalysis, version: beautyVersion)
+        }
         var result = original
         // “Original” bypasses recipe styling only. Personal beauty, crop and
         // deliberate manual adjustments remain independent below.
@@ -115,7 +123,7 @@ final class ImagePipeline: @unchecked Sendable {
                 kCIInputEVKey: bounded(exposure, -2, 2)
             ])
         }
-        let modelBeauty = stack.modelBeautyVersion != nil
+        let modelBeauty = beautyVersion != nil
         let smooth = bounded(stack.beauty.smooth, 0, 1)
         if !modelBeauty && smooth > 0 {
             result = result.applyingFilter("CINoiseReduction", parameters: [
@@ -129,9 +137,9 @@ final class ImagePipeline: @unchecked Sendable {
                 kCIInputBrightnessKey: brighten * 0.12
             ])
         }
-        if modelBeauty, let beautyAnalysis {
-            result = ModelBeautyRenderer.apply(result,beauty:stack.beauty,analysis:beautyAnalysis,
-                                               version:stack.modelBeautyVersion ?? 1)
+        if let beautyVersion, let beautyAnalysis {
+            let effects = stack.usesContourBeauty ? BeautyParams(brighten: stack.beauty.brighten) : stack.beauty
+            result = ModelBeautyRenderer.apply(result, beauty: effects, analysis: beautyAnalysis, version: beautyVersion)
         }
         if stack.tweaks.keys.contains(where: { $0.hasPrefix("paji13.") }) {
             do {
@@ -192,8 +200,7 @@ final class ImagePipeline: @unchecked Sendable {
     /// Explicitly map the CI top row to texture row zero at the output boundary.
     /// Do not combine this with a Y transform on the CIImage. A CGImage output and
     /// a CAMetalDrawable must share upright content, not implicit render defaults.
-    /// Rear preview is unmirrored. A future front camera must apply its preview-
-    /// only horizontal mirror separately; it must not change this row convention.
+    /// The selfie preview is mirrored at its video connection. Photos retain readable text.
     func renderPreview(_ image: CIImage, to texture: MTLTexture,
                        commandBuffer: MTLCommandBuffer) throws {
         let size = CGSize(width: texture.width, height: texture.height)
@@ -210,12 +217,14 @@ final class ImagePipeline: @unchecked Sendable {
     func preview(source: Data, recipe: CameraRecipe, stack: EditStack,
                  maxDimension: CGFloat = 1400) throws -> UIImage {
         try validateSavedStyle(recipe)
-        var image = try decoded(source, preserveProfile: recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName))
+        let original = try decoded(source, preserveProfile: recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName))
+        var image = original
         let scale = min(1, max(1, maxDimension) / max(image.extent.width, image.extent.height))
         if scale < 1 { image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) }
         try validatePersonalRecipe(image, recipe: recipe, stack: stack, quality: .preview)
         try validateColor13(image, stack: stack)
-        let analysis = try analyzeBeauty(image,recipe:recipe,stack:stack,quality:.preview)
+        let analysis = try analyzeBeauty(stack.usesContourBeauty ? original : image,
+                                         recipe:recipe,stack:stack,quality:.preview)
         let output = process(image, recipe: recipe, stack: stack, beautyAnalysis:analysis)
         guard let cgImage = context.createCGImage(output, from: output.extent,
                                                   format: .RGBA8, colorSpace: colorSpace) else {
@@ -225,13 +234,14 @@ final class ImagePipeline: @unchecked Sendable {
     }
     #endif
 
-    private func analyzeBeauty(_ image: CIImage, recipe: CameraRecipe, stack: EditStack,
+    func analyzeBeauty(_ image: CIImage, recipe: CameraRecipe, stack: EditStack,
                                quality: PersonalRecipeRenderer.Quality) throws -> ModelBeautyAnalysis? {
         guard stack.modelBeautyVersion != nil,
               stack.beauty.smooth > 0 || stack.beauty.brighten > 0 || stack.beauty.slimFace > 0 else { return nil }
         guard ModelBeautyRenderer.supports(stack.beauty,version:stack.modelBeautyVersion ?? 1) else { throw PipelineError.renderFailed }
-        let input = beautySource(image,recipe:recipe,stack:stack,quality:quality)
-        return try ModelBeautyAnalyzer.shared.analyze(input,beauty:stack.beauty,preview:false)
+        let version = stack.modelBeautyVersion ?? 1
+        let input = beautySource(image,recipe:recipe,stack:stack,quality:stack.usesContourBeauty ? .full : quality)
+        return try ModelBeautyAnalyzer.shared.analyze(input,beauty:stack.beauty,preview:false,version:version)
     }
 
     private func validatePersonalRecipe(_ image: CIImage, recipe: CameraRecipe, stack: EditStack,
@@ -260,7 +270,7 @@ final class ImagePipeline: @unchecked Sendable {
         }
     }
 
-    private func decoded(_ data: Data, preserveProfile: Bool) throws -> CIImage {
+    func decoded(_ data: Data, preserveProfile: Bool) throws -> CIImage {
         // Keep original recipes' decoding behavior for immutable saved snapshots.
         // Display LUTs and original_srgb_v1 convert embedded profiles, never relabel P3 as sRGB.
         var options: [CIImageOption: Any] = [.applyOrientationProperty: true]

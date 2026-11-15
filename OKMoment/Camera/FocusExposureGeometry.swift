@@ -5,7 +5,7 @@ import Foundation
 /// rotation. This only maps a point; it never transforms preview/image pixels.
 enum FocusExposureGeometry {
     static func devicePoint(at point: CGPoint, previewSize: CGSize, bufferSize: CGSize,
-                            connectionAngle: CGFloat) -> CGPoint? {
+                            connectionAngle: CGFloat, mirrored: Bool = false) -> CGPoint? {
         guard point.x.isFinite, point.y.isFinite,
               previewSize.width.isFinite, previewSize.height.isFinite,
               bufferSize.width.isFinite, bufferSize.height.isFinite,
@@ -21,7 +21,8 @@ enum FocusExposureGeometry {
         let width = bufferSize.width * scale, height = bufferSize.height * scale
         guard scale.isFinite, scale > 0, width.isFinite, height.isFinite,
               width > 0, height > 0 else { return nil }
-        let u = (point.x + (width - previewSize.width) / 2) / width
+        let displayX = (point.x + (width - previewSize.width) / 2) / width
+        let u = mirrored ? 1 - displayX : displayX
         let v = (point.y + (height - previewSize.height) / 2) / height
         let angle = (connectionAngle.truncatingRemainder(dividingBy: 360) + 360)
             .truncatingRemainder(dividingBy: 360)

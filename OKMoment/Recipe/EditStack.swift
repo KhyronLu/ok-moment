@@ -11,9 +11,13 @@ struct EditStack: Codable, Equatable {
         switch tweaks["beauty.modelVersion"] {
         case 1: return 1
         case 2: return 2
+        case 3: return 3
+        case 4: return 4
         default: return nil
         }
     }
+
+    var usesContourBeauty: Bool { (modelBeautyVersion ?? 0) >= 3 }
 
     // Future extension only: Intent → EditStack.delta. No Agent UI in V0.
 }

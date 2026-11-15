@@ -117,4 +117,86 @@ final class ModelBeautyRendererTests: XCTestCase {
         XCTAssertEqual(before[0],after[0],"Background must remain unchanged")
         XCTAssertGreaterThan(zip(before,after).filter { abs(Int($0.0)-Int($0.1)) >= 2 }.count,10)
     }
+
+    func testProfileContourProtectsBackgroundAndOnlyMovesVisibleJaw() throws {
+        let outline = [
+            CGPoint(x: 0.20, y: 0.22), CGPoint(x: 0.27, y: 0.67),
+            CGPoint(x: 0.29, y: 0.82), CGPoint(x: 0.65, y: 0.70),
+            CGPoint(x: 0.77, y: 0.52), CGPoint(x: 0.70, y: 0.17)
+        ]
+        let contour = try XCTUnwrap(ModelBeautyAnalysis.Face.Contour(boundary: outline,
+            jawLeft: outline[1], jawRight: outline[3], mouth: CGPoint(x: 0.32, y: 0.64)))
+        let face = ModelBeautyAnalysis.Face(left: CGPoint(x: 0.2, y: 0.53), right: outline[4],
+            chin: outline[2], leftEye: CGPoint(x: 0.30, y: 0.34), rightEye: CGPoint(x: 0.53, y: 0.32),
+            contour: contour)
+        let analysis = ModelBeautyAnalysis(faces: [face], texture: Data(repeating: 170, count: 288*384*4))
+        XCTAssertTrue(ModelBeautyRenderer.supports(BeautyParams(smooth: 1, slimFace: 1, brighten: 1), version: 3))
+        var texture = [UInt8](repeating: 255, count: 64*64*4)
+        for y in 0..<64 {
+            for x in 0..<64 {
+                let shade = UInt8(119 + ((x+y)%2)*24)
+                let i = (y*64+x)*4
+                texture[i] = shade; texture[i+1] = shade; texture[i+2] = shade
+            }
+        }
+        func image(_ bytes: [UInt8]) -> CIImage {
+            CIImage(bitmapData: Data(bytes), bytesPerRow: 64*4,
+                    size: CGSize(width: 64, height: 64), format: .RGBA8, colorSpace: color)
+        }
+        func index(_ x: Int, _ y: Int) -> Int { (y*64+x)*4 }
+        let textured = image(texture)
+        let before = pixels(textured)
+        let smoothed = pixels(ModelBeautyRenderer.apply(textured, beauty: BeautyParams(smooth: 1), analysis: analysis, version: 3))
+        for (x,y) in [(7,29),(59,33),(20,54),(38,49)] {
+            XCTAssertEqual(smoothed[index(x,y)], before[index(x,y)], "Background or lower silhouette changed")
+        }
+        XCTAssertGreaterThan((27...34).flatMap { y in (26...35).map { index($0,y) } }
+            .filter { before[$0] != smoothed[$0] }.count, 40)
+
+        for i in stride(from: 0, to: texture.count, by: 4) {
+            let shade = UInt8((i/4 % 64)*4)
+            texture[i] = shade; texture[i+1] = shade; texture[i+2] = shade
+        }
+        let gradient = image(texture)
+        let warped = pixels(ModelBeautyRenderer.apply(gradient, beauty: BeautyParams(slimFace: 1), analysis: analysis, version: 3))
+        // Inverse sampling reads farther outward to move the visible jaw inward.
+        XCTAssertGreaterThan(Int(warped[index(41,44)]), Int(texture[index(41,44)]) + 3)
+        XCTAssertLessThanOrEqual(abs(Int(warped[index(17,42)]) - Int(texture[index(17,42)])), 2)
+        XCTAssertEqual(warped[index(59,43)], texture[index(59,43)])
+        XCTAssertGreaterThan(pixels(ModelBeautyRenderer.apply(gradient, beauty: BeautyParams(brighten: 1),
+                                                               analysis: analysis, version: 3))[index(25,20)], texture[index(25,20)])
+
+        var recipe = CameraRecipe.neutral
+        recipe.lutName = "colorstyle_20261110_recipes_trial1_fuji_nc_recipe.rgba32f"
+        let pipeline = ImagePipeline()
+        let plain = EditStack(recipeId: recipe.id, recipeStrength: 1, tweaks: ["beauty.modelVersion": 3])
+        var withBeauty = plain
+        withBeauty.beauty.smooth = 0.8
+        withBeauty.tweaks["cropAspect"] = 0.86
+        var withCrop = plain
+        withCrop.tweaks = withBeauty.tweaks
+        let styled = pixels(pipeline.process(textured, recipe: recipe, stack: withCrop, quality: .full))
+        let styledSmooth = pixels(pipeline.process(textured, recipe: recipe, stack: withBeauty, quality: .full,
+                                                   beautyAnalysis: analysis))
+        for p in [index(15, 6), index(49, 57)] {
+            XCTAssertLessThanOrEqual(abs(Int(styledSmooth[p]) - Int(styled[p])), 1)
+        }
+        XCTAssertGreaterThan((26...34).flatMap { y in (26...35).map { index($0,y) } }
+            .filter { styled[$0] != styledSmooth[$0] }.count, 10)
+
+        XCTAssertTrue(ModelBeautyRenderer.supports(BeautyParams(smooth: 1, slimFace: 1), version: 4))
+        let detailed = pixels(ModelBeautyRenderer.apply(textured, beauty: BeautyParams(smooth: 1),
+                                                         analysis: analysis, version: 4))
+        XCTAssertEqual(detailed[index(7, 29)], before[index(7, 29)])
+        func contrast(_ data: [UInt8], row: Int) -> Int {
+            abs(Int(data[index(32, row)]) - Int(data[index(33, row)]))
+        }
+        XCTAssertGreaterThan(contrast(detailed, row: 35), contrast(smoothed, row: 35))
+        let meshWarped = pixels(ModelBeautyRenderer.apply(gradient, beauty: BeautyParams(slimFace: 1),
+                                                           analysis: analysis, version: 4))
+        XCTAssertEqual(meshWarped[index(33, 19)], texture[index(33, 19)], "The eyes should remain stationary")
+        XCTAssertEqual(meshWarped[index(61, 42)], texture[index(61, 42)], "The exterior anchors the scene")
+        XCTAssertTrue((36...52).flatMap { y in (34...47).map { index($0,y) } }
+            .contains { Int(meshWarped[$0])-Int(texture[$0]) >= 2 }, "The visible jaw should move inward")
+    }
 }

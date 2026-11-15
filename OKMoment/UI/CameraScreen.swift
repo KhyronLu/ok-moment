@@ -57,6 +57,16 @@ struct CameraScreen: View {
             refreshDemo()
         }
         .onChange(of: autoAdjustEnabled) { _, enabled in services.setAutoAdjustEnabled(enabled) }
+        .onChange(of: camera.isSwitchingCamera) { _, switching in
+            if switching {
+                focusGeneration += 1
+                focusPoint = nil
+                exposureStart = nil
+                services.setActive(false)
+            } else if tab == 0 && scenePhase == .active {
+                services.setActive(true)
+            }
+        }
         .task(id: model.isDemo && tab == 0 && scenePhase == .active && autoAdjustEnabled) {
             guard model.isDemo, tab == 0, scenePhase == .active, autoAdjustEnabled else { return }
             // Re-measure the actual fixed demo image; never synthesize a suggestion.
@@ -84,6 +94,15 @@ struct CameraScreen: View {
         HStack {
             Text("OK Moment").font(.system(size: 25, weight: .medium, design: .serif))
             Spacer()
+            if tab == 0 && !model.isDemo && camera.canSwitchCamera {
+                Button { camera.switchCamera() } label: {
+                    Image(systemName: "camera.rotate")
+                        .font(.system(size: 20)).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(camera.position == .back ? "切换到前置摄像头" : "切换到后置摄像头")
+                .disabled(model.busy || camera.isSwitchingCamera || camera.isSwitchingZoom ||
+                          !camera.isRunning || (!camera.isOrientationReady && !CameraController.usesNativePreview))
+            }
             Button { showingInspiration = true } label: {
                 Image(systemName: "sparkles").font(.system(size: 20)).frame(width: 40, height: 44)
             }.accessibilityLabel("灵感，即将开放")
@@ -103,12 +122,18 @@ struct CameraScreen: View {
                     Image(uiImage: image).resizable().scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height).clipped()
                 } else if CameraController.usesNativePreview {
-                    NativeCameraPreview(session: camera.session, isRunning: camera.isRunning)
+                    NativeCameraPreview(session: camera.session, isRunning: camera.isRunning && !camera.isSwitchingCamera)
+                        .id(camera.position.rawValue)
                 } else {
-                    FilteredCameraPreview(frames: model.frames, session: camera.session, isRunning: camera.isRunning,
-                        isActive: camera.isRunning && camera.isOrientationReady && tab == 0 && scenePhase == .active,
-                        onConnectionAngle: { source, angle in camera.setConnectionAngle(from: source, angle: angle) },
+                    FilteredCameraPreview(frames: model.frames, session: camera.session,
+                        isRunning: camera.isRunning && !camera.isSwitchingCamera,
+                        isActive: camera.isRunning && camera.isOrientationReady && !camera.isSwitchingCamera &&
+                            tab == 0 && scenePhase == .active,
+                        onConnectionAngle: { [position = camera.position] source, angle in
+                            camera.setConnectionAngle(from: source, angle: angle, position: position)
+                        },
                         onPreviewFrame: { [services] id in services.recordPreviewFrame(id: id) })
+                        .id(camera.position.rawValue)
                 }
                 Color.clear.contentShape(Rectangle()).gesture(focusGesture(size: geometry.size))
                 if let point = focusPoint {
@@ -184,7 +209,7 @@ struct CameraScreen: View {
                     }.frame(width: 82, height: 82)
                         .contentShape(Circle()) // Include the empty center in the shutter's touch target.
                 }.accessibilityLabel("拍照")
-                    .disabled(model.busy || model.store == nil || model.recipes.isEmpty || (!model.isDemo && (!camera.isRunning || !camera.isOrientationReady || camera.isSwitchingZoom || CameraController.usesNativePreview)))
+                    .disabled(model.busy || model.store == nil || model.recipes.isEmpty || (!model.isDemo && (!camera.isRunning || !camera.isOrientationReady || camera.isSwitchingCamera || camera.isSwitchingZoom || CameraController.usesNativePreview)))
                 Button { showingInspiration = true } label: {
                     VStack(spacing: 5) {
                         Image(systemName: "sparkles").font(.system(size: 21))
@@ -192,7 +217,7 @@ struct CameraScreen: View {
                     }.frame(maxWidth: .infinity).frame(height: 54)
                 }.accessibilityLabel("灵感，即将开放")
             }.buttonStyle(.plain)
-            Text(camera.focusExposureError ?? camera.zoomError ?? model.status)
+            Text(camera.cameraSwitchError ?? camera.focusExposureError ?? camera.zoomError ?? model.status)
                 .font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(1).frame(height: 14)
         }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 2)
     }
@@ -238,6 +263,8 @@ struct CameraScreen: View {
                     ParameterSlider(title:"磨皮",value:Binding(get:{ model.stack.beauty.smooth },set:model.setSmooth))
                     ParameterSlider(title:"提亮",value:Binding(get:{ model.stack.beauty.brighten },set:model.setBrighten))
                     ParameterSlider(title:"瘦脸",value:Binding(get:{ model.stack.beauty.slimFace },set:model.setSlimFace))
+                    Text("OK Moment 点位")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }.padding(24)
         }.presentationDetents([.height(460), .large])
@@ -264,7 +291,7 @@ struct CameraScreen: View {
                         .background(camera.selectedZoomID == option.id ? .white.opacity(0.32) : .black.opacity(0.4), in: Capsule())
                 }.buttonStyle(.plain)
             }
-        }.disabled(model.busy || camera.isSwitchingZoom)
+        }.disabled(model.busy || camera.isSwitchingZoom || camera.isSwitchingCamera)
     }
     private func focusGesture(size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 0)
@@ -301,7 +328,7 @@ struct CameraScreen: View {
         let active = tab == 0 && scenePhase == .active
         UIApplication.shared.isIdleTimerDisabled = active && !model.isDemo
         if !active { focusGeneration += 1; focusPoint = nil; exposureStart = nil }
-        services.setActive(active)
+        services.setActive(active && !camera.isSwitchingCamera)
         if active { refreshDemo() }
         if active && !model.isDemo { camera.start() }
         else { camera.stop(); model.frames.clear() }
