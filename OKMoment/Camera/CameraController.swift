@@ -77,6 +77,12 @@ final class CameraController: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--start-front"), Self.frontDevice != nil {
+            sessionPosition = .front
+            position = .front
+        }
+        #endif
         NotificationCenter.default.addObserver(self, selector: #selector(interrupted(_:)),
             name: AVCaptureSession.wasInterruptedNotification, object: session)
         NotificationCenter.default.addObserver(self, selector: #selector(sessionDidStart),
