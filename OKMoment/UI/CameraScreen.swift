@@ -19,6 +19,7 @@ struct CameraScreen: View {
     @State private var focusGeneration = 0
     @State private var exposureStart: Float?
     @State private var previewSize = CGSize.zero
+    @Namespace private var adjustmentSelection
 
     init() {
         let capture = CaptureModel()
@@ -180,22 +181,21 @@ struct CameraScreen: View {
                 }
                 VStack {
                     Spacer(minLength: 0)
-                    if !model.isDemo {
-                        bottomCameraControls.padding(.horizontal, 18).padding(.bottom, 2)
-                    }
                     if let section = adjustmentSection {
-                        CameraAdjustmentBar(model: model, section: Binding(get: { adjustmentSection ?? section },
-                            set: { adjustmentSection = $0 }), cancel: cancelAdjustments, finish: finishAdjustments)
+                        CameraAdjustmentBar(model: model, section: section,
+                            cancel: cancelAdjustments, finish: finishAdjustments)
                             .transition(adjustmentTransition)
                     } else {
                         VStack(spacing: 0) {
                             adjustmentPrompt
-                            adjustmentCategories
                         }
                         .padding(.bottom, 8).padding(.top, 8)
                         .background(LinearGradient(colors: [.clear, .black.opacity(0.35)],
                                                    startPoint: .top, endPoint: .bottom))
                         .transition(adjustmentTransition)
+                    }
+                    if !model.isDemo {
+                        bottomCameraControls.padding(.horizontal, 18).padding(.bottom, 4)
                     }
                 }
                 .animation(interfaceAnimation, value: adjustmentSection != nil)
@@ -220,22 +220,33 @@ struct CameraScreen: View {
                 ForEach(CameraAdjustmentSection.allCases, id: \.self) { section in
                     Button { beginAdjustments(section) } label: {
                         Text(section.rawValue).font(.system(size: 15))
-                            .foregroundStyle(CameraChrome.ink.opacity(0.9))
-                            .frame(maxWidth: .infinity).frame(height: 40)
-                            .cameraGlass(in: Capsule())
+                            .foregroundStyle(CameraChrome.ink.opacity(adjustmentSection == nil || adjustmentSection == section ? 1 : 0.5))
+                            .frame(maxWidth: .infinity).frame(height: 44)
+                            .cameraGlass(in: Capsule(), emphasized: adjustmentSection == section)
+                            .overlay(alignment: .bottom) {
+                                if adjustmentSection == section {
+                                    Capsule().fill(CameraChrome.ink).frame(width: 25, height: 1.5)
+                                        .matchedGeometryEffect(id: "section", in: adjustmentSelection)
+                                        .padding(.bottom, 5)
+                                }
+                            }
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(CameraPressStyle())
-                    .accessibilityLabel("打开\(section.rawValue)")
+                    .accessibilityLabel(adjustmentSection == nil ? "打开\(section.rawValue)" : section.rawValue)
+                    .accessibilityIdentifier("camera.section.\(section)")
+                    .accessibilityAddTraits(adjustmentSection == section ? .isSelected : [])
                 }
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 2)
+        .animation(interfaceAnimation, value: adjustmentSection)
         .disabled(model.busy)
     }
 
     private var shutterRow: some View {
         VStack(spacing: 0) {
+            adjustmentCategories.padding(.bottom, 6)
             CameraGlassGroup {
                 ZStack {
                     HStack {

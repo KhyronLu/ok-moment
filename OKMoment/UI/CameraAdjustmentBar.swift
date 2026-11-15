@@ -15,11 +15,10 @@ private enum CameraBeautyControl: String, CaseIterable {
 /// An overlay inside the existing viewfinder, with a single active parameter.
 struct CameraAdjustmentBar: View {
     @ObservedObject var model: CaptureModel
-    @Binding var section: CameraAdjustmentSection
+    let section: CameraAdjustmentSection
     let cancel: () -> Void
     let finish: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var selectionMotion
     @State private var color: PajiAdjustment = .exposure
     @State private var beauty: CameraBeautyControl = .slimFace
 
@@ -30,32 +29,19 @@ struct CameraAdjustmentBar: View {
 
     private var controls: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
+            HStack(spacing: 10) {
                 Button(action: cancel) {
                     Text("取消").frame(width: 44, height: 44)
                         .cameraGlass(in: Capsule()).contentShape(Capsule())
                 }
+                Text(parameterTitle).font(.system(size: 12))
                 Spacer(minLength: 4)
-                HStack(spacing: 18) {
-                    ForEach(CameraAdjustmentSection.allCases, id: \.self) { item in
-                        Button { section = item } label: {
-                            Text(item.rawValue)
-                                .foregroundStyle(CameraChrome.ink.opacity(section == item ? 1 : 0.48))
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                                .overlay(alignment: .bottom) {
-                                    if section == item {
-                                        Capsule().fill(CameraChrome.ink).frame(width: 25, height: 1.5)
-                                            .matchedGeometryEffect(id: "section", in: selectionMotion)
-                                            .padding(.bottom, 5)
-                                    }
-                                }
-                        }.accessibilityAddTraits(section == item ? .isSelected : [])
-                    }
+                Text(displayValue).font(.system(size: 12)).monospacedDigit()
+                if section != .filters {
+                    Button("复位", action: resetParameter)
+                        .foregroundStyle(CameraChrome.ink.opacity(0.55))
+                        .accessibilityLabel("复位\(parameterTitle)")
                 }
-                .padding(.horizontal, 13)
-                .cameraGlass(in: Capsule(), interactive: false)
-                Spacer(minLength: 4)
                 Button(action: finish) {
                     Text("完成").frame(width: 44, height: 44)
                         .cameraGlass(in: Capsule(), emphasized: true).contentShape(Capsule())
@@ -65,26 +51,11 @@ struct CameraAdjustmentBar: View {
             .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
             .disabled(model.busy)
 
-            VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    Text(parameterTitle)
-                    Spacer()
-                    Text(displayValue).monospacedDigit()
-                    if section != .filters {
-                        Button("复位", action: resetParameter)
-                            .foregroundStyle(CameraChrome.ink.opacity(0.55))
-                            .accessibilityLabel("复位\(parameterTitle)")
-                    }
-                }
-                .font(.system(size: 12))
-                .frame(height: 26)
-
-                CameraFineSlider(value: parameter, neutral: section == .color ? color.neutral : nil,
-                                 title: parameterTitle, displayValue: displayValue)
-                    .disabled(model.busy || (section == .filters && model.selectedRecipe.isOriginal))
-            }
-            .id(section.rawValue + ":" + parameterTitle)
-            .transition(.opacity)
+            CameraFineSlider(value: parameter, neutral: section == .color ? color.neutral : nil,
+                             title: parameterTitle, displayValue: displayValue)
+                .disabled(model.busy || (section == .filters && model.selectedRecipe.isOriginal))
+                .id(section.rawValue + ":" + parameterTitle)
+                .transition(.opacity)
 
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
