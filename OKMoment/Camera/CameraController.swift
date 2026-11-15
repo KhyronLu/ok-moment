@@ -815,7 +815,7 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    func capture(completion: @escaping (Result<Data, Error>) -> Void) {
+    func capture(followsFrontPreview: Bool, completion: @escaping (Result<Data, Error>) -> Void) {
         sessionQueue.async {
             guard self.session.isRunning, self.photoHandler == nil, !self.photoCaptureInFlight,
                   !Self.usesNativePreview, !self.zoomRampInFlight, self.zoomDevice?.isRampingVideoZoom != true,
@@ -829,7 +829,8 @@ final class CameraController: NSObject, ObservableObject {
             // decode this EXIF once; the image pipeline never rotates it again.
             if connection.isVideoMirroringSupported {
                 connection.automaticallyAdjustsVideoMirroring = false
-                connection.isVideoMirrored = false
+                connection.isVideoMirrored = self.sessionPosition == .front && followsFrontPreview &&
+                    self.videoOutput.connection(with: .video)?.isVideoMirrored == true
             }
             connection.videoRotationAngle = angle
             #if DEBUG

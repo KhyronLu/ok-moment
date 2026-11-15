@@ -9,6 +9,7 @@ struct CameraScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("okmoment.autoAdjustEnabled") private var autoAdjustEnabled = true
     @AppStorage("okmoment.mirrorFrontPreview") private var frontPreviewMirrored = true
+    @AppStorage("okmoment.frontPhotoFollowsPreview") private var frontPhotoFollowsPreview = true
     @State private var tab = 0
     @State private var showingBeauty = false
     @State private var showingInspiration = false
@@ -120,6 +121,8 @@ struct CameraScreen: View {
                 if camera.canSwitchCamera && !model.isDemo {
                     Toggle("前摄镜像取景", isOn: $frontPreviewMirrored)
                         .disabled(model.busy || camera.isSwitchingCamera)
+                    Toggle("前摄成片跟随取景", isOn: $frontPhotoFollowsPreview)
+                        .disabled(model.busy || camera.isSwitchingCamera)
                 }
             } label: { Image(systemName: "line.3.horizontal").font(.system(size: 21)).frame(width: 36, height: 44) }
                 .accessibilityLabel("菜单")
@@ -214,7 +217,7 @@ struct CameraScreen: View {
                     }.padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 46)
                         .background(.white.opacity(0.09), in: Capsule())
                 }.accessibilityLabel("拍照状态与强度")
-                Button { model.capture(using: camera) } label: {
+                Button { model.capture(using: camera, followsFrontPreview: frontPhotoFollowsPreview) } label: {
                     ZStack {
                         Circle().stroke(.white, lineWidth: 3).frame(width: 76, height: 76)
                         Circle().stroke(.white.opacity(0.4), lineWidth: 1).frame(width: 64, height: 64)

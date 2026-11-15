@@ -221,7 +221,7 @@ final class CaptureModel: ObservableObject {
         return true
     }
 
-    func capture(using camera: CameraController) {
+    func capture(using camera: CameraController, followsFrontPreview: Bool) {
         guard !busy, let store, !recipes.isEmpty else { return }
         busy = true
         status = "正在保存原图与参数…"
@@ -256,7 +256,7 @@ final class CaptureModel: ObservableObject {
             }
         }
         if isDemo { receive(.success(SampleScene.data())) }
-        else { camera.capture(completion: receive) }
+        else { camera.capture(followsFrontPreview: followsFrontPreview, completion: receive) }
     }
 
     private func drainExports() {
