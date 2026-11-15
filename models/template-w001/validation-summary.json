@@ -1,0 +1,28 @@
+{
+  "verified_at": "2026-11-15T18:08:03.379634+00:00",
+  "publication_status": "staged",
+  "integration_status": "foundation only; not wired to live tracker",
+  "ios_minimum": 17,
+  "precision": "FP32 ML Program, fixed batch 1",
+  "synthetic_pairs": 8,
+  "output_heads_per_pair": 7,
+  "trace_vs_eager_max_abs": 0.0,
+  "coreml_vs_eager_max_abs": 1.71661376953125e-05,
+  "coreml_vs_eager_max_mean_abs": 1.0367970389779657e-05,
+  "swift_vs_eager_max_abs": 1.71661376953125e-05,
+  "macos_xctest": {
+    "passed": 4,
+    "failed": 0,
+    "log": "/tmp/okmoment-template-validation-20261115/unit-tests.log",
+    "model_tests_enabled_by": "OKMOMENT_TEMPLATE_MODEL_TESTING; compiled model path in OKMOMENT_TEMPLATE_MODEL_TEST_PATH"
+  },
+  "coremlcompiler": "passed",
+  "not_verified": [
+    "iOS target integration (root-owned)",
+    "continuous ROI/exemplar/roll sequence",
+    "compatibility with current Advanced-derived Video Align v4 frontend",
+    "Paji 1.3.1 runtime equivalence",
+    "human neck stability",
+    "phone frame rate"
+  ]
+}

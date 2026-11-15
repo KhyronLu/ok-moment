@@ -13,14 +13,22 @@ enum PajiThinFaceRenderer {
     }
 
     struct NeckProtection: Sendable {
+        enum Transition: Sendable {
+            case legacy
+            /// Bounds the gradient added by the fade for a locally constant
+            /// displacement. The lookup's own spatial gradient is independent.
+            case adaptive(maximumGradient: Float)
+        }
         /// Relative to the actual source extent, top-left (0,0), bottom-right (1,1).
         let chin: CGPoint
         /// Eye-line direction in top-left pixel coordinates. The magnitude is ignored.
         let eyeAxis: CGVector
         /// Full deformation begins this many source pixels above the chin plane.
         let fadePixels: CGFloat
-        init(chin: CGPoint, eyeAxis: CGVector, fadePixels: CGFloat = 8) {
+        let transition: Transition
+        init(chin: CGPoint, eyeAxis: CGVector, fadePixels: CGFloat = 8, transition: Transition = .legacy) {
             self.chin = chin; self.eyeAxis = eyeAxis; self.fadePixels = fadePixels
+            self.transition = transition
         }
     }
 
@@ -48,6 +56,9 @@ enum PajiThinFaceRenderer {
                   Float(neck.chin.y*mesh.imageSize.height).isFinite,
                   neck.fadePixels.isFinite, Float(neck.fadePixels).isFinite,
                   neck.fadePixels > 0 else { throw Failure.invalidGeometry }
+            if case .adaptive(let gradient) = neck.transition {
+                guard gradient.isFinite, gradient > 0, gradient <= 1 else { throw Failure.invalidGeometry }
+            }
         }
         // A truly identity mesh avoids even the original packed neutral-field
         // quantization. Callers also skip this node at zero beauty strength.
@@ -112,6 +123,7 @@ private struct ThinFaceApplyParameters {
     var axis: SIMD2<Float>
     var fadePixels: Float
     var protectNeck: UInt32
+    var neckMaximumGradient: Float
 }
 
 private final class ThinFaceGPU {
@@ -209,7 +221,7 @@ private final class ThinFaceGPU {
             encoder.endEncoding()
         }
         var parameters = ThinFaceApplyParameters(size:dimensions,sourceOffset:sourceOffset,outputOffset:outputOffset,
-            chin:.zero,axis:SIMD2(1,0),fadePixels:1,protectNeck:0)
+            chin:.zero,axis:SIMD2(1,0),fadePixels:1,protectNeck:0,neckMaximumGradient:0)
         if let neck = settings.neck {
             let imageSize = SIMD2(Float(settings.mesh.imageSize.width),Float(settings.mesh.imageSize.height))
             parameters.chin = SIMD2(Float(neck.chin.x),Float(neck.chin.y))*imageSize+settings.pixelShift
@@ -217,6 +229,7 @@ private final class ThinFaceGPU {
             var axis = SIMD2(Float(neck.eyeAxis.dx/length),Float(neck.eyeAxis.dy/length))
             if axis.x < 0 { axis = -axis }
             parameters.axis = axis; parameters.fadePixels = Float(neck.fadePixels); parameters.protectNeck = 1
+            if case .adaptive(let gradient) = neck.transition { parameters.neckMaximumGradient = gradient }
         }
         try dispatch(total,textures:[field,weights,totalField],parameters:&parameters)
         try dispatch(merge,textures:[totalField,merged],parameters:&parameters)
@@ -228,7 +241,7 @@ private final class ThinFaceGPU {
     using namespace metal;
     struct ThinVertex { float2 source; float2 target; float weight; float padding; };
     struct ThinRaster { float4 position [[position]]; float2 vertexCoordinate; float2 textureCoordinate; float weight; };
-    struct ThinParameters { float2 size; int2 sourceOffset; int2 outputOffset; float2 chin; float2 axis; float fadePixels; uint protectNeck; };
+    struct ThinParameters { float2 size; int2 sourceOffset; int2 outputOffset; float2 chin; float2 axis; float fadePixels; uint protectNeck; float neckMaximumGradient; };
     constexpr sampler thinLinear(coord::normalized,address::clamp_to_edge,filter::linear);
     vertex ThinRaster thinVertex(uint index [[vertex_id]],const device ThinVertex *vertices [[buffer(0)]],constant float2 &size [[buffer(1)]]) {
         ThinVertex input=vertices[index];
@@ -282,14 +295,26 @@ private final class ThinFaceGPU {
         int2 originalPixel=clamp(pixel,int2(0),int2(params.size)-1)+params.sourceOffset;
         float4 original=source.read(uint2(originalPixel));
         float2 uv=(float2(pixel)+0.5)/params.size;
-        float fade=1.0;
+        float fade=1.0,above=0.0;
         if(params.protectNeck!=0) {
-            float above=dot(float2(pixel)+0.5-params.chin,float2(params.axis.y,-params.axis.x));
+            above=dot(float2(pixel)+0.5-params.chin,float2(params.axis.y,-params.axis.x));
             if(above<=0.0) { result.write(original,gid);return; }
-            fade=smoothstep(0.0,params.fadePixels,above);
         }
         float4 mask=field.sample(thinLinear,uv);
         float2 delta=(float2(mask.r+mask.g/255.0,mask.b+mask.a/255.0)-0.5)*0.4;
+        if(params.protectNeck!=0) {
+            if(params.neckMaximumGradient>0.0) {
+                // Quintic smootherstep has max derivative 1.875 and zero first
+                // and second derivatives at both ends. This local, continuous
+                // band cannot introduce a fade gradient larger than the chosen
+                // bound for a constant field; it does not repair lookup folds.
+                float band=max(params.fadePixels,1.875*length(delta*params.size)/params.neckMaximumGradient);
+                float t=clamp(above/band,0.0,1.0);
+                fade=t*t*t*(t*(6.0*t-15.0)+10.0);
+            } else {
+                fade=smoothstep(0.0,params.fadePixels,above);
+            }
+        }
         float2 warp=uv+delta*fade;
         float2 step=1.0/params.size;
         float s=fract(warp.x*params.size.x-0.5),t=fract(warp.y*params.size.y-0.5);

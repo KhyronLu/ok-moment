@@ -57,20 +57,22 @@ final class BeautyShapeIntegrationTests: XCTestCase {
         let (analysis, chinY) = try sample(), source = input(), unchanged = pixels(source)
         let pipeline = ImagePipeline()
         let amounts: [BeautyParams] = [.init(thinFace: 1), .init(headFrame: 1), .init(thinFace: 0.7, headFrame: 0.8)]
-        var results: [[UInt8]] = []
-        for beauty in amounts {
-            let stack = EditStack(recipeId: CameraRecipe.neutral.id, recipeStrength: 0, beauty: beauty,
-                                 tweaks: ["beauty.modelVersion": 8])
-            XCTAssertTrue(ModelBeautyRenderer.supports(beauty, version: 8))
-            let live = pixels(pipeline.process(source, recipe: .neutral, stack: stack, quality: .preview, beautyAnalysis: analysis))
-            let full = pixels(pipeline.process(source, recipe: .neutral, stack: stack, quality: .full, beautyAnalysis: analysis))
-            XCTAssertEqual(live, full, "Same source geometry and settings must render consistently")
-            XCTAssertNotEqual(live, unchanged, "Both independent controls must reach the renderer")
-            let start = Int(ceil(chinY*128))*96*4
-            XCTAssertEqual(Array(live[start...]), Array(unchanged[start...]), "The neck must remain geometrically fixed")
-            results.append(live)
+        for version in [8, 9] {
+            var results: [[UInt8]] = []
+            for beauty in amounts {
+                let stack = EditStack(recipeId: CameraRecipe.neutral.id, recipeStrength: 0, beauty: beauty,
+                                     tweaks: ["beauty.modelVersion": Float(version)])
+                XCTAssertTrue(ModelBeautyRenderer.supports(beauty, version: version))
+                let live = pixels(pipeline.process(source, recipe: .neutral, stack: stack, quality: .preview, beautyAnalysis: analysis))
+                let full = pixels(pipeline.process(source, recipe: .neutral, stack: stack, quality: .full, beautyAnalysis: analysis))
+                XCTAssertEqual(live, full, "Same source geometry and settings must render consistently")
+                XCTAssertNotEqual(live, unchanged, "Both independent controls must reach the renderer")
+                let start = Int(ceil(chinY*128))*96*4
+                XCTAssertEqual(Array(live[start...]), Array(unchanged[start...]), "The neck must remain geometrically fixed")
+                results.append(live)
+            }
+            XCTAssertNotEqual(results[0], results[1], "Head-frame and thin-face are different operators")
         }
-        XCTAssertNotEqual(results[0], results[1], "Head-frame and thin-face are different operators")
     }
 
     func testShapeParametersSaveWithoutMutatingOriginalOrCapturedSnapshot() async throws {

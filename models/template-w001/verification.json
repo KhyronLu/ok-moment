@@ -1,0 +1,123 @@
+{
+  "verified_at": "2026-11-12T14:43:39.436031+08:00",
+  "model_id": "video-template",
+  "source_git_sha": "5c1b44ba57fb8c6b4f3aa2c36c0b68697d8d09b8",
+  "architecture_sha256": "320ec614250c69e7e94408942ae38af171004c0eef449da1b0124f32848d5606",
+  "environment": {
+    "platform": "macOS-15.6-arm64-arm-64bit-Mach-O",
+    "torch": "2.12.0",
+    "numpy": "2.2.6",
+    "onnxruntime": "1.31.1",
+    "provider": "CPUExecutionProvider"
+  },
+  "scope": "network only, same real prepared tensor; all heads",
+  "exit_code": 0,
+  "checkpoint_sha256": "6fb8b87875d63c5f8cd1355c1dffb495e7735bf11afc829ba5c821ee8fccab48",
+  "onnx_sha256": "fee908e7226aed32491b33b6882d9c87ce8dad937f9ee52443d5f749dc49fbee",
+  "fixture_sha256": "732d76c57225c9d183d7568bb0307de4754399fe7bce6a5721520fddc0fd0661",
+  "fixture_source": {
+    "sample": "007-000196-000241",
+    "prepared_sample_sha256": "6a6876dfc783c056b6c5a07976b070c3cd8f4d813eb695adfc3318eaa979ed0b",
+    "path": "300-VW 真实模板/搜索裁片，既有固定裁片评测"
+  },
+  "outputs": {
+    "convolution16": {
+      "shape": [
+        1,
+        20,
+        9,
+        9
+      ],
+      "dtype": "float32",
+      "mean_abs_difference": 5.0011680915629793e-08,
+      "max_abs_difference": 4.7124922275543213e-07,
+      "pytorch_min": -0.43918377161026,
+      "pytorch_max": 0.3463532030582428,
+      "pytorch_tensor_sha256": "3838c1e0245b830c6bb9e0ed0467a6527dccfa1b9433a71a07c1d91908ed5807"
+    },
+    "convolution18": {
+      "shape": [
+        1,
+        10,
+        9,
+        9
+      ],
+      "dtype": "float32",
+      "mean_abs_difference": 1.3547179139690635e-06,
+      "max_abs_difference": 5.0067901611328125e-06,
+      "pytorch_min": -8.981799125671387,
+      "pytorch_max": 8.925698280334473,
+      "pytorch_tensor_sha256": "d164d474faf51f382b4e39c4e5f06b4a140360a094c6f29c55f2dbb8717858e0"
+    },
+    "innerproduct2": {
+      "shape": [
+        1,
+        20,
+        1,
+        1
+      ],
+      "dtype": "float32",
+      "mean_abs_difference": 1.3798475265502929e-06,
+      "max_abs_difference": 3.814697265625e-06,
+      "pytorch_min": -17.481260299682617,
+      "pytorch_max": 24.297101974487305,
+      "pytorch_tensor_sha256": "2311415d6cafa10b8735c2d786044787d191b1be213878c28dde8c6e47b239ea"
+    },
+    "slice0_0": {
+      "shape": [
+        1,
+        8,
+        2,
+        12
+      ],
+      "dtype": "float32",
+      "mean_abs_difference": 1.2590317055583e-07,
+      "max_abs_difference": 7.152557373046875e-07,
+      "pytorch_min": 0.0,
+      "pytorch_max": 2.291577100753784,
+      "pytorch_tensor_sha256": "c505a22ae27ca089351f036c425c7ac7f70180eec5e4e475cd49aaaec8fd0e71"
+    },
+    "slice0_2": {
+      "shape": [
+        1,
+        8,
+        1,
+        12
+      ],
+      "dtype": "float32",
+      "mean_abs_difference": 8.692344029744466e-08,
+      "max_abs_difference": 9.5367431640625e-07,
+      "pytorch_min": 0.0,
+      "pytorch_max": 3.5090627670288086,
+      "pytorch_tensor_sha256": "f108a6e1aec3ef7435de377f71043a19a8d1f4c2539d1b7d3a3793b96b2e6bd3"
+    },
+    "slice1_0": {
+      "shape": [
+        1,
+        8,
+        9,
+        2
+      ],
+      "dtype": "float32",
+      "mean_abs_difference": 1.3400697045856052e-07,
+      "max_abs_difference": 7.152557373046875e-07,
+      "pytorch_min": 0.0,
+      "pytorch_max": 2.449352741241455,
+      "pytorch_tensor_sha256": "c8657db67cc890ee80bdd286299a98af9850d0025c94aba722f1fe73ac91b746"
+    },
+    "slice1_2": {
+      "shape": [
+        1,
+        8,
+        9,
+        1
+      ],
+      "dtype": "float32",
+      "mean_abs_difference": 1.2272761927710639e-07,
+      "max_abs_difference": 6.258487701416016e-07,
+      "pytorch_min": 0.0,
+      "pytorch_max": 2.7238917350769043,
+      "pytorch_tensor_sha256": "538def6b251bffce1592d291b981367b1fd329983229b2bea9ca66fcd09a7f56"
+    }
+  }
+}

@@ -1,0 +1,1703 @@
+[
+  {
+    "id": "touliang",
+    "group": "beauty",
+    "architecture_sha256": "d223f9e4f2da13c073d00831576cae5cbda3502b53981ca117844eca57c23427",
+    "weights_sha256": "89b236abec23d16062b779a1be56c1d3bb20b50dbd34230b2fdd042bb69309f2",
+    "input_specs": {
+      "input": [
+        1,
+        3,
+        384,
+        288
+      ]
+    },
+    "output_names": [
+      "t102"
+    ],
+    "source_model_sha256": "22e8cd1e56f2029a40dc5a5440c893045f4438ebe977f19c36bbca00d4cdc28a",
+    "source_path": "models/touliang/model.mpnt",
+    "frontend": {
+      "id": "touliang",
+      "network_input": [
+        {
+          "tensor_id": 0,
+          "shape": [
+            1,
+            3,
+            384,
+            288
+          ],
+          "encoded_name": "~x0:38"
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "RGB",
+      "color_certainty": "原 Node 路径已证",
+      "color_detail": "RGB 三通道，同分辨率；不接受打包 YUV420，也不直接接受相机 Y 平面。",
+      "numeric": "原准备缓冲为 uint8 HWC4，上传时取前三个逻辑分量并乘 1/255；PyTorch 输入 float32 NCHW。第 4 物理 lane 不作为逻辑输入 alpha。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "已有整图缩放/方向修复与 RGB 准备；具体触发上下文单独核查。",
+      "post": "已有通透预测纹理采样、强度混合与整图输出的 shader 候选。",
+      "risk": "原生网络 tensor 对比通过不能替代完整图片效果；已在9张真实原图接入共用候选前后处理对比原生/PyTorch；尚未通过原App整链验收。",
+      "source_evidence": [
+        {
+          "path": "research/wtnn-color-contract-20261103/node-identity/readback-identity.md",
+          "sha256": "ee779e2f1a9951657ed4dc6ec166a8b64146930324a357d27a5089b0ada5e18e"
+        },
+        {
+          "path": "Paji-REA-20261102/reports/original-shaders/shaders/algorithmSystem/face_crop_from_frame/crop.frag",
+          "sha256": "972bfe697a43ca3772d123e1b31468cc4005659baad5971fe596ca9f27d241ab"
+        },
+        {
+          "path": "research/model20-run-20261104/beauty/mac_port.py",
+          "sha256": "81b80b9ce5883e12a1b2451c22e1da1135792f47133f381e66ff466e48bdfe29"
+        },
+        {
+          "path": "research/four-effects/2026-11-03/stage_pipeline.py",
+          "sha256": "577a4b0c874faa57bc71d9567602fa01b2dffc8e168b25ffdf099b43cd19e598"
+        }
+      ],
+      "python_image_entry": "scripts/infer/touliang.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": true,
+        "pre_status": "Python 编排＋shader 候选",
+        "post_status": "Python 编排＋shader 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "native MPNT research dylib"
+  },
+  {
+    "id": "deage-17ef",
+    "group": "beauty",
+    "architecture_sha256": "24dfd7284fe32cf68e73afa01dc16badd7843e32a3984eb83767e37e87a95b9f",
+    "weights_sha256": "161fcc12bd48f1f2eb313c234831da2799401a81fa370bf7963cde508f9e5332",
+    "input_specs": {
+      "input": [
+        1,
+        3,
+        512,
+        512
+      ]
+    },
+    "output_names": [
+      "t342",
+      "t341"
+    ],
+    "source_model_sha256": "daf905fed92d44a257af35f86d779acadca94d3c8d8b179690455ce0700c0dba",
+    "source_path": "models/deage-17ef/model.mpnt",
+    "frontend": {
+      "id": "deage-17ef",
+      "network_input": [
+        {
+          "tensor_id": 0,
+          "shape": [
+            1,
+            3,
+            512,
+            512
+          ],
+          "encoded_name": "~x0:29733e"
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "RGB",
+      "color_certainty": "原 Node 路径已证",
+      "color_detail": "RGB 三通道，同分辨率；不接受打包 YUV420，也不直接接受相机 Y 平面。",
+      "numeric": "原准备缓冲为 uint8 HWC4，上传时取前三个逻辑分量并乘 1/255；PyTorch 输入 float32 NCHW。第 4 物理 lane 不作为逻辑输入 alpha。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "已有 RGB 512×512 人脸准备候选；本地候选 blur=False，尚非所有 App 模式已证默认。",
+      "post": "已有颜色＋位移双头编码、DeAge shader 与回贴候选；原生编码/Shader 回放仍存在，档位到 native 强度未闭合。",
+      "risk": "原生网络 tensor 对比通过不能替代完整图片效果；已在9张真实原图接入共用候选前后处理对比原生/PyTorch；尚未通过原App整链验收。",
+      "source_evidence": [
+        {
+          "path": "research/wtnn-color-contract-20261103/node-identity/readback-identity.md",
+          "sha256": "ee779e2f1a9951657ed4dc6ec166a8b64146930324a357d27a5089b0ada5e18e"
+        },
+        {
+          "path": "Paji-REA-20261102/reports/original-shaders/shaders/algorithmSystem/face_crop_from_frame/crop.frag",
+          "sha256": "972bfe697a43ca3772d123e1b31468cc4005659baad5971fe596ca9f27d241ab"
+        },
+        {
+          "path": "research/model20-run-20261104/beauty/mac_port.py",
+          "sha256": "81b80b9ce5883e12a1b2451c22e1da1135792f47133f381e66ff466e48bdfe29"
+        },
+        {
+          "path": "research/four-effects/2026-11-03/stage_pipeline.py",
+          "sha256": "577a4b0c874faa57bc71d9567602fa01b2dffc8e168b25ffdf099b43cd19e598"
+        },
+        {
+          "path": "research/model20-run-20261104/deage-candidate/run.py",
+          "sha256": "38fd7d2cf0031ecf6d2d8afdb5db31bd94a11e278927b40ecc4361d9e7b6ce45"
+        }
+      ],
+      "python_image_entry": "scripts/infer/deage-17ef.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": true,
+        "pre_status": "Python 编排＋shader 候选",
+        "post_status": "Python 编排＋shader 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "native MPNT research dylib"
+  },
+  {
+    "id": "tila",
+    "group": "beauty",
+    "architecture_sha256": "fbbe3622aad867e5478ed49c37a138cbf1de5aec1b95ba1e0f80133ec47321bd",
+    "weights_sha256": "c84ad3ca7c089cee66295c376e3accef7fab4afa774639541d1dbd4df302c715",
+    "input_specs": {
+      "input": [
+        1,
+        3,
+        256,
+        192
+      ]
+    },
+    "output_names": [
+      "t109",
+      "t55"
+    ],
+    "source_model_sha256": "e4da09914adc835449f5cec7cb8d8a0cc2b1a0f6b9011612eb7775fc901ebb8b",
+    "source_path": "models/tila/model.mpnt",
+    "frontend": {
+      "id": "tila",
+      "network_input": [
+        {
+          "tensor_id": 0,
+          "shape": [
+            1,
+            3,
+            256,
+            192
+          ],
+          "encoded_name": "~x0:29702928"
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "Y–Cr–Cb / 4:4:4",
+      "color_certainty": "原 Node 路径已证",
+      "color_detail": "Y、Cr、Cb 三个同分辨率平面；由 RGB 逐像素转换，4:4:4，无色度降采样；不是 NV12 / NV21 / I420 / YUV420，也不是仅 Y。通道顺序是 Y,Cr,Cb。",
+      "numeric": "原准备缓冲为 uint8 HWC4，上传时取前三个逻辑分量并乘 1/255；PyTorch 输入 float32 NCHW。第 4 物理 lane 不作为逻辑输入 alpha。 原 shader：Y=0.299R+0.587G+0.114B；Cr=(R−Y)×0.713+0.5；Cb=(B−Y)×0.564+0.5（RGB 为归一化采样值）。不标为未经取证的标准视频 range/矩阵配置。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "已有人脸关键点/ROI、裁剪缩放、颜色及可选 blur 的研究流程；实际上下文的 ROI、blur 默认值和参数仍需按消费者绑定。",
+      "post": "已有颜色头及位移头两条消费者候选：纹理编码、颜色混合、位移 lookup 合并和 warp；两条路径不能仅用一次线性 mix 代替。",
+      "risk": "原生网络 tensor 对比通过不能替代完整图片效果；已在9张真实原图接入共用候选前后处理对比原生/PyTorch；尚未通过原App整链验收。",
+      "source_evidence": [
+        {
+          "path": "research/wtnn-color-contract-20261103/node-identity/readback-identity.md",
+          "sha256": "ee779e2f1a9951657ed4dc6ec166a8b64146930324a357d27a5089b0ada5e18e"
+        },
+        {
+          "path": "Paji-REA-20261102/reports/original-shaders/shaders/algorithmSystem/face_crop_from_frame/crop.frag",
+          "sha256": "972bfe697a43ca3772d123e1b31468cc4005659baad5971fe596ca9f27d241ab"
+        },
+        {
+          "path": "research/model20-run-20261104/beauty/mac_port.py",
+          "sha256": "81b80b9ce5883e12a1b2451c22e1da1135792f47133f381e66ff466e48bdfe29"
+        },
+        {
+          "path": "research/four-effects/2026-11-03/stage_pipeline.py",
+          "sha256": "577a4b0c874faa57bc71d9567602fa01b2dffc8e168b25ffdf099b43cd19e598"
+        }
+      ],
+      "python_image_entry": "scripts/infer/tila.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": true,
+        "pre_status": "Python 编排＋shader 候选",
+        "post_status": "Python 编排＋shader 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "native MPNT research dylib"
+  },
+  {
+    "id": "yuanfu-43ef",
+    "group": "beauty",
+    "architecture_sha256": "236b4e493d149d2c7a61d20170f1968b5782c1080369c45c999fb2e3fa6f5fd1",
+    "weights_sha256": "95abd8e44aca6cedd1cd5da79294118e126af5e0f6f81af265933b791d825b15",
+    "input_specs": {
+      "input": [
+        1,
+        3,
+        1024,
+        1024
+      ]
+    },
+    "output_names": [
+      "t311"
+    ],
+    "source_model_sha256": "11cc413a0dd24df20610968498bc1b2587620e27bd222c03e966c03daa2918c6",
+    "source_path": "models/yuanfu-43ef/model.mpnt",
+    "frontend": {
+      "id": "yuanfu-43ef",
+      "network_input": [
+        {
+          "tensor_id": 0,
+          "shape": [
+            1,
+            3,
+            1024,
+            1024
+          ],
+          "encoded_name": "~x0:29733e"
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "RGB",
+      "color_certainty": "原 Node 路径已证",
+      "color_detail": "RGB 三通道，同分辨率；不接受打包 YUV420，也不直接接受相机 Y 平面。",
+      "numeric": "原准备缓冲为 uint8 HWC4，上传时取前三个逻辑分量并乘 1/255；PyTorch 输入 float32 NCHW。第 4 物理 lane 不作为逻辑输入 alpha。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "已有人脸关键点/ROI、裁剪缩放、颜色及可选 blur 的研究流程；实际上下文的 ROI、blur 默认值和参数仍需按消费者绑定。",
+      "post": "已有预测纹理编码、采样、强度、边缘融合与回贴流程；包含原生编码和 GPU shader，不是全独立 PyTorch。",
+      "risk": "原生网络 tensor 对比通过不能替代完整图片效果；已在9张真实原图接入共用候选前后处理对比原生/PyTorch；尚未通过原App整链验收。",
+      "source_evidence": [
+        {
+          "path": "research/wtnn-color-contract-20261103/node-identity/readback-identity.md",
+          "sha256": "ee779e2f1a9951657ed4dc6ec166a8b64146930324a357d27a5089b0ada5e18e"
+        },
+        {
+          "path": "Paji-REA-20261102/reports/original-shaders/shaders/algorithmSystem/face_crop_from_frame/crop.frag",
+          "sha256": "972bfe697a43ca3772d123e1b31468cc4005659baad5971fe596ca9f27d241ab"
+        },
+        {
+          "path": "research/model20-run-20261104/beauty/mac_port.py",
+          "sha256": "81b80b9ce5883e12a1b2451c22e1da1135792f47133f381e66ff466e48bdfe29"
+        },
+        {
+          "path": "research/four-effects/2026-11-03/stage_pipeline.py",
+          "sha256": "577a4b0c874faa57bc71d9567602fa01b2dffc8e168b25ffdf099b43cd19e598"
+        }
+      ],
+      "python_image_entry": "scripts/infer/yuanfu-43ef.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": true,
+        "pre_status": "Python 编排＋shader 候选",
+        "post_status": "Python 编排＋shader 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "native MPNT research dylib"
+  },
+  {
+    "id": "quwen",
+    "group": "beauty",
+    "architecture_sha256": "f249d309e7ed276e569452eeabdcd93678223ad6db0076f9be34e2d91ca7b26c",
+    "weights_sha256": "52914d561cd34bf2f509e1c0980a848abf7bb9bdd381915f62858d64bc31dd2c",
+    "input_specs": {
+      "input": [
+        1,
+        3,
+        448,
+        448
+      ]
+    },
+    "output_names": [
+      "t106"
+    ],
+    "source_model_sha256": "468c8e80b1a32cf9384932fcfd9598c33df4e53c779422fa868e53d6425cb720",
+    "source_path": "models/quwen/model.mpnt",
+    "frontend": {
+      "id": "quwen",
+      "network_input": [
+        {
+          "tensor_id": 0,
+          "shape": [
+            1,
+            3,
+            448,
+            448
+          ],
+          "encoded_name": "~x0:29702928"
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "Y–Cr–Cb / 4:4:4",
+      "color_certainty": "原 Node 路径已证",
+      "color_detail": "Y、Cr、Cb 三个同分辨率平面；由 RGB 逐像素转换，4:4:4，无色度降采样；不是 NV12 / NV21 / I420 / YUV420，也不是仅 Y。通道顺序是 Y,Cr,Cb。",
+      "numeric": "原准备缓冲为 uint8 HWC4，上传时取前三个逻辑分量并乘 1/255；PyTorch 输入 float32 NCHW。第 4 物理 lane 不作为逻辑输入 alpha。 原 shader：Y=0.299R+0.587G+0.114B；Cr=(R−Y)×0.713+0.5；Cb=(B−Y)×0.564+0.5（RGB 为归一化采样值）。不标为未经取证的标准视频 range/矩阵配置。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "已有人脸关键点/ROI、裁剪缩放、颜色及可选 blur 的研究流程；实际上下文的 ROI、blur 默认值和参数仍需按消费者绑定。",
+      "post": "已有预测纹理编码、采样、强度、边缘融合与回贴流程；包含原生编码和 GPU shader，不是全独立 PyTorch。",
+      "risk": "原生网络 tensor 对比通过不能替代完整图片效果；已在9张真实原图接入共用候选前后处理对比原生/PyTorch；尚未通过原App整链验收。",
+      "source_evidence": [
+        {
+          "path": "research/wtnn-color-contract-20261103/node-identity/readback-identity.md",
+          "sha256": "ee779e2f1a9951657ed4dc6ec166a8b64146930324a357d27a5089b0ada5e18e"
+        },
+        {
+          "path": "Paji-REA-20261102/reports/original-shaders/shaders/algorithmSystem/face_crop_from_frame/crop.frag",
+          "sha256": "972bfe697a43ca3772d123e1b31468cc4005659baad5971fe596ca9f27d241ab"
+        },
+        {
+          "path": "research/model20-run-20261104/beauty/mac_port.py",
+          "sha256": "81b80b9ce5883e12a1b2451c22e1da1135792f47133f381e66ff466e48bdfe29"
+        },
+        {
+          "path": "research/four-effects/2026-11-03/stage_pipeline.py",
+          "sha256": "577a4b0c874faa57bc71d9567602fa01b2dffc8e168b25ffdf099b43cd19e598"
+        }
+      ],
+      "python_image_entry": "scripts/infer/quwen.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": true,
+        "pre_status": "Python 编排＋shader 候选",
+        "post_status": "Python 编排＋shader 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "native MPNT research dylib"
+  },
+  {
+    "id": "deage-d27f",
+    "group": "beauty",
+    "architecture_sha256": "3097b2631ca8827326491d017a4f96f1e109959746b1bde29e42df3fa44429e8",
+    "weights_sha256": "88aa15107eeb2a194f250deea9239dcc2a9221426b32dcef09ac80653024b703",
+    "input_specs": {
+      "input": [
+        1,
+        3,
+        512,
+        512
+      ]
+    },
+    "output_names": [
+      "t342",
+      "t341"
+    ],
+    "source_model_sha256": "0ecc4c62ffbbc197826ea66b7c2a4ca9a22cb2922a3a5594820c7623d07a408f",
+    "source_path": "models/deage-d27f/model.mpnt",
+    "frontend": {
+      "id": "deage-d27f",
+      "network_input": [
+        {
+          "tensor_id": 0,
+          "shape": [
+            1,
+            3,
+            512,
+            512
+          ],
+          "encoded_name": "~x0:29733e"
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "RGB",
+      "color_certainty": "原 Node 路径已证",
+      "color_detail": "RGB 三通道，同分辨率；不接受打包 YUV420，也不直接接受相机 Y 平面。",
+      "numeric": "原准备缓冲为 uint8 HWC4，上传时取前三个逻辑分量并乘 1/255；PyTorch 输入 float32 NCHW。第 4 物理 lane 不作为逻辑输入 alpha。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "已有 RGB 512×512 人脸准备候选；本地候选 blur=False，尚非所有 App 模式已证默认。",
+      "post": "已有颜色＋位移双头编码、DeAge shader 与回贴候选；原生编码/Shader 回放仍存在，档位到 native 强度未闭合。",
+      "risk": "原生网络 tensor 对比通过不能替代完整图片效果；已在9张真实原图接入共用候选前后处理对比原生/PyTorch；尚未通过原App整链验收。",
+      "source_evidence": [
+        {
+          "path": "research/wtnn-color-contract-20261103/node-identity/readback-identity.md",
+          "sha256": "ee779e2f1a9951657ed4dc6ec166a8b64146930324a357d27a5089b0ada5e18e"
+        },
+        {
+          "path": "Paji-REA-20261102/reports/original-shaders/shaders/algorithmSystem/face_crop_from_frame/crop.frag",
+          "sha256": "972bfe697a43ca3772d123e1b31468cc4005659baad5971fe596ca9f27d241ab"
+        },
+        {
+          "path": "research/model20-run-20261104/beauty/mac_port.py",
+          "sha256": "81b80b9ce5883e12a1b2451c22e1da1135792f47133f381e66ff466e48bdfe29"
+        },
+        {
+          "path": "research/four-effects/2026-11-03/stage_pipeline.py",
+          "sha256": "577a4b0c874faa57bc71d9567602fa01b2dffc8e168b25ffdf099b43cd19e598"
+        },
+        {
+          "path": "research/model20-run-20261104/deage-candidate/run.py",
+          "sha256": "38fd7d2cf0031ecf6d2d8afdb5db31bd94a11e278927b40ecc4361d9e7b6ce45"
+        }
+      ],
+      "python_image_entry": "scripts/infer/deage-d27f.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": true,
+        "pre_status": "Python 编排＋shader 候选",
+        "post_status": "Python 编排＋shader 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "native MPNT research dylib"
+  },
+  {
+    "id": "yuanfu-e55",
+    "group": "beauty",
+    "architecture_sha256": "68a6fd47c5bfe19397f612e074d612171ad778e3b9bd034fde40f0d2237dec97",
+    "weights_sha256": "45d1c078f9c046a9480e76174f47b3b438306a867acc20198e1820148d3a57c6",
+    "input_specs": {
+      "input": [
+        1,
+        3,
+        384,
+        288
+      ]
+    },
+    "output_names": [
+      "t102"
+    ],
+    "source_model_sha256": "36cc211dbfe6920670bcd2b41ffc29d58cdf1bb1c9f201cda7092998c0ab1146",
+    "source_path": "models/yuanfu-e55/model.mpnt",
+    "frontend": {
+      "id": "yuanfu-e55",
+      "network_input": [
+        {
+          "tensor_id": 0,
+          "shape": [
+            1,
+            3,
+            384,
+            288
+          ],
+          "encoded_name": "~x0:38"
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "RGB",
+      "color_certainty": "原 Node 路径已证",
+      "color_detail": "RGB 三通道，同分辨率；不接受打包 YUV420，也不直接接受相机 Y 平面。",
+      "numeric": "原准备缓冲为 uint8 HWC4，上传时取前三个逻辑分量并乘 1/255；PyTorch 输入 float32 NCHW。第 4 物理 lane 不作为逻辑输入 alpha。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "已有人脸关键点/ROI、裁剪缩放、颜色及可选 blur 的研究流程；实际上下文的 ROI、blur 默认值和参数仍需按消费者绑定。",
+      "post": "已有预测纹理编码、采样、强度、边缘融合与回贴流程；包含原生编码和 GPU shader，不是全独立 PyTorch。",
+      "risk": "原生网络 tensor 对比通过不能替代完整图片效果；已在9张真实原图接入共用候选前后处理对比原生/PyTorch；尚未通过原App整链验收。",
+      "source_evidence": [
+        {
+          "path": "research/wtnn-color-contract-20261103/node-identity/readback-identity.md",
+          "sha256": "ee779e2f1a9951657ed4dc6ec166a8b64146930324a357d27a5089b0ada5e18e"
+        },
+        {
+          "path": "Paji-REA-20261102/reports/original-shaders/shaders/algorithmSystem/face_crop_from_frame/crop.frag",
+          "sha256": "972bfe697a43ca3772d123e1b31468cc4005659baad5971fe596ca9f27d241ab"
+        },
+        {
+          "path": "research/model20-run-20261104/beauty/mac_port.py",
+          "sha256": "81b80b9ce5883e12a1b2451c22e1da1135792f47133f381e66ff466e48bdfe29"
+        },
+        {
+          "path": "research/four-effects/2026-11-03/stage_pipeline.py",
+          "sha256": "577a4b0c874faa57bc71d9567602fa01b2dffc8e168b25ffdf099b43cd19e598"
+        }
+      ],
+      "python_image_entry": "scripts/infer/yuanfu-e55.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": true,
+        "pre_status": "Python 编排＋shader 候选",
+        "post_status": "Python 编排＋shader 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "native MPNT research dylib"
+  },
+  {
+    "id": "advanced-blink",
+    "group": "perception",
+    "architecture_sha256": "d5152fd2b26736effccd0104f73ddbf43720ce656de83356158cc28463b7eeda",
+    "weights_sha256": "d96ff12782d09702beb20f4229a528491408f5b2d63a4fd739568db90c3dceb8",
+    "input_specs": {
+      "data": [
+        1,
+        1,
+        32,
+        48
+      ]
+    },
+    "output_names": [
+      "loss_layer_1",
+      "loss_layer_1_hack"
+    ],
+    "source_model_sha256": "75bb528fe72fa21af2e1c36dd95c2816ca3bf62c49b38437c9dedbcef5f8cf8d",
+    "source_path": "models/advanced-blink/model.pncr",
+    "frontend": {
+      "id": "advanced-blink",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "data",
+          "name_flag": 0,
+          "shape": [
+            1,
+            1,
+            32,
+            48
+          ],
+          "dtype": "0x420",
+          "layout": 1,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            3,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "单通道；颜色语义未确认",
+      "color_certainty": "仅 shape 已证",
+      "color_detail": "输入 [1,1,32,48] 已恢复；不能仅凭 C=1 认定是相机 Y 平面。原眼区输入究竟由 RGB 灰度、Y 平面或其他规范化通道生成，尚不确定；YUV 格式/矩阵/range 未确认。",
+      "numeric": "float32 NCHW；原 SDK 输入的像素范围、均值/方差及眼区几何未确认。当前照片测试采用 Pillow L、resize、/255，仅为网络数值 fixture。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "只有通用测试图片生成 tensor；原 SDK 眼 ROI、旋转/镜像、采样与归一化尚未重建。",
+      "post": "PyTorch 返回全部双头 logits；闭眼判定、阈值、融合和时序逻辑未恢复完整。",
+      "risk": "Dropout 恒等证据仅解决网络叶算子，不会补齐 Blink 的前后处理。",
+      "source_evidence": [
+        {
+          "path": "research/pytorch-models-20261104/make_fixtures.py",
+          "sha256": "eba795a596a075dd6be6c2e8249d79af3935552e554e7d04dfb35f9dedce913d"
+        },
+        {
+          "path": "research/pytorch-models-20261104/dropout-evidence.json",
+          "sha256": "eba67437ef0dd7d54cacf0a61fa9272cf3ef83094ca5ec869a0e90659935ad08"
+        }
+      ],
+      "python_image_entry": "scripts/infer/advanced-blink.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "未完整实现",
+        "post_status": "仅原始双头输出"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "advanced-align",
+    "group": "perception",
+    "architecture_sha256": "3f8424297d319c288856c9d7f3d05da7e63a03fe7b8f04d7478ce14fbdf2ef39",
+    "weights_sha256": "8fbab4e937c9e03a9f5b22a96dad08ba2b14208554703ae0beca1af169ab47e2",
+    "input_specs": {
+      "input": [
+        1,
+        1,
+        192,
+        192
+      ]
+    },
+    "output_names": [
+      "eye_score",
+      "eyebrow_main_9",
+      "eyelid_main_10",
+      "face_score",
+      "mouth_main_20",
+      "mouth_score",
+      "reshape_ip3",
+      "result",
+      "result_sub"
+    ],
+    "source_model_sha256": "5d5545c409998c8c73dc40b0fd1e7cda82bd754e50e3f9a530af9c3a6ce1a6a5",
+    "source_path": "models/advanced-align/model.pncr",
+    "frontend": {
+      "id": "advanced-align",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "input",
+          "name_flag": 0,
+          "shape": [
+            1,
+            1,
+            192,
+            192
+          ],
+          "dtype": "0x420",
+          "layout": 1,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            3,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "GRAY8 灰度；非直接 Y 平面",
+      "color_certainty": "恢复流程已明确",
+      "color_detail": "现有流程从 RGBA 取 RGB，以 ((77R+150G+29B+128)>>8) 生成单通道 GRAY8。不是 YUV420/NV12 输入；未验证直接取相机 Y 平面与该灰度等价。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "risk": "已有照片流程仍使用公共 MNN 网络和恢复的辅助实现；没有接入当前 PyTorch CLI 做整链复验，连续视频状态不由静态照片测试证明。",
+      "numeric": "192×192 单通道灰度人脸裁剪；边界127，逐裁剪 z-score、样本方差 N−1、epsilon 1e-6，float32 NCHW。",
+      "pre": "已有旋转 ROI、双线性灰度采样、边界处理及 z-score。",
+      "post": "282 点全部回映射并取公开106点，质量/分数及后续几何更新候选已实现。",
+      "source_evidence": [
+        {
+          "path": "research/sensetime-five/advanced/README.md",
+          "sha256": "08d8ddfdc301592c8e96bd804977fe1a15aedf53e6f134c0ccaf5ed030343928"
+        },
+        {
+          "path": "research/sensetime-five/advanced/run_advanced.py",
+          "sha256": "81c1548788390c9cf646a0d5fbe28b826153d79752c755b7dccdde51a6d0ac8d"
+        }
+      ],
+      "python_image_entry": "scripts/infer/advanced-align.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "Python/NumPy＋辅助实现",
+        "post_status": "Python/NumPy 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "advanced-detect",
+    "group": "perception",
+    "architecture_sha256": "e386026b3d443503e6a8da82c586798a8fb2d23c6f4790571f33928f6da03cae",
+    "weights_sha256": "acdd816436e6295f47d29d99ef2048d715cecc60030b6cc05a5fcdfb80817dac",
+    "input_specs": {
+      "data": [
+        1,
+        1,
+        960,
+        540
+      ]
+    },
+    "output_names": [
+      "RoINet.blobs.classification0",
+      "RoINet.blobs.classification1",
+      "RoINet.blobs.classification2",
+      "RoINet.blobs.classification3",
+      "RoINet.blobs.classification4",
+      "RoINet.blobs.localization0",
+      "RoINet.blobs.localization1",
+      "RoINet.blobs.localization2",
+      "RoINet.blobs.localization3",
+      "RoINet.blobs.localization4",
+      "drop1_1",
+      "drop1_2",
+      "drop1_3",
+      "drop1_4",
+      "drop2_1",
+      "drop2_2",
+      "drop2_3",
+      "drop2_4",
+      "drop3_1",
+      "drop3_2",
+      "drop3_3",
+      "drop3_4",
+      "drop4_1",
+      "drop4_2",
+      "drop4_3",
+      "drop4_4",
+      "drop5_1",
+      "drop5_2",
+      "drop5_3",
+      "drop5_4",
+      "nouse_1",
+      "nouse_2"
+    ],
+    "source_model_sha256": "6b46afd61c6b7cf7f4f4d8550bc1699a98f7c371188e3df1e30c6b114919da51",
+    "source_path": "models/advanced-detect/model.pncr",
+    "frontend": {
+      "id": "advanced-detect",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "data",
+          "name_flag": 0,
+          "shape": [
+            1,
+            1,
+            960,
+            540
+          ],
+          "dtype": "0x420",
+          "layout": 2,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            3,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "GRAY8 灰度；非直接 Y 平面",
+      "color_certainty": "恢复流程已明确",
+      "color_detail": "现有流程从 RGBA 取 RGB，以 ((77R+150G+29B+128)>>8) 生成单通道 GRAY8。不是 YUV420/NV12 输入；未验证直接取相机 Y 平面与该灰度等价。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "risk": "已有照片流程仍使用公共 MNN 网络和恢复的辅助实现；没有接入当前 PyTorch CLI 做整链复验，连续视频状态不由静态照片测试证明。",
+      "numeric": "GRAY8 缩放/必要均衡后转 float32，减 128，NCHW 单通道。既有照片检测可动态 H/W；当前 PyTorch 仅验证清单固定 shape。",
+      "pre": "已实现整数灰度、尺寸规则、多种 resize 分支、暗部直方图均衡；部分优化路径使用本地辅助代码。",
+      "post": "已有五尺度 anchor / RPN 解码、阈值、top-k、NMS 与框回原图。",
+      "source_evidence": [
+        {
+          "path": "research/sensetime-five/advanced/README.md",
+          "sha256": "08d8ddfdc301592c8e96bd804977fe1a15aedf53e6f134c0ccaf5ed030343928"
+        },
+        {
+          "path": "research/sensetime-five/advanced/run_advanced.py",
+          "sha256": "81c1548788390c9cf646a0d5fbe28b826153d79752c755b7dccdde51a6d0ac8d"
+        }
+      ],
+      "python_image_entry": "scripts/infer/advanced-detect.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "Python/NumPy＋辅助实现",
+        "post_status": "Python/NumPy 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "advanced-pose",
+    "group": "perception",
+    "architecture_sha256": "e810166041312b116f4eb2ece484b8a594c1b33c26bde3aa78aa671f4d6d4759",
+    "weights_sha256": "92ac4ceddf57c8f2aee58076fddf0c826c836aa92943ba272ffe6ba84c87ce01",
+    "input_specs": {
+      "data": [
+        1,
+        212,
+        1,
+        1
+      ]
+    },
+    "output_names": [
+      "data1",
+      "data3",
+      "ip3"
+    ],
+    "source_model_sha256": "f96a533a222a20f58e82b5ab73cb0f2c015f0b4db91dfebf3f2547f21ff5f01e",
+    "source_path": "models/advanced-pose/model.pncr",
+    "frontend": {
+      "id": "advanced-pose",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "data",
+          "name_flag": 0,
+          "shape": [
+            1,
+            212,
+            1,
+            1
+          ],
+          "dtype": "0x420",
+          "layout": 2,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "106 点坐标；非图像",
+      "color_certainty": "tensor 与候选流程已核",
+      "color_detail": "106×2 坐标经相似变换后排成 212 个 float；RGB / YUV / Y 不适用。图像颜色由上游人脸检测/对齐处理。",
+      "numeric": "float32 [1,212,1,1]，非像素值，不使用 /255。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "prepare_pose：106 点与 mean pose 做相似变换；SVD 通过独立 Eigen C++ helper，不能称全纯 Python。",
+      "post": "unpack_pose：将三维网络回归量结合变换系数还原角度候选；角度输出及 Video 复用语义缺原 SDK oracle。",
+      "risk": "Advanced/Video 各自有执行结果，但 Video 使用显式候选同源前处理，不据此认定原 SDK 等价。",
+      "source_evidence": [
+        {
+          "path": "research/model20-run-20261104/perception/run_pose_blink.py",
+          "sha256": "1d92d9235f57dfde235894c8181a0cb0050bcaa8d2c2af1196a598b5847ab19e"
+        },
+        {
+          "path": "research/collaboration-audit/2026-11-02/extracted/Paji-FaceShape-1.3.0/automatic/pose_math.py",
+          "sha256": "8ce11558592895c031cb7ad80d2d9045dc0e4393b472a682f91ba7a8f1b719c2"
+        }
+      ],
+      "python_image_entry": "scripts/infer/advanced-pose.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "Python＋Eigen C++ 候选",
+        "post_status": "Python 数学候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "advanced-template",
+    "group": "perception",
+    "architecture_sha256": "cbd7504797138fc49b9ef9a25faaf909d0be5446c2de2527d0a6ca9d0664391a",
+    "weights_sha256": "2cdc24f44f4b7c8347f5f67b24191c05a7bb6f3f9f34935fb9f8ad76ffacdebb",
+    "input_specs": {
+      "data_0": [
+        1,
+        1,
+        63,
+        63
+      ],
+      "data_1": [
+        1,
+        1,
+        95,
+        95
+      ]
+    },
+    "output_names": [
+      "convolution16",
+      "convolution18",
+      "innerproduct2",
+      "slice0_0",
+      "slice0_2",
+      "slice1_0",
+      "slice1_2"
+    ],
+    "source_model_sha256": "fb86ca5d9fa78655cb7943e6cbf90b2dc1a17060765527037f9ffca97681b781",
+    "source_path": "models/advanced-template/model.pncr",
+    "frontend": {
+      "id": "advanced-template",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "data_0",
+          "name_flag": 0,
+          "shape": [
+            1,
+            1,
+            63,
+            63
+          ],
+          "dtype": "0x420",
+          "layout": 2,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            3,
+            0,
+            0
+          ]
+        },
+        {
+          "index": 1,
+          "name": "data_1",
+          "name_flag": 0,
+          "shape": [
+            1,
+            1,
+            95,
+            95
+          ],
+          "dtype": "0x420",
+          "layout": 1,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            3,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "GRAY8 灰度；非直接 Y 平面",
+      "color_certainty": "恢复流程已明确",
+      "color_detail": "现有流程从 RGBA 取 RGB，以 ((77R+150G+29B+128)>>8) 生成单通道 GRAY8。不是 YUV420/NV12 输入；未验证直接取相机 Y 平面与该灰度等价。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "risk": "已有照片流程仍使用公共 MNN 网络和恢复的辅助实现；没有接入当前 PyTorch CLI 做整链复验，连续视频状态不由静态照片测试证明。",
+      "numeric": "模板 63×63、搜索 95×95；最近邻灰度裁剪，float32 0–255，不统一除255。track 另需 [1,8,6,6] 特征缓存。",
+      "pre": "已有框/roll 到模板及搜索区域的几何变换、灰度最近邻裁剪。",
+      "post": "已有角度分类、相关结果解码、框更新及 convolution4 缓存；连续视频生命周期未完整验证。",
+      "source_evidence": [
+        {
+          "path": "research/sensetime-five/advanced/README.md",
+          "sha256": "08d8ddfdc301592c8e96bd804977fe1a15aedf53e6f134c0ccaf5ed030343928"
+        },
+        {
+          "path": "research/sensetime-five/advanced/run_advanced.py",
+          "sha256": "81c1548788390c9cf646a0d5fbe28b826153d79752c755b7dccdde51a6d0ac8d"
+        }
+      ],
+      "python_image_entry": "scripts/infer/advanced-template.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "Python/NumPy＋辅助实现",
+        "post_status": "Python/NumPy 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "video-blink",
+    "group": "perception",
+    "architecture_sha256": "dbd195309f3b92afaf9b6505cea8e0be11f8477b5c9f3ab51526194050ff64c2",
+    "weights_sha256": "d2f1111f0ab790a8496d443832740a989852bdab09d6bf976a032aab3d3f7ffd",
+    "input_specs": {
+      "data": [
+        1,
+        1,
+        32,
+        48
+      ]
+    },
+    "output_names": [
+      "loss_layer_1",
+      "loss_layer_1_hack"
+    ],
+    "source_model_sha256": "312d4c777399c501ec7e6fc6b824f45471e301d41a19b955426f1cc1cb62660d",
+    "source_path": "models/video-blink/model.pncr",
+    "frontend": {
+      "id": "video-blink",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "data",
+          "name_flag": 0,
+          "shape": [
+            1,
+            1,
+            32,
+            48
+          ],
+          "dtype": "0x420",
+          "layout": 1,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            3,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "单通道；颜色语义未确认",
+      "color_certainty": "仅 shape 已证",
+      "color_detail": "输入 [1,1,32,48] 已恢复；不能仅凭 C=1 认定是相机 Y 平面。原眼区输入究竟由 RGB 灰度、Y 平面或其他规范化通道生成，尚不确定；YUV 格式/矩阵/range 未确认。",
+      "numeric": "float32 NCHW；原 SDK 输入的像素范围、均值/方差及眼区几何未确认。当前照片测试采用 Pillow L、resize、/255，仅为网络数值 fixture。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "只有通用测试图片生成 tensor；原 SDK 眼 ROI、旋转/镜像、采样与归一化尚未重建。",
+      "post": "PyTorch 返回全部双头 logits；闭眼判定、阈值、融合和时序逻辑未恢复完整。",
+      "risk": "Dropout 恒等证据仅解决网络叶算子，不会补齐 Blink 的前后处理。",
+      "source_evidence": [
+        {
+          "path": "research/pytorch-models-20261104/make_fixtures.py",
+          "sha256": "eba795a596a075dd6be6c2e8249d79af3935552e554e7d04dfb35f9dedce913d"
+        },
+        {
+          "path": "research/pytorch-models-20261104/dropout-evidence.json",
+          "sha256": "eba67437ef0dd7d54cacf0a61fa9272cf3ef83094ca5ec869a0e90659935ad08"
+        }
+      ],
+      "python_image_entry": "scripts/infer/video-blink.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "未完整实现",
+        "post_status": "仅原始双头输出"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "video-align",
+    "group": "perception",
+    "architecture_sha256": "77475626b2787581e7232fc321cbf3fb20b892612261ce8115cfa3025cfbfb8a",
+    "weights_sha256": "426b9c41dbc1307a8d15f4a85a384504a73d46646090d64bf71dd4ce9931c601",
+    "input_specs": {
+      "input": [
+        1,
+        1,
+        112,
+        112
+      ]
+    },
+    "output_names": [
+      "face_score",
+      "reshape_ip3",
+      "result"
+    ],
+    "source_model_sha256": "433dcf97359e7ac40df849e0677a56f2f7149ab004967191b97ddf95d2254cbe",
+    "source_path": "models/video-align/model.pncr",
+    "frontend": {
+      "id": "video-align",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "input",
+          "name_flag": 0,
+          "shape": [
+            1,
+            1,
+            112,
+            112
+          ],
+          "dtype": "0x420",
+          "layout": 1,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            3,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "GRAY8 灰度；非直接 Y 平面",
+      "color_certainty": "恢复流程已明确",
+      "color_detail": "现有流程从 RGBA 取 RGB，以 ((77R+150G+29B+128)>>8) 生成单通道 GRAY8。不是 YUV420/NV12 输入；未验证直接取相机 Y 平面与该灰度等价。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "risk": "已有照片流程仍使用公共 MNN 网络和恢复的辅助实现；没有接入当前 PyTorch CLI 做整链复验，连续视频状态不由静态照片测试证明。",
+      "numeric": "112×112 单通道灰度人脸裁剪；边界127，逐裁剪 z-score、样本方差 N−1、epsilon 1e-6，float32 NCHW。",
+      "pre": "已有旋转 ROI、双线性灰度采样、边界处理及 z-score。",
+      "post": "106点回映射，质量/分数及后续几何更新候选已实现。",
+      "source_evidence": [
+        {
+          "path": "research/sensetime-five/video/README.md",
+          "sha256": "18b0a54a9f58357596e26236bbfa8caefae8cf30805e77bc543469974fc1166e"
+        },
+        {
+          "path": "research/sensetime-five/video/run_video.py",
+          "sha256": "30726b780f77d8523e7002cb50bc725c9bf31a502aef7f16469bb78352ed04e2"
+        }
+      ],
+      "python_image_entry": "scripts/infer/video-align.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "Python/NumPy＋辅助实现",
+        "post_status": "Python/NumPy 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "video-detect",
+    "group": "perception",
+    "architecture_sha256": "15ff863f78cd38e72232800965102277e7dad765e648a45a99b03e9c2ec1474a",
+    "weights_sha256": "c100bd7838ea4f20a683f93b0aecac981ba31c22a50185ab0c2963b202b565e5",
+    "input_specs": {
+      "data": [
+        1,
+        1,
+        960,
+        540
+      ]
+    },
+    "output_names": [
+      "RoINet.blobs.classification0",
+      "RoINet.blobs.classification1",
+      "RoINet.blobs.classification2",
+      "RoINet.blobs.classification3",
+      "RoINet.blobs.classification4",
+      "RoINet.blobs.localization0",
+      "RoINet.blobs.localization1",
+      "RoINet.blobs.localization2",
+      "RoINet.blobs.localization3",
+      "RoINet.blobs.localization4"
+    ],
+    "source_model_sha256": "639b22c6b720398cfcf17ea3e7c3d0666010a908b995e48b77bfa3893b2d36d4",
+    "source_path": "models/video-detect/model.pncr",
+    "frontend": {
+      "id": "video-detect",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "data",
+          "name_flag": 0,
+          "shape": [
+            1,
+            1,
+            960,
+            540
+          ],
+          "dtype": "0x420",
+          "layout": 1,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            3,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "GRAY8 灰度；非直接 Y 平面",
+      "color_certainty": "恢复流程已明确",
+      "color_detail": "现有流程从 RGBA 取 RGB，以 ((77R+150G+29B+128)>>8) 生成单通道 GRAY8。不是 YUV420/NV12 输入；未验证直接取相机 Y 平面与该灰度等价。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "risk": "已有照片流程仍使用公共 MNN 网络和恢复的辅助实现；没有接入当前 PyTorch CLI 做整链复验，连续视频状态不由静态照片测试证明。",
+      "numeric": "GRAY8 缩放/必要均衡后转 float32，减 128，NCHW 单通道。既有照片检测可动态 H/W；当前 PyTorch 仅验证清单固定 shape。",
+      "pre": "已实现整数灰度、尺寸规则、多种 resize 分支、暗部直方图均衡；部分优化路径使用本地辅助代码。",
+      "post": "已有五尺度 anchor / RPN 解码、阈值、top-k、NMS 与框回原图。",
+      "source_evidence": [
+        {
+          "path": "research/sensetime-five/video/README.md",
+          "sha256": "18b0a54a9f58357596e26236bbfa8caefae8cf30805e77bc543469974fc1166e"
+        },
+        {
+          "path": "research/sensetime-five/video/run_video.py",
+          "sha256": "30726b780f77d8523e7002cb50bc725c9bf31a502aef7f16469bb78352ed04e2"
+        }
+      ],
+      "python_image_entry": "scripts/infer/video-detect.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "Python/NumPy＋辅助实现",
+        "post_status": "Python/NumPy 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "video-pose",
+    "group": "perception",
+    "architecture_sha256": "d67f7f145f72d2215388fab3af83ca69ebeb7439955a963d1af63743f5b33ef2",
+    "weights_sha256": "92ac4ceddf57c8f2aee58076fddf0c826c836aa92943ba272ffe6ba84c87ce01",
+    "input_specs": {
+      "data": [
+        1,
+        212,
+        1,
+        1
+      ]
+    },
+    "output_names": [
+      "data1",
+      "data3",
+      "ip3"
+    ],
+    "source_model_sha256": "2c5dbd8c77118ad61d618b53d488b1022250d5d34153d63eeb1b2f27f49e0cf2",
+    "source_path": "models/video-pose/model.pncr",
+    "frontend": {
+      "id": "video-pose",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "data",
+          "name_flag": 0,
+          "shape": [
+            1,
+            212,
+            1,
+            1
+          ],
+          "dtype": "0x420",
+          "layout": 2,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "106 点坐标；非图像",
+      "color_certainty": "tensor 与候选流程已核",
+      "color_detail": "106×2 坐标经相似变换后排成 212 个 float；RGB / YUV / Y 不适用。图像颜色由上游人脸检测/对齐处理。",
+      "numeric": "float32 [1,212,1,1]，非像素值，不使用 /255。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "prepare_pose：106 点与 mean pose 做相似变换；SVD 通过独立 Eigen C++ helper，不能称全纯 Python。",
+      "post": "unpack_pose：将三维网络回归量结合变换系数还原角度候选；角度输出及 Video 复用语义缺原 SDK oracle。",
+      "risk": "Advanced/Video 各自有执行结果，但 Video 使用显式候选同源前处理，不据此认定原 SDK 等价。",
+      "source_evidence": [
+        {
+          "path": "research/model20-run-20261104/perception/run_pose_blink.py",
+          "sha256": "1d92d9235f57dfde235894c8181a0cb0050bcaa8d2c2af1196a598b5847ab19e"
+        },
+        {
+          "path": "research/collaboration-audit/2026-11-02/extracted/Paji-FaceShape-1.3.0/automatic/pose_math.py",
+          "sha256": "8ce11558592895c031cb7ad80d2d9045dc0e4393b472a682f91ba7a8f1b719c2"
+        }
+      ],
+      "python_image_entry": "scripts/infer/video-pose.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "Python＋Eigen C++ 候选",
+        "post_status": "Python 数学候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "video-template",
+    "group": "perception",
+    "architecture_sha256": "43abbd10b56ef81dace3fbe2449c7ffe430517f14e386a5d8c9f299787cb474a",
+    "weights_sha256": "3a0c0d8c263b072c5630662c546e520222827e6fb608d086b4263f398ccabcb2",
+    "input_specs": {
+      "data_0": [
+        1,
+        1,
+        63,
+        63
+      ],
+      "data_1": [
+        1,
+        1,
+        95,
+        95
+      ]
+    },
+    "output_names": [
+      "convolution16",
+      "convolution18",
+      "innerproduct2",
+      "slice0_0",
+      "slice0_2",
+      "slice1_0",
+      "slice1_2"
+    ],
+    "source_model_sha256": "5fe980017223651809735c40591e7a710b8b5d03be532992a995574656e36983",
+    "source_path": "models/video-template/model.pncr",
+    "frontend": {
+      "id": "video-template",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "data_0",
+          "name_flag": 0,
+          "shape": [
+            1,
+            1,
+            63,
+            63
+          ],
+          "dtype": "0x420",
+          "layout": 1,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            3,
+            0,
+            0
+          ]
+        },
+        {
+          "index": 1,
+          "name": "data_1",
+          "name_flag": 0,
+          "shape": [
+            1,
+            1,
+            95,
+            95
+          ],
+          "dtype": "0x420",
+          "layout": 1,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            3,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "GRAY8 灰度；非直接 Y 平面",
+      "color_certainty": "恢复流程已明确",
+      "color_detail": "现有流程从 RGBA 取 RGB，以 ((77R+150G+29B+128)>>8) 生成单通道 GRAY8。不是 YUV420/NV12 输入；未验证直接取相机 Y 平面与该灰度等价。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "risk": "已有照片流程仍使用公共 MNN 网络和恢复的辅助实现；没有接入当前 PyTorch CLI 做整链复验，连续视频状态不由静态照片测试证明。",
+      "numeric": "模板 63×63、搜索 95×95；最近邻灰度裁剪，float32 0–255，不统一除255。track 另需 [1,8,6,6] 特征缓存。",
+      "pre": "已有框/roll 到模板及搜索区域的几何变换、灰度最近邻裁剪。",
+      "post": "已有角度分类、相关结果解码、框更新及 convolution4 缓存；连续视频生命周期未完整验证。",
+      "source_evidence": [
+        {
+          "path": "research/sensetime-five/video/README.md",
+          "sha256": "18b0a54a9f58357596e26236bbfa8caefae8cf30805e77bc543469974fc1166e"
+        },
+        {
+          "path": "research/sensetime-five/video/run_video.py",
+          "sha256": "30726b780f77d8523e7002cb50bc725c9bf31a502aef7f16469bb78352ed04e2"
+        }
+      ],
+      "python_image_entry": "scripts/infer/video-template.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "Python/NumPy＋辅助实现",
+        "post_status": "Python/NumPy 候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "iris",
+    "group": "perception",
+    "architecture_sha256": "7a8887c3131f2bcf49a242c819847d6562f4629f351a722669312545f19ab019",
+    "weights_sha256": "f45cc6963b01dc1dbb0f5decc7f5c686dbb01e51d8eda08ce36058ae36243083",
+    "input_specs": {
+      "data": [
+        2,
+        1,
+        64,
+        64
+      ]
+    },
+    "output_names": [
+      "iris_score",
+      "pupil/res_v3/ip3"
+    ],
+    "source_model_sha256": "7400008bc4301ed8a9de1092d7416d45cc264ece6c6e2f502263136f0eeaf4d7",
+    "source_path": "models/iris/model.pncr",
+    "frontend": {
+      "id": "iris",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "data",
+          "name_flag": 0,
+          "shape": [
+            2,
+            1,
+            64,
+            64
+          ],
+          "dtype": "0x420",
+          "layout": 1,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            3,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "GRAY8 灰度＋z-score",
+      "color_certainty": "原算子/流程证据",
+      "color_detail": "同整数 RGB→GRAY8 规则；双眼灰度裁剪，不是直接输入 NV12 的 Y 平面。",
+      "numeric": "两眼构成 batch=2，float32 [2,1,64,64]；每眼 z-score，第二眼镜像规则来自原函数。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "原 native_pre.mm 执行眼 ROI、矩阵/镜像、双线性裁剪及 z-score；Python 灰度与流程编排。尚非独立 PyTorch 前处理。",
+      "post": "已有每眼19点逆变换和原始分数保存/阈值候选；公共SDK记录打包与后续平滑未完整验证。",
+      "risk": "依赖上游106点与 macOS 原函数回放，不能宣称纯 Python 跨平台整链。",
+      "source_evidence": [
+        {
+          "path": "research/sensetime-five/iris/run_iris.py",
+          "sha256": "d31b0a04e903d4920f76b967df9d7340eb1a5689e1b70b190f3c13064f7b83e6"
+        },
+        {
+          "path": "research/sensetime-five/iris/native_pre.mm",
+          "sha256": "82a9c8156c4bf6b0c9b63725601828c649e8053f6fdd096c61f2378d7babba30"
+        },
+        {
+          "path": "research/sensetime-five/iris/README.md",
+          "sha256": "6341818c9de04449a66eccde3cca0094684f64894f21babb1381dc861063eb55"
+        }
+      ],
+      "python_image_entry": "scripts/infer/iris.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "Python＋原生函数回放",
+        "post_status": "Python 坐标回映射"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "segment",
+    "group": "perception",
+    "architecture_sha256": "fb63e648cd1f9c5e9ea6d261ec917afd3a3c8efe5b1f56e5863575f57c8acaa7",
+    "weights_sha256": "64a48864ca41eeeba0f3d38c7da7a7a835cc57e4ef9ebddb447319d349e8b784",
+    "input_specs": {
+      "data": [
+        1,
+        3,
+        257,
+        257
+      ]
+    },
+    "output_names": [
+      "convolution71"
+    ],
+    "source_model_sha256": "c2282c8a7dc3324855e792177a04d9fab1a341059f781a5367293a0178413efa",
+    "source_path": "models/segment/model.pncr",
+    "frontend": {
+      "id": "segment",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "data",
+          "name_flag": 0,
+          "shape": [
+            1,
+            3,
+            257,
+            257
+          ],
+          "dtype": "0x420",
+          "layout": 1,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "BGR 候选；原序未最终确认",
+      "color_certainty": "显式候选",
+      "color_detail": "现有 Python 采用三通道 BGR（RGB 解码后反序），同分辨率；非 YUV420。原 SDK 通道顺序仍缺完整 oracle，不把候选 BGR 写成已证事实。",
+      "numeric": "float32 NCHW，(BGR−[104.008,116.669,122.675])×(1/255)；本轮 PyTorch 固定 [1,3,257,257]。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "Pillow 解码/resize、尺寸对齐、BGR 换序、均值和 scale；Pillow resize 与原采样未整体验证。",
+      "post": "已实现 low=0/high=2 分段线性阈值、mask 回原图及 alpha；阈值算子有原函数局部对比，时序 decay/可选滤波未完整实现。",
+      "risk": "已有动态尺寸 MNN 前端不代表固定257×257 PyTorch 模型支持任意尺寸；静态mask候选不代表完整SDK时序输出。",
+      "source_evidence": [
+        {
+          "path": "research/sensetime-five/segment/run_segment.py",
+          "sha256": "6a0c78393af636000785d5b27bbebe6ec1a3f23688e955407dcdd82ebc8855d2"
+        },
+        {
+          "path": "research/sensetime-five/segment/README.md",
+          "sha256": "4e933e78c524e61599cb00aca1a20ec8dc68d6c0fc5e32de4944ba9699a1c583"
+        },
+        {
+          "path": "research/sensetime-five/unpack/families/segment/files/param.json",
+          "sha256": "a9cec7f9dfa3b379ed600f872f191cf8821ef8e6324cfaf78d3f93014a7e8bd4"
+        }
+      ],
+      "python_image_entry": "scripts/infer/segment.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "独立 Python 候选",
+        "post_status": "独立 Python 静态候选"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  },
+  {
+    "id": "attribute",
+    "group": "perception",
+    "architecture_sha256": "96f0a4950d174a95ef8a91e0a10d0b6464080416bc9ee65ad1a77a09baa86b4c",
+    "weights_sha256": "4e499f9b36ec0d7a380ae74e42e11fb22ab75b1040d1cfb9158ef6802fcdef09",
+    "input_specs": {
+      "0": [
+        1,
+        3,
+        96,
+        96
+      ]
+    },
+    "output_names": [
+      "predict"
+    ],
+    "source_model_sha256": "26736f1d5baf99a8073e8d2adb683c2301e0675fbfa078c91ce0b23f78cde60c",
+    "source_path": "models/attribute/model.pncr",
+    "frontend": {
+      "id": "attribute",
+      "network_input": [
+        {
+          "index": 0,
+          "name": "0",
+          "name_flag": 0,
+          "shape": [
+            1,
+            3,
+            96,
+            96
+          ],
+          "dtype": "0x420",
+          "layout": 2,
+          "padding_before": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "padding_after": [
+            0,
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "torch_integrated_prepost": true,
+      "full_pipeline_verified": false,
+      "color_short": "RGB",
+      "color_certainty": "原 is_RGB 默认路径已证",
+      "color_detail": "最终网络输入 RGB 三通道。原生几何 helper 的输入/中间结果用 BGR，Python 在网络前换回 RGB；不是 YUV420。",
+      "numeric": "float32 [1,3,96,96]；RGB 各通道 (x−127.5)/79.6875。",
+      "pre_status": "Python已实现：atlas-python-v1",
+      "post_status": "Python已实现：atlas-python-v1；保留全部原始头",
+      "pre": "106点→原生PED三点对齐178×218→Python整数裁剪128×128→Pillow双线性96×96→RGB归一化。非纯PyTorch几何前端。",
+      "post": "完整138维输出及原参数定义的分组；网络内各组Softmax保留。业务解释和原SDK完整输出未验收。",
+      "risk": "原PED几何仍需研究dylib；Pillow 128→96采样及上游106点未与原SDK完整对齐。",
+      "source_evidence": [
+        {
+          "path": "research/sensetime-five/attribute/original-frontend/run_native_attribute.py",
+          "sha256": "f8944d627c56b6c6930bcd96fa2d0ff623f40c542c7bb844eb4a86383ec6aa77"
+        },
+        {
+          "path": "research/sensetime-five/attribute/original-frontend/README.md",
+          "sha256": "9dfaad2032de87a9dba892aafa5fb2e17d784a6fe8969537ee1a0378d9b63a68"
+        }
+      ],
+      "python_image_entry": "scripts/infer/attribute.py",
+      "python_image_contract": "atlas-python-v1",
+      "python_image_validation": "docs/inference-validation.json",
+      "pre_migration_implementation_status": {
+        "torch_integrated_prepost": false,
+        "pre_status": "Python＋原生 PED 回放",
+        "post_status": "Python 输出分组"
+      },
+      "implementation_status_scope": "Current Python atlas image chain; full_pipeline_verified retains original SDK strict equivalence meaning."
+    },
+    "oracle": "public MNN reconstruction; original PPL3 oracle missing"
+  }
+]

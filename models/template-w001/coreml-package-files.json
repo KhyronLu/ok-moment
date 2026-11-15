@@ -1,0 +1,5 @@
+{
+  "Manifest.json": "d46408d5cc5f5271654c0ee102b8f1ec0094d71f5156ff3d947ad0035b2fc0c8",
+  "Data/com.apple.CoreML/model.mlmodel": "cc11c88437485e6ba52281a5a91400efc19bb5604eb973f2d99008bea1d49cc8",
+  "Data/com.apple.CoreML/weights/weight.bin": "9b16d1447e8a917f5c481bfca3172d5f707539ff51b4c4fd95e8f8c0ffd66598"
+}

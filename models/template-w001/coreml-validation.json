@@ -1,0 +1,722 @@
+{
+  "scope": "8 synthetic prepared GRAY8 pairs, full 7 heads; no tracker/camera validation",
+  "environment": {
+    "torch": "2.12.0",
+    "coremltools": "9.0",
+    "numpy": "2.2.6"
+  },
+  "records": [
+    {
+      "case": "gray-0",
+      "heads": {
+        "convolution16": {
+          "shape": [
+            1,
+            20,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 2.384185791015625e-07,
+          "coreml_mean_abs": 2.4543943766275333e-08
+        },
+        "convolution18": {
+          "shape": [
+            1,
+            10,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 1.1920928955078125e-06,
+          "coreml_mean_abs": 1.0758637927210657e-06
+        },
+        "innerproduct2": {
+          "shape": [
+            1,
+            20,
+            1,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 4.76837158203125e-06,
+          "coreml_mean_abs": 1.1328608024996356e-06
+        },
+        "slice0_0": {
+          "shape": [
+            1,
+            8,
+            2,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 2.980232238769531e-07,
+          "coreml_mean_abs": 1.4528632164001465e-07
+        },
+        "slice0_2": {
+          "shape": [
+            1,
+            8,
+            1,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 2.980232238769531e-07,
+          "coreml_mean_abs": 1.4528632164001465e-07
+        },
+        "slice1_0": {
+          "shape": [
+            1,
+            8,
+            9,
+            2
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 2.980232238769531e-07,
+          "coreml_mean_abs": 1.4528632164001465e-07
+        },
+        "slice1_2": {
+          "shape": [
+            1,
+            8,
+            9,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 2.980232238769531e-07,
+          "coreml_mean_abs": 1.4528632164001465e-07
+        }
+      }
+    },
+    {
+      "case": "gray-127",
+      "heads": {
+        "convolution16": {
+          "shape": [
+            1,
+            20,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 7.82310962677002e-07,
+          "coreml_mean_abs": 1.0912226144910164e-07
+        },
+        "convolution18": {
+          "shape": [
+            1,
+            10,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 3.337860107421875e-06,
+          "coreml_mean_abs": 2.6941299893223913e-06
+        },
+        "innerproduct2": {
+          "shape": [
+            1,
+            20,
+            1,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 3.337860107421875e-06,
+          "coreml_mean_abs": 9.916723229252966e-07
+        },
+        "slice0_0": {
+          "shape": [
+            1,
+            8,
+            2,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 2.384185791015625e-07,
+          "coreml_mean_abs": 1.043081283569336e-07
+        },
+        "slice0_2": {
+          "shape": [
+            1,
+            8,
+            1,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 2.384185791015625e-07,
+          "coreml_mean_abs": 1.1703620117486935e-07
+        },
+        "slice1_0": {
+          "shape": [
+            1,
+            8,
+            9,
+            2
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 2.384185791015625e-07,
+          "coreml_mean_abs": 1.059638137235197e-07
+        },
+        "slice1_2": {
+          "shape": [
+            1,
+            8,
+            9,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 2.384185791015625e-07,
+          "coreml_mean_abs": 1.0513596748751297e-07
+        }
+      }
+    },
+    {
+      "case": "gray-255",
+      "heads": {
+        "convolution16": {
+          "shape": [
+            1,
+            20,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 7.82310962677002e-07,
+          "coreml_mean_abs": 5.859600094026973e-08
+        },
+        "convolution18": {
+          "shape": [
+            1,
+            10,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 7.3909759521484375e-06,
+          "coreml_mean_abs": 6.722741545672761e-06
+        },
+        "innerproduct2": {
+          "shape": [
+            1,
+            20,
+            1,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 4.76837158203125e-06,
+          "coreml_mean_abs": 1.1213123798370361e-06
+        },
+        "slice0_0": {
+          "shape": [
+            1,
+            8,
+            2,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 7.152557373046875e-07,
+          "coreml_mean_abs": 3.3155083656311035e-07
+        },
+        "slice0_2": {
+          "shape": [
+            1,
+            8,
+            1,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 8.344650268554688e-07,
+          "coreml_mean_abs": 3.2689422369003296e-07
+        },
+        "slice1_0": {
+          "shape": [
+            1,
+            8,
+            9,
+            2
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 7.152557373046875e-07,
+          "coreml_mean_abs": 3.3155083656311035e-07
+        },
+        "slice1_2": {
+          "shape": [
+            1,
+            8,
+            9,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 8.344650268554688e-07,
+          "coreml_mean_abs": 3.30722997432531e-07
+        }
+      }
+    },
+    {
+      "case": "ramp",
+      "heads": {
+        "convolution16": {
+          "shape": [
+            1,
+            20,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.979090929031372e-07,
+          "coreml_mean_abs": 5.4388088699397485e-08
+        },
+        "convolution18": {
+          "shape": [
+            1,
+            10,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 6.9141387939453125e-06,
+          "coreml_mean_abs": 1.0438907338539138e-06
+        },
+        "innerproduct2": {
+          "shape": [
+            1,
+            20,
+            1,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 2.86102294921875e-06,
+          "coreml_mean_abs": 1.0050832770502893e-06
+        },
+        "slice0_0": {
+          "shape": [
+            1,
+            8,
+            2,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.960464477539062e-07,
+          "coreml_mean_abs": 1.0132013272823315e-07
+        },
+        "slice0_2": {
+          "shape": [
+            1,
+            8,
+            1,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 4.76837158203125e-07,
+          "coreml_mean_abs": 9.899182629169445e-08
+        },
+        "slice1_0": {
+          "shape": [
+            1,
+            8,
+            9,
+            2
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.364418029785156e-07,
+          "coreml_mean_abs": 1.1941625643885345e-07
+        },
+        "slice1_2": {
+          "shape": [
+            1,
+            8,
+            9,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.364418029785156e-07,
+          "coreml_mean_abs": 9.530534583745975e-08
+        }
+      }
+    },
+    {
+      "case": "checker",
+      "heads": {
+        "convolution16": {
+          "shape": [
+            1,
+            20,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 1.6689300537109375e-06,
+          "coreml_mean_abs": 3.9007827012937923e-07
+        },
+        "convolution18": {
+          "shape": [
+            1,
+            10,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 1.71661376953125e-05,
+          "coreml_mean_abs": 1.0367970389779657e-05
+        },
+        "innerproduct2": {
+          "shape": [
+            1,
+            20,
+            1,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.7220458984375e-06,
+          "coreml_mean_abs": 1.8283724330103723e-06
+        },
+        "slice0_0": {
+          "shape": [
+            1,
+            8,
+            2,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 1.0728836059570312e-06,
+          "coreml_mean_abs": 4.0605664253234863e-07
+        },
+        "slice0_2": {
+          "shape": [
+            1,
+            8,
+            1,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 9.5367431640625e-07,
+          "coreml_mean_abs": 3.5390257835388184e-07
+        },
+        "slice1_0": {
+          "shape": [
+            1,
+            8,
+            9,
+            2
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 1.0728836059570312e-06,
+          "coreml_mean_abs": 4.0605664253234863e-07
+        },
+        "slice1_2": {
+          "shape": [
+            1,
+            8,
+            9,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 1.0728836059570312e-06,
+          "coreml_mean_abs": 3.8743019104003906e-07
+        }
+      }
+    },
+    {
+      "case": "random-42",
+      "heads": {
+        "convolution16": {
+          "shape": [
+            1,
+            20,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 4.470348358154297e-07,
+          "coreml_mean_abs": 4.4936207643786474e-08
+        },
+        "convolution18": {
+          "shape": [
+            1,
+            10,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 4.76837158203125e-06,
+          "coreml_mean_abs": 1.856427161328611e-06
+        },
+        "innerproduct2": {
+          "shape": [
+            1,
+            20,
+            1,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 3.337860107421875e-06,
+          "coreml_mean_abs": 1.0385177802163525e-06
+        },
+        "slice0_0": {
+          "shape": [
+            1,
+            8,
+            2,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 1.0728836059570312e-06,
+          "coreml_mean_abs": 1.5761663973989926e-07
+        },
+        "slice0_2": {
+          "shape": [
+            1,
+            8,
+            1,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 8.344650268554688e-07,
+          "coreml_mean_abs": 1.7435134225252114e-07
+        },
+        "slice1_0": {
+          "shape": [
+            1,
+            8,
+            9,
+            2
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.960464477539062e-07,
+          "coreml_mean_abs": 1.4460076158684387e-07
+        },
+        "slice1_2": {
+          "shape": [
+            1,
+            8,
+            9,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.364418029785156e-07,
+          "coreml_mean_abs": 1.488563867724224e-07
+        }
+      }
+    },
+    {
+      "case": "random-43",
+      "heads": {
+        "convolution16": {
+          "shape": [
+            1,
+            20,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 4.917383193969727e-07,
+          "coreml_mean_abs": 5.6022667394017844e-08
+        },
+        "convolution18": {
+          "shape": [
+            1,
+            10,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.245208740234375e-06,
+          "coreml_mean_abs": 2.3392983621306485e-06
+        },
+        "innerproduct2": {
+          "shape": [
+            1,
+            20,
+            1,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 4.291534423828125e-06,
+          "coreml_mean_abs": 1.2211501143610803e-06
+        },
+        "slice0_0": {
+          "shape": [
+            1,
+            8,
+            2,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 7.152557373046875e-07,
+          "coreml_mean_abs": 1.573353074491024e-07
+        },
+        "slice0_2": {
+          "shape": [
+            1,
+            8,
+            1,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.960464477539062e-07,
+          "coreml_mean_abs": 1.6360233701107063e-07
+        },
+        "slice1_0": {
+          "shape": [
+            1,
+            8,
+            9,
+            2
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.960464477539062e-07,
+          "coreml_mean_abs": 1.6132577229654999e-07
+        },
+        "slice1_2": {
+          "shape": [
+            1,
+            8,
+            9,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 8.344650268554688e-07,
+          "coreml_mean_abs": 1.6386103141030617e-07
+        }
+      }
+    },
+    {
+      "case": "random-44",
+      "heads": {
+        "convolution16": {
+          "shape": [
+            1,
+            20,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 6.556510925292969e-07,
+          "coreml_mean_abs": 5.398000268996839e-08
+        },
+        "convolution18": {
+          "shape": [
+            1,
+            10,
+            9,
+            9
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 4.5299530029296875e-06,
+          "coreml_mean_abs": 1.5158711903495714e-06
+        },
+        "innerproduct2": {
+          "shape": [
+            1,
+            20,
+            1,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.7220458984375e-06,
+          "coreml_mean_abs": 1.4866702713334234e-06
+        },
+        "slice0_0": {
+          "shape": [
+            1,
+            8,
+            2,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 7.152557373046875e-07,
+          "coreml_mean_abs": 1.528533175587654e-07
+        },
+        "slice0_2": {
+          "shape": [
+            1,
+            8,
+            1,
+            12
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 5.960464477539062e-07,
+          "coreml_mean_abs": 1.4505349099636078e-07
+        },
+        "slice1_0": {
+          "shape": [
+            1,
+            8,
+            9,
+            2
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 7.152557373046875e-07,
+          "coreml_mean_abs": 1.6518040979462967e-07
+        },
+        "slice1_2": {
+          "shape": [
+            1,
+            8,
+            9,
+            1
+          ],
+          "dtype": "float32",
+          "trace_max_abs": 0.0,
+          "coreml_max_abs": 6.556510925292969e-07,
+          "coreml_mean_abs": 1.715185788953022e-07
+        }
+      }
+    }
+  ]
+}

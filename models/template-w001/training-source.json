@@ -1,0 +1,37 @@
+{
+  "source_git_sha": "5c1b44ba57fb8c6b4f3aa2c36c0b68697d8d09b8",
+  "run": "/data/users/lsy/beauty-model-training/experiments/guozeshi/video-template/student3-spatial-late-warm-no-shift-300vw-r01",
+  "details": {
+    "binding": "3494c29eb201843c7c4c8b9eeee33fc104c3c5e70d2fda13115cad0c310f5dd4",
+    "teacher": {
+      "model_id": "video-template",
+      "weights_sha256": "3a0c0d8c263b072c5630662c546e520222827e6fb608d086b4263f398ccabcb2",
+      "graph_sha256": "43abbd10b56ef81dace3fbe2449c7ffe430517f14e386a5d8c9f299787cb474a",
+      "forward_sha256": "0f91013f8de55a0308aa6c25f115e18f5d13825484ec40272393a2874cd85fa5",
+      "torch": "2.5.1+cu121",
+      "precision": "float32",
+      "backend": "cpu",
+      "threads": 1
+    },
+    "local_teacher": {
+      "model_id": "video-template",
+      "weights_sha256": "3a0c0d8c263b072c5630662c546e520222827e6fb608d086b4263f398ccabcb2",
+      "graph_sha256": "43abbd10b56ef81dace3fbe2449c7ffe430517f14e386a5d8c9f299787cb474a",
+      "forward_sha256": "0f91013f8de55a0308aa6c25f115e18f5d13825484ec40272393a2874cd85fa5",
+      "torch": "2.5.1+cu121",
+      "precision": "float32",
+      "backend": "cpu",
+      "threads": 1
+    },
+    "data": {
+      "train": "dcbf3f0f105b36b9dbb05ad66db8fd6018cc5ee2da30242dbda7bd8cda47f3ce",
+      "val": "1f11492402e2312c35c61541eccc272e81d49acff8e95b7b67c82e5574c4b0eb",
+      "test": "be6dd5b36f00c367135891361acc748a3e03d6a8afdcefe5e1e7874c03e4d68c"
+    },
+    "code": "c8dd9a2bbc1bfa804288c3e4cca986a741d679c422728681c09f416cfa17ad88",
+    "torch": "2.5.1+cu121",
+    "device": "cuda:0",
+    "seed": 42,
+    "world_size": 1
+  }
+}

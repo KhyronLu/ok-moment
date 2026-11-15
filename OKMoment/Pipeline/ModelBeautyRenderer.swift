@@ -389,7 +389,8 @@ enum ModelBeautyRenderer {
                    let mesh = PajiThinFaceGeometry.make(points282: points,
                        yaw: CGFloat(PajiThinFaceGeometry.yawClamp(sdkYawDegrees: shape.sdkYawDegrees)),
                        strength: min(1, beauty.thinFace)*Float(gain), size: size) {
-                    let neck = PajiThinFaceRenderer.NeckProtection(chin: face.chin, eyeAxis: axis, fadePixels: fade)
+                    let neck = PajiThinFaceRenderer.NeckProtection(chin: face.chin, eyeAxis: axis, fadePixels: fade,
+                        transition: version >= 9 ? .adaptive(maximumGradient: 0.45) : .legacy)
                     do { result = try PajiThinFaceRenderer.apply(result, mesh: mesh, neck: neck) }
                     catch { NSLog("Thin-face rendering failed: %@", error.localizedDescription) }
                 }
@@ -397,7 +398,8 @@ enum ModelBeautyRenderer {
                    let mesh = PajiHeadFrameGeometry.make(points106: Array(points.prefix(106)), size: size,
                        sdkYawDegrees: shape.sdkYawDegrees, sdkRollDegrees: shape.sdkRollDegrees,
                        strength: min(1, beauty.headFrame)*Float(gain)) {
-                    let neck = PajiHeadFrameRenderer.NeckProtection(chin: face.chin, eyeAxis: axis, fadePixels: Float(fade))
+                    let neck = PajiHeadFrameRenderer.NeckProtection(chin: face.chin, eyeAxis: axis, fadePixels: Float(fade),
+                        transition: version >= 9 ? .adaptive(maximumGradient: 0.45) : .legacy)
                     do { result = try PajiHeadFrameRenderer.apply(result, mesh: mesh,
                         strength: min(1, beauty.headFrame)*Float(gain), neck: neck) }
                     catch { NSLog("Head-frame rendering failed: %@", error.localizedDescription) }

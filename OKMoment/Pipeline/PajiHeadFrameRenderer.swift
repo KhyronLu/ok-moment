@@ -7,9 +7,19 @@ import Metal
 enum PajiHeadFrameRenderer {
     enum Failure: Error { case unavailable, invalidGeometry, invalidResource }
     struct NeckProtection {
+        enum Transition {
+            case legacy
+            /// Bounds the fade's added gradient for a locally constant lookup;
+            /// it does not constrain the native lookup's own spatial gradient.
+            case adaptive(maximumGradient: Float)
+        }
         let chin: CGPoint // normalized, top-left origin
         let eyeAxis: CGVector // direction in image pixels
-        var fadePixels: Float = 8
+        var fadePixels: Float
+        let transition: Transition
+        init(chin: CGPoint, eyeAxis: CGVector, fadePixels: Float = 8, transition: Transition = .legacy) {
+            self.chin = chin; self.eyeAxis = eyeAxis; self.fadePixels = fadePixels; self.transition = transition
+        }
     }
 
     static func supports() -> Bool { (try? HeadFrameGPU.shared.get()) != nil }
@@ -50,7 +60,7 @@ private struct HeadUniforms {
     var sourceOffset: SIMD2<Int32> = .zero
     var outputOffset: SIMD2<Int32> = .zero
     var neck: SIMD4<Float> = .zero
-    var settings: SIMD4<Float> // strength, neck fade, minimum weight, reserved
+    var settings: SIMD4<Float> // strength, neck fade, minimum weight, adaptive maximum gradient (0=legacy)
 }
 
 private final class HeadFrameSettings: NSObject {
@@ -95,6 +105,10 @@ private final class HeadFrameSettings: NSObject {
             params.neck = SIMD4(chin.x, chin.y, Float(-neck.eyeAxis.dy/span)*sign,
                                 Float(neck.eyeAxis.dx/span)*sign)
             params.settings.y = neck.fadePixels
+            if case .adaptive(let gradient) = neck.transition {
+                guard gradient.isFinite, gradient > 0, gradient <= 1 else { throw PajiHeadFrameRenderer.Failure.invalidGeometry }
+                params.settings.w = gradient
+            }
         }
         uniforms = params
     }
@@ -330,7 +344,15 @@ private final class HeadFrameGPU {
         if(u.settings.y>0) {
             float below=dot(pixel-u.neck.xy,u.neck.zw);
             if(below>=0) {out.write(original,p);return;}
-            delta*=1.0-smoothstep(-u.settings.y,0.0,below);
+            if(u.settings.w>0.0) {
+                // A C2 band, widened by the final pixel displacement. The 1.875
+                // factor is the maximum derivative of quintic smootherstep.
+                float band=max(u.settings.y,1.875*length(delta*u.size)/u.settings.w);
+                float t=clamp(-below/band,0.0,1.0);
+                delta*=t*t*t*(t*(6.0*t-15.0)+10.0);
+            } else {
+                delta*=1.0-smoothstep(-u.settings.y,0.0,below);
+            }
         }
         float2 warped=uv+delta,step=1.0/u.size,phase=fract(warped*u.size-0.5),base=warped-phase*step;
         float s=phase.x,t=phase.y;

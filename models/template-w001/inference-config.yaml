@@ -1,0 +1,84 @@
+model_id: video-template
+model_name: lumaq_perception_template_video_b_v3_i0h63w63-i1h95w95
+revision: w001
+architecture: VideoTemplateRegressionAblation
+network_args:
+  model_id: video-template
+  regression_variant: spatial_head
+inference_source_git_sha: 5c1b44ba57fb8c6b4f3aa2c36c0b68697d8d09b8
+architecture_source: src/beauty_training/archs/students/template.py
+architecture_sha256: 320ec614250c69e7e94408942ae38af171004c0eef449da1b0124f32848d5606
+checkpoint:
+  file: lumaq_perception_template_video_b_v3_i0h63w63-i1h95w95__w001__ema__fp32.pt
+  sha256: 6fb8b87875d63c5f8cd1355c1dffb495e7735bf11afc829ba5c821ee8fccab48
+  key: ema
+  dtype: float32
+onnx:
+  file: lumaq_perception_template_video_b_v3_i0h63w63-i1h95w95__w001__ema__fp32.onnx
+  sha256: fee908e7226aed32491b33b6882d9c87ce8dad937f9ee52443d5f749dc49fbee
+  opset: 17
+  dtype: float32
+input_fixture:
+  file: real-input.npz
+  sha256: 732d76c57225c9d183d7568bb0307de4754399fe7bce6a5721520fddc0fd0661
+  source:
+    sample: 007-000196-000241
+    prepared_sample_sha256: 6a6876dfc783c056b6c5a07976b070c3cd8f4d813eb695adfc3318eaa979ed0b
+    path: 300-VW 真实模板/搜索裁片，既有固定裁片评测
+layout: NCHW
+inputs:
+  data_0:
+  - 1
+  - 1
+  - 63
+  - 63
+  data_1:
+  - 1
+  - 1
+  - 95
+  - 95
+outputs:
+  convolution16:
+  - 1
+  - 20
+  - 9
+  - 9
+  convolution18:
+  - 1
+  - 10
+  - 9
+  - 9
+  innerproduct2:
+  - 1
+  - 20
+  - 1
+  - 1
+  slice0_0:
+  - 1
+  - 8
+  - 2
+  - 12
+  slice0_2:
+  - 1
+  - 8
+  - 1
+  - 12
+  slice1_0:
+  - 1
+  - 8
+  - 9
+  - 2
+  slice1_2:
+  - 1
+  - 8
+  - 9
+  - 1
+preprocessing: 上游 Advanced Detect/Align；模板与搜索区是 [0,255] GRAY8 裁片转 FP32，学生内部 /255；双输入缓存模板图块，使用原网格解码和
+  Align 闭环。
+teacher:
+  model_id: video-template
+  original_asset: models/video-template/model.pncr
+  restored_weights: video-template.pt
+  weights_sha256: 3a0c0d8c263b072c5630662c546e520222827e6fb608d086b4263f398ccabcb2
+  original_asset_sha256: 5fe980017223651809735c40591e7a710b8b5d03be532992a995574656e36983
+  graph_sha256: 43abbd10b56ef81dace3fbe2449c7ffe430517f14e386a5d8c9f299787cb474a

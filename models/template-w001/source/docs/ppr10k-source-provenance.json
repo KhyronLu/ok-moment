@@ -1,0 +1,66 @@
+{
+  "research_sync": "research/collaboration-audit/2026-11-06/beauty-ppr10k-sync.json",
+  "records": [
+    {
+      "source": "research/sensetime-five/video/source/resources/facesdk/continuation-2026-10-31/detector_rpn.py",
+      "source_sha256": "1a181c9eb437e048d58ba24203134e7b61fdf0031714745c0338267792531762",
+      "destination": "src/beauty_training/data/frontends/rpn.py",
+      "changes": "Retain required preparation functions; relative imports; portable reciprocal candidate; resource path.",
+      "destination_sha256": "379165c936ffcb79d8ed9105c39441d0211740c02ed3b168cb2d4c1f60623ac2"
+    },
+    {
+      "source": "research/sensetime-five/video/source/resources/facesdk/continuation-2026-10-31/detector_preprocess_ext.py",
+      "source_sha256": "0a76cb7307a666c3d1f5fd04ebd646dfcff9df2d2e0cf58cec6e756031ee46d8",
+      "destination": "src/beauty_training/data/frontends/detector.py",
+      "changes": "Retain required preparation functions; relative imports; portable reciprocal candidate; resource path.",
+      "destination_sha256": "674ad60195f45f49b941f407b248f88846c51b450d96fff6556b0d0ea5fe10d9"
+    },
+    {
+      "source": "research/sensetime-five/video/source/native/facesdk-continuation-2026-10-31/align106.py",
+      "source_sha256": "7434a32578cb0380232863cbaba6a9bd84ac81b7bb9a0109fd51a6fe0ce0bc8d",
+      "destination": "src/beauty_training/data/frontends/alignment.py",
+      "changes": "Retain required preparation functions; relative imports; portable reciprocal candidate; resource path.",
+      "destination_sha256": "8b8388b057a7a6effccfa25e1d0a1acec4f913c1603ac0266f151a3c342c0aef"
+    },
+    {
+      "source": "research/sensetime-five/video/source/native/facesdk-continuation-2026-10-31/trackpose.py",
+      "source_sha256": "679c107322afe4bb969cd92a3258af1da4d06fbbd1535d2143ed418602b6cf76",
+      "destination": "src/beauty_training/data/frontends/template.py",
+      "changes": "Retain required preparation functions; relative imports; portable reciprocal candidate; resource path.",
+      "destination_sha256": "8299969264217812a23d2853847a2a73cc7aa13c698dc9fb38585a2f6e28f2a5"
+    },
+    {
+      "source": "research/sensetime-five/video/source/resources/facesdk/continuation-2026-10-31/nested/face_detect.model/files/parameters.json",
+      "source_sha256": "321c5db0b354f2485f42fcf55228a231c7d71c2446bbe67331c897c383558d87",
+      "destination": "src/beauty_training/resources/frontends/video-detect.json",
+      "changes": "none",
+      "destination_sha256": "321c5db0b354f2485f42fcf55228a231c7d71c2446bbe67331c897c383558d87"
+    },
+    {
+      "source": "research/sensetime-five/video/source/resources/facesdk/continuation-2026-10-31/nested/face_align.model/files/param.json",
+      "source_sha256": "cd273f688bcfb064312345485f2471bca688d0347f60ed30a49fe663ee5dddcc",
+      "destination": "src/beauty_training/resources/frontends/video-align.json",
+      "changes": "none",
+      "destination_sha256": "cd273f688bcfb064312345485f2471bca688d0347f60ed30a49fe663ee5dddcc"
+    },
+    {
+      "source": "research/collaboration-audit/2026-11-02/extracted/Paji-FaceShape-1.3.0/automatic/assets/mean_pose.json",
+      "source_sha256": "bf17dad98e8eaef2c8674ec0490e0c43debd2b53e66bb7908a4767a76823c96d",
+      "destination": "src/beauty_training/resources/frontends/mean-pose.json",
+      "changes": "none",
+      "destination_sha256": "bf17dad98e8eaef2c8674ec0490e0c43debd2b53e66bb7908a4767a76823c96d"
+    }
+  ],
+  "scope": "Data preparation candidate, not native SDK equivalence",
+  "research_sync_result": {
+    "sync": {
+      "state": "already_aligned",
+      "success": true
+    },
+    "head_before": "749016d0a6343995b298df97addfa8167685535d",
+    "head_after": "749016d0a6343995b298df97addfa8167685535d",
+    "branch": "longshaoyi",
+    "local_changes_preserved": true,
+    "finished_at": "2026-11-06T14:00:20.296213+00:00"
+  }
+}

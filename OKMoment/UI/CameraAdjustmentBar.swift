@@ -25,7 +25,7 @@ struct CameraAdjustmentBar: View {
     @State private var beauty: CameraBeautyControl = .slimFace
 
     var body: some View {
-        CameraGlassGroup { controls }
+        controls
             .sensoryFeedback(.selection, trigger: section.rawValue + ":" + selectedID)
     }
 
@@ -34,7 +34,7 @@ struct CameraAdjustmentBar: View {
             HStack(spacing: 10) {
                 Button(action: cancel) {
                     Text("取消").frame(width: 44, height: 44)
-                        .cameraGlass(in: Capsule()).contentShape(Capsule())
+                        .cameraPreviewSurface(in: Capsule()).contentShape(Capsule())
                 }
                 Text(parameterTitle).font(.system(size: 12))
                 Spacer(minLength: 4)
@@ -46,7 +46,7 @@ struct CameraAdjustmentBar: View {
                 }
                 Button(action: finish) {
                     Text("完成").frame(width: 44, height: 44)
-                        .cameraGlass(in: Capsule(), emphasized: true).contentShape(Capsule())
+                        .cameraPreviewSurface(in: Capsule(), emphasized: true).contentShape(Capsule())
                 }
             }
             .font(.system(size: 13))
@@ -113,7 +113,7 @@ struct CameraAdjustmentBar: View {
             Text(title).font(.system(size: 12))
                 .foregroundStyle(CameraChrome.ink.opacity(selected ? 1 : 0.56))
                 .padding(.horizontal, 13).frame(height: 30)
-                .cameraGlass(in: Capsule(), emphasized: selected)
+                .cameraPreviewSurface(in: Capsule(), emphasized: selected)
                 .overlay(Capsule().strokeBorder(CameraChrome.ink.opacity(selected ? 0.7 : 0.12), lineWidth: 0.5))
                 .frame(height: 44)
                 .contentShape(Rectangle())
@@ -227,6 +227,18 @@ private struct CameraGlassSurface<Surface: InsettableShape>: ViewModifier {
 }
 
 extension View {
+    /// Controls over live pixels must not lens the face behind them. Keep a
+    /// translucent surface here; native Liquid Glass remains in the black dock.
+    func cameraPreviewSurface<Surface: InsettableShape>(in shape: Surface, emphasized: Bool = false) -> some View {
+        background {
+            shape.fill(LinearGradient(colors: [CameraChrome.ink.opacity(emphasized ? 0.16 : 0.08),
+                                                .black.opacity(emphasized ? 0.18 : 0.12)],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(shape.strokeBorder(CameraChrome.ink.opacity(emphasized ? 0.55 : 0.22), lineWidth: 0.5))
+                .allowsHitTesting(false)
+        }
+    }
+
     func cameraGlass<Surface: InsettableShape>(in shape: Surface, emphasized: Bool = false,
                                               interactive: Bool = true) -> some View {
         modifier(CameraGlassSurface(shape: shape, emphasized: emphasized, interactive: interactive))

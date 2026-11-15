@@ -101,4 +101,57 @@ final class PajiThinFaceRendererTests: XCTestCase {
         let above = CGRect(x:56,y:28,width:1,height:1)
         XCTAssertNotEqual(pixels(warped,bounds:above),pixels(source,bounds:above))
     }
+
+    func testAdaptiveNeckTransitionLimitsStrongFieldGradientAndCopiesProtectedPixels() throws {
+        let kernel = try XCTUnwrap(CIColorKernel(source: """
+        kernel vec4 ramp() { vec2 p=destCoord(); return vec4(p.x/256.0,p.y/256.0,0.25,1.0); }
+        """))
+        let source = try XCTUnwrap(kernel.apply(extent: CGRect(x:0,y:0,width:256,height:256), arguments: []))
+        let corners: [SIMD2<Float>] = [SIMD2(0,0),SIMD2(256,0),SIMD2(0,256),
+                                       SIMD2(256,0),SIMD2(256,256),SIMD2(0,256)]
+        let mesh = PajiThinFaceGeometry.Mesh(vertices: corners.map {
+            .init(sourcePixel: $0+SIMD2(0,12), targetPixel: $0, weight: 0.3)
+        }, sourceContour: [], targetContour: [], faceWidth: 160, imageSize: CGSize(width:256,height:256))
+        let chin = CGPoint(x:0.5,y:0.65), axis = CGVector(dx:1,dy:0)
+        let legacy = try PajiThinFaceRenderer.apply(source,mesh:mesh,neck:.init(chin:chin,eyeAxis:axis))
+        let explicitLegacy = try PajiThinFaceRenderer.apply(source,mesh:mesh,
+            neck:.init(chin:chin,eyeAxis:axis,transition:.legacy))
+        XCTAssertEqual(pixels(legacy),pixels(explicitLegacy),"Existing V8 defaults must retain their exact output")
+        let adaptive = try PajiThinFaceRenderer.apply(source,mesh:mesh,
+            neck:.init(chin:chin,eyeAxis:axis,transition:.adaptive(maximumGradient:0.45)))
+        let protected = CGRect(x:8,y:0,width:240,height:89)
+        XCTAssertEqual(pixels(adaptive,bounds:protected),pixels(source,bounds:protected))
+
+        // Infer sampling displacement from a CI-coordinate color ramp. Calibrate
+        // bitmap row order from the input rather than treating it as top-left.
+        let line = CGRect(x:128,y:0,width:1,height:256)
+        func values(_ image: CIImage) -> [Int] {
+            let bytes = pixels(image,bounds:line)
+            return stride(from:1,to:bytes.count,by:4).map { Int(bytes[$0]) }
+        }
+        var original = values(source), old = values(legacy), new = values(adaptive)
+        if original.first! > original.last! { original.reverse(); old.reverse(); new.reverse() }
+        let oldDisplacement = zip(original,old).map { $0.0-$0.1 }, newDisplacement = zip(original,new).map { $0.0-$0.1 }
+        let oldJump = (90..<160).map { abs(oldDisplacement[$0+8]-oldDisplacement[$0]) }.max()!
+        let newJump = (90..<160).map { abs(newDisplacement[$0+8]-newDisplacement[$0]) }.max()!
+        let oldMinimumStep = (90..<160).map { old[$0+1]-old[$0] }.min()!
+        let newMinimumStep = (90..<160).map { new[$0+1]-new[$0] }.min()!
+        print("OK_THIN_ADAPTIVE_NECK eightPixelJump=\(newJump) legacy=\(oldJump) minStep=\(newMinimumStep) legacyMin=\(oldMinimumStep)")
+        XCTAssertGreaterThan(oldJump,8,"The strong legacy field must exercise the sharp neck seam")
+        XCTAssertLessThan(oldMinimumStep,0,"The old short band folds this constant normal-displacement ramp")
+        XCTAssertLessThanOrEqual(newJump,6,"0.45 pixels/pixel over eight pixels plus two RGBA8 rounding units")
+        XCTAssertGreaterThanOrEqual(newMinimumStep,-1,"No fade-induced fold beyond RGBA8 sampling tolerance")
+        XCTAssertLessThanOrEqual(abs(newDisplacement[90]),1,"The C2 transition begins continuously at the chin plane")
+        XCTAssertGreaterThan(newDisplacement[150],8,"Full displacement remains outside the adaptive band")
+    }
+
+    func testAdaptiveNeckRejectsInvalidGradient() throws {
+        let source = try image()
+        let invalid: [Float] = [0,-0.1,1.01,.nan,.infinity]
+        for gradient in invalid {
+            let neck = PajiThinFaceRenderer.NeckProtection(chin:CGPoint(x:0.5,y:0.5),eyeAxis:CGVector(dx:1,dy:0),
+                transition:.adaptive(maximumGradient:gradient))
+            XCTAssertThrowsError(try PajiThinFaceRenderer.apply(source,mesh:quad(delta:SIMD2(4,3)),neck:neck))
+        }
+    }
 }

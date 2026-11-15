@@ -127,4 +127,62 @@ final class PajiHeadFrameRendererTests: XCTestCase {
         let shiftedCrop = shiftedResult.cropped(to: crop.offsetBy(dx: 13, dy: 7))
         XCTAssertEqual(pixels(shiftedCrop), pixels(globalCrop))
     }
+
+    func testAdaptiveNeckTransitionLimitsStrongFieldGradientAndCopiesProtectedPixels() throws {
+        let kernel = try XCTUnwrap(CIColorKernel(source: """
+        kernel vec4 ramp() { vec2 p=destCoord(); return vec4(p.x/256.0,p.y/256.0,0.25,1.0); }
+        """))
+        let source = try XCTUnwrap(kernel.apply(extent:CGRect(x:0,y:0,width:256,height:256),arguments:[]))
+        let (_, geometry) = try syntheticInputAndMesh(size:source.extent.size)
+        var vectors = geometry.vectors
+        let quad: [SIMD2<Float>] = [SIMD2(-1,-1),SIMD2(1,-1),SIMD2(-1,1),
+                                    SIMD2(1,-1),SIMD2(1,1),SIMD2(-1,1)]
+        let positions = (0..<96).flatMap { _ in quad }
+        vectors[6] = positions.flatMap { [$0.x,$0.y] }
+        let displacement: Float = 12.0/256.0
+        vectors[7] = positions.flatMap { point -> [Float] in
+            let uv = (point+1)*0.5
+            return [uv.x,uv.y+displacement]
+        }
+        let mesh = PajiHeadFrameGeometry.Mesh(vectors:vectors,rotation:geometry.rotation)
+        let chin = CGPoint(x:0.5,y:0.65), axis = CGVector(dx:1,dy:0)
+        let legacy = try PajiHeadFrameRenderer.apply(source,mesh:mesh,strength:1,
+            neck:.init(chin:chin,eyeAxis:axis))
+        let explicitLegacy = try PajiHeadFrameRenderer.apply(source,mesh:mesh,strength:1,
+            neck:.init(chin:chin,eyeAxis:axis,transition:.legacy))
+        XCTAssertEqual(pixels(legacy),pixels(explicitLegacy),"V8's default must retain its original transition")
+        let adaptive = try PajiHeadFrameRenderer.apply(source,mesh:mesh,strength:1,
+            neck:.init(chin:chin,eyeAxis:axis,transition:.adaptive(maximumGradient:0.45)))
+        let protected = CGRect(x:8,y:0,width:240,height:89)
+        XCTAssertEqual(pixels(adaptive,bounds:protected),pixels(source,bounds:protected))
+        let line = CGRect(x:128,y:0,width:1,height:256)
+        func values(_ image:CIImage)->[Int] {
+            let bytes = pixels(image,bounds:line)
+            return stride(from:1,to:bytes.count,by:4).map { Int(bytes[$0]) }
+        }
+        var original = values(source), old = values(legacy), new = values(adaptive)
+        if original.first! > original.last! { original.reverse(); old.reverse(); new.reverse() }
+        let oldDisplacement = zip(original,old).map { $0.0-$0.1 }, newDisplacement = zip(original,new).map { $0.0-$0.1 }
+        let oldJump = (90..<160).map { abs(oldDisplacement[$0+8]-oldDisplacement[$0]) }.max()!
+        let newJump = (90..<160).map { abs(newDisplacement[$0+8]-newDisplacement[$0]) }.max()!
+        let oldMinimumStep = (90..<160).map { old[$0+1]-old[$0] }.min()!
+        let newMinimumStep = (90..<160).map { new[$0+1]-new[$0] }.min()!
+        print("OK_HEAD_ADAPTIVE_NECK eightPixelJump=\(newJump) legacy=\(oldJump) minStep=\(newMinimumStep) legacyMin=\(oldMinimumStep)")
+        XCTAssertGreaterThan(oldJump,8)
+        XCTAssertLessThan(oldMinimumStep,0,"The legacy short band must exercise a fold on this constant field")
+        XCTAssertLessThanOrEqual(newJump,6,"0.45 pixels/pixel over eight pixels plus RGBA8 rounding tolerance")
+        XCTAssertGreaterThanOrEqual(newMinimumStep,-1)
+        XCTAssertLessThanOrEqual(abs(newDisplacement[90]),1)
+        XCTAssertGreaterThan(newDisplacement[150],8)
+    }
+
+    func testAdaptiveNeckRejectsInvalidGradient() throws {
+        let (input,mesh) = try syntheticInputAndMesh()
+        let invalid: [Float] = [0,-0.1,1.01,.nan,.infinity]
+        for gradient in invalid {
+            let neck = PajiHeadFrameRenderer.NeckProtection(chin:CGPoint(x:0.5,y:0.5),eyeAxis:CGVector(dx:1,dy:0),
+                transition:.adaptive(maximumGradient:gradient))
+            XCTAssertThrowsError(try PajiHeadFrameRenderer.apply(input,mesh:mesh,strength:1,neck:neck))
+        }
+    }
 }

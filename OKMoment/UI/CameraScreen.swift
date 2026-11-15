@@ -332,23 +332,40 @@ struct CameraScreen: View {
     }
 
     private var bottomCameraControls: some View {
-        ZStack {
-            if !camera.availableZoomOptions.isEmpty { zoomControls }
-            if camera.canSwitchCamera {
-                HStack {
-                    Spacer()
-                    Button { camera.switchCamera() } label: {
-                        Image(systemName: "camera.rotate")
-                            .font(.system(size: 17, weight: .light))
-                            .frame(width: 44, height: 36).contentShape(Rectangle())
+        Group {
+            if camera.position == .front {
+                // The front camera has no rear lens presets. Use the center of
+                // this same row instead of leaving their space empty.
+                if camera.canSwitchCamera { cameraSwitchButton(showPosition: true) }
+            } else {
+                ZStack {
+                    if !camera.availableZoomOptions.isEmpty { zoomControls }
+                    if camera.canSwitchCamera {
+                        HStack {
+                            Spacer()
+                            cameraSwitchButton(showPosition: false)
+                        }
                     }
-                    .accessibilityLabel(camera.position == .back ? "切换到前置摄像头" : "切换到后置摄像头")
-                    .disabled(model.busy || camera.isSwitchingCamera || camera.isSwitchingZoom ||
-                              !camera.isRunning || !camera.isOrientationReady)
                 }
             }
         }
-        .frame(height: 36)
+        .frame(maxWidth: .infinity).frame(height: 36)
+        .accessibilityIdentifier("camera.lensControls")
+    }
+
+    private func cameraSwitchButton(showPosition: Bool) -> some View {
+        Button { camera.switchCamera() } label: {
+            HStack(spacing: 7) {
+                if showPosition { Text("前置").font(.system(size: 12)) }
+                Image(systemName: "camera.rotate").font(.system(size: 17, weight: .light))
+            }
+            .padding(.horizontal, 10).frame(minWidth: 44).frame(height: 36).contentShape(Rectangle())
+        }
+        .buttonStyle(CameraPressStyle())
+        .accessibilityLabel(camera.position == .back ? "切换到前置摄像头" : "切换到后置摄像头")
+        .accessibilityIdentifier("camera.flip")
+        .disabled(model.busy || camera.isSwitchingCamera || camera.isSwitchingZoom ||
+                  !camera.isRunning || !camera.isOrientationReady)
     }
 
     private var zoomControls: some View {

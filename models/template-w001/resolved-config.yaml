@@ -1,0 +1,77 @@
+version: 2
+name: video-template-spatial-late-warm-no-shift
+seed: 42
+runtime:
+  device: cuda:0
+  threads: 1
+  workers: 2
+teacher:
+  type: Recovered
+  model_id: video-template
+  weights_dir: /data/users/lsy/beauty-model-training/code/checkouts/5c1b44ba57fb8c6b4f3aa2c36c0b68697d8d09b8/assets/pretrained
+  trainable: false
+  init: original
+network:
+  type: VideoTemplateRegressionAblation
+  model_id: video-template
+  regression_variant: spatial_head
+pipeline:
+  type: TemplateTracking
+  supervision: hybrid
+datasets:
+  train:
+    type: TensorManifest
+    manifest: /data/users/lsy/beauty-model-training/datasets/guozeshi-300vw-template-50k-no-shift-v1/train.jsonl
+    preprocess:
+      type: PreparedTensor
+    require_groups: true
+  val:
+    type: TensorManifest
+    manifest: /data/users/lsy/beauty-model-training/datasets/guozeshi-300vw-video-template-student2-50k-humanbox-v1/val.jsonl
+    preprocess:
+      type: PreparedTensor
+    require_groups: true
+  test:
+    type: TensorManifest
+    manifest: /data/users/lsy/beauty-model-training/results/guozeshi-six-20261107-v1/final-independent-r01/300vw/video-template.jsonl
+    preprocess:
+      type: PreparedTensor
+    require_groups: true
+losses:
+- type: MSE
+  head: '*'
+  weight: 1.0
+train:
+  mode: cached_gt
+  epochs: 6
+  optimizer:
+    type: AdamW
+    lr: 3.0e-05
+    weight_decay: 1.0e-05
+  scheduler:
+    type: CosineAnnealingLR
+    T_max: 6
+    eta_min: 1.0e-06
+  accumulation_steps: 16
+  grad_clip: 1.0
+  ema_decay: 0.99
+  amp: false
+  initial_checkpoint: /data/users/lsy/beauty-model-training/results/guozeshi-video-template-regression-ablation/checkpoints/spatial_head/best.pt
+  initial_checkpoint_sha256: cbf3b66cdb8a37dcc752dc9793b5784599d057129dce3eb2a021d3ca2cd820ec
+benchmark:
+  tensor:
+    mae: 0.0001
+    max_abs: 0.004
+  image:
+    psnr_min: 45.0
+    delta_e2000_mean_lt: 1.0
+  require_image: false
+  threshold_status: image=user_requirement; tensor=provisional_replication_baseline
+output: /data/users/lsy/beauty-model-training/experiments/guozeshi/video-template/student3-spatial-late-warm-no-shift-300vw-r01
+resolution:
+  profile: original
+model_id: video-template
+extensions:
+  comparison_role: new_student_random
+  dataset_version: guozeshi-300vw-template-50k-no-shift-v1
+  train_calls_per_epoch: 26136

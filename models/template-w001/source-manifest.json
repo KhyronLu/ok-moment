@@ -1,0 +1,21 @@
+{
+  "git_sha": "5c1b44ba57fb8c6b4f3aa2c36c0b68697d8d09b8",
+  "files": {
+    "src/beauty_training/archs/students/template.py": "320ec614250c69e7e94408942ae38af171004c0eef449da1b0124f32848d5606",
+    "src/beauty_training/archs/students/common.py": "6c6e4e0a3ff0783146b1e7df16350351bb741e5768460e684f48ee1a2ae8e49d",
+    "src/beauty_training/core/contracts.py": "59d7b0d7a0971368f5a69a5517065290097af5509111feef64fd2d00b9c758b1",
+    "src/beauty_training/core/paths.py": "b3bd37a5e90195fff07f9865835b618332f4b35607a4a832d26b863f9271a3c3",
+    "src/beauty_training/core/registry.py": "960b74c83c417f0f47a0fb2f25a167d73891c79c8e6f8c5365383ce77ee31862",
+    "src/beauty_training/resources/model-catalog.json": "8970efce4f5240f22bc577a28519f997aba4793fab747b2d0402be553a2a204e",
+    "src/beauty_training/resources/teacher-graphs/video-template.json": "43abbd10b56ef81dace3fbe2449c7ffe430517f14e386a5d8c9f299787cb474a",
+    "src/beauty_training/data/frontends/template.py": "8299969264217812a23d2853847a2a73cc7aa13c698dc9fb38585a2f6e28f2a5",
+    "src/beauty_training/data/frontends/tracking.py": "8e732fb9296146cd647e9377e4adb70a1f2f5feb1c6f3b486de842c77b48c842",
+    "src/beauty_training/data/frontends/alignment.py": "2fa2116af9fb605cf301e54efdd923cb22a0e9557311499a1320e39e7d0fd22b",
+    "docs/inference-guide.md": "5b8de2f892c58ff41197ae143141f5167c331804b7cc4b340c0f0b85bed589bb",
+    "docs/ppr10k-source-provenance.json": "f7218474fdd0092c3610996b50464c51ca2127efc713639c84e5dd7d39c949f0",
+    "src/beauty_training/data/frontends/arithmetic.py": "45064268ca802161dd6244a2213fed2fede79851fe7f79dbba87cf5af633182a",
+    "src/beauty_training/resources/frontends/video-align.json": "cd273f688bcfb064312345485f2471bca688d0347f60ed30a49fe663ee5dddcc",
+    "src/beauty_training/resources/frontends/advanced-align.json": "434db8b7fdabbd48c4261674c5ef8309cd1a32709f64a3678ee85a55a988fdc9"
+  },
+  "export_package_markers": "New empty __init__.py files avoid importing unrelated training modules; frozen source files are byte-identical."
+}
