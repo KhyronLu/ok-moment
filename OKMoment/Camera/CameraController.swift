@@ -62,6 +62,7 @@ final class CameraController: NSObject, ObservableObject {
     #endif
     private var configured = false
     private var sessionPosition: AVCaptureDevice.Position = .back // sessionQueue only
+    private var mirrorsFrontPreview = true // sessionQueue only
     private var wantsRunning = false
     private var sessionFailure: String? // sessionQueue; retained until a successful retry
     private var photoHandler: ((Result<Data, Error>) -> Void)?
@@ -238,13 +239,33 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     private func configureMirroring(for position: AVCaptureDevice.Position) {
-        if let video = videoOutput.connection(with: .video), video.isVideoMirroringSupported {
-            video.automaticallyAdjustsVideoMirroring = false
-            video.isVideoMirrored = position == .front
-        }
+        configurePreviewMirroring(for: position)
         if let photo = photoOutput.connection(with: .video), photo.isVideoMirroringSupported {
             photo.automaticallyAdjustsVideoMirroring = false
             photo.isVideoMirrored = false
+        }
+    }
+
+    private func configurePreviewMirroring(for position: AVCaptureDevice.Position) {
+        guard let video = videoOutput.connection(with: .video), video.isVideoMirroringSupported else { return }
+        video.automaticallyAdjustsVideoMirroring = false
+        video.isVideoMirrored = position == .front && mirrorsFrontPreview
+    }
+
+    func setFrontPreviewMirrored(_ enabled: Bool) {
+        sessionQueue.async {
+            guard self.mirrorsFrontPreview != enabled else { return }
+            self.mirrorsFrontPreview = enabled
+            guard self.sessionPosition == .front else { return }
+            self.configurePreviewMirroring(for: .front)
+            // Discard the previous direction and its cached beauty geometry.
+            self.videoQueue.async { self.onFramesInvalidated?() }
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
+                print("OK_CONNECTION frontPreviewMirrored=\(self.videoOutput.connection(with: .video)?.isVideoMirrored == true)")
+                fflush(stdout)
+            }
+            #endif
         }
     }
 

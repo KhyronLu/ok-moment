@@ -6,6 +6,7 @@ import SwiftUI
 struct NativeCameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
     let isRunning: Bool
+    let frontPreviewMirrored: Bool
     final class PreviewView: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
         var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
@@ -14,8 +15,10 @@ struct NativeCameraPreview: UIViewRepresentable {
         private var observations: [NSKeyValueObservation] = []
         private var lastLog = ""
         private var running = false
+        private var frontPreviewMirrored = false
 
-        func connect(_ session: AVCaptureSession, isRunning: Bool) {
+        func connect(_ session: AVCaptureSession, isRunning: Bool, frontPreviewMirrored: Bool) {
+            self.frontPreviewMirrored = frontPreviewMirrored
             guard isRunning else {
                 running = false
                 resetRotation()
@@ -72,7 +75,7 @@ struct NativeCameraPreview: UIViewRepresentable {
             if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
             if connection.isVideoMirroringSupported {
                 connection.automaticallyAdjustsVideoMirroring = false
-                connection.isVideoMirrored = device.position == .front
+                connection.isVideoMirrored = device.position == .front && frontPreviewMirrored
             }
             #if DEBUG
             let status = "preview=\(angle) applied=\(connection.videoRotationAngle) capture=\(rotation.videoRotationAngleForHorizonLevelCapture) running=\(running) attached=true bounds=\(bounds)"
@@ -83,9 +86,11 @@ struct NativeCameraPreview: UIViewRepresentable {
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
         view.previewLayer.videoGravity = .resizeAspectFill
-        view.connect(session, isRunning: isRunning)
+        view.connect(session, isRunning: isRunning, frontPreviewMirrored: frontPreviewMirrored)
         return view
     }
-    func updateUIView(_ uiView: PreviewView, context: Context) { uiView.connect(session, isRunning: isRunning) }
+    func updateUIView(_ uiView: PreviewView, context: Context) {
+        uiView.connect(session, isRunning: isRunning, frontPreviewMirrored: frontPreviewMirrored)
+    }
     static func dismantleUIView(_ uiView: PreviewView, coordinator: ()) { uiView.disconnect() }
 }

@@ -8,6 +8,7 @@ struct CameraScreen: View {
     @StateObject private var services: ViewfinderServices
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("okmoment.autoAdjustEnabled") private var autoAdjustEnabled = true
+    @AppStorage("okmoment.mirrorFrontPreview") private var frontPreviewMirrored = true
     @State private var tab = 0
     @State private var showingBeauty = false
     @State private var showingInspiration = false
@@ -40,6 +41,7 @@ struct CameraScreen: View {
                 if let frame = frames.snapshot() { services.submit(pixelBuffer: buffer, recipe: frame.recipe, stack: frame.stack,beautyAnalysis:frame.beautyAnalysis) }
             }
             camera.onFramesInvalidated = { [frames = model.frames] in frames.clear() }
+            camera.setFrontPreviewMirrored(frontPreviewMirrored)
             services.updateContext(recipe: model.selectedRecipe, stack: model.stack)
             services.setAutoAdjustEnabled(autoAdjustEnabled)
             updateActivity()
@@ -57,6 +59,12 @@ struct CameraScreen: View {
             refreshDemo()
         }
         .onChange(of: autoAdjustEnabled) { _, enabled in services.setAutoAdjustEnabled(enabled) }
+        .onChange(of: frontPreviewMirrored) { _, enabled in
+            focusGeneration += 1
+            focusPoint = nil
+            exposureStart = nil
+            camera.setFrontPreviewMirrored(enabled)
+        }
         .onChange(of: camera.isSwitchingCamera) { _, switching in
             if switching {
                 focusGeneration += 1
@@ -109,6 +117,10 @@ struct CameraScreen: View {
             Menu {
                 Button("本卷", systemImage: "square.grid.2x2") { tab = 1 }
                 Toggle("自动调整", isOn: $autoAdjustEnabled)
+                if camera.canSwitchCamera && !model.isDemo {
+                    Toggle("前摄镜像取景", isOn: $frontPreviewMirrored)
+                        .disabled(model.busy || camera.isSwitchingCamera)
+                }
             } label: { Image(systemName: "line.3.horizontal").font(.system(size: 21)).frame(width: 36, height: 44) }
                 .accessibilityLabel("菜单")
         }.buttonStyle(.plain).padding(.horizontal, 20).frame(height: 56)
@@ -122,7 +134,8 @@ struct CameraScreen: View {
                     Image(uiImage: image).resizable().scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height).clipped()
                 } else if CameraController.usesNativePreview {
-                    NativeCameraPreview(session: camera.session, isRunning: camera.isRunning && !camera.isSwitchingCamera)
+                    NativeCameraPreview(session: camera.session, isRunning: camera.isRunning && !camera.isSwitchingCamera,
+                                        frontPreviewMirrored: frontPreviewMirrored)
                         .id(camera.position.rawValue)
                 } else {
                     FilteredCameraPreview(frames: model.frames, session: camera.session,
