@@ -87,6 +87,10 @@ struct CameraAdjustmentBar: View {
                            startPoint: .top, endPoint: .bottom)
                 .allowsHitTesting(false)
         }
+        // Labels and gaps belong to the controls too. They must not focus the
+        // camera through the overlay; child buttons and sliders still act.
+        .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded {})
     }
 
     @ViewBuilder private var choices: some View {

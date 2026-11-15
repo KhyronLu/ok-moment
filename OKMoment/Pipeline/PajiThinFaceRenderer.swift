@@ -18,6 +18,9 @@ enum PajiThinFaceRenderer {
             /// Bounds the gradient added by the fade for a locally constant
             /// displacement. The lookup's own spatial gradient is independent.
             case adaptive(maximumGradient: Float)
+            /// Monotone C2 radial cap, plus an image-border cap. This mode is
+            /// intentionally separate from the historical adaptive transition.
+            case bounded(maximumGradient: Float)
         }
         /// Relative to the actual source extent, top-left (0,0), bottom-right (1,1).
         let chin: CGPoint
@@ -25,10 +28,13 @@ enum PajiThinFaceRenderer {
         let eyeAxis: CGVector
         /// Full deformation begins this many source pixels above the chin plane.
         let fadePixels: CGFloat
+        /// Moves the protected plane below the chin along the eye-line normal.
+        let anchorOffsetPixels: CGFloat
         let transition: Transition
-        init(chin: CGPoint, eyeAxis: CGVector, fadePixels: CGFloat = 8, transition: Transition = .legacy) {
+        init(chin: CGPoint, eyeAxis: CGVector, fadePixels: CGFloat = 8,
+             anchorOffsetPixels: CGFloat = 0, transition: Transition = .legacy) {
             self.chin = chin; self.eyeAxis = eyeAxis; self.fadePixels = fadePixels
-            self.transition = transition
+            self.anchorOffsetPixels = anchorOffsetPixels; self.transition = transition
         }
     }
 
@@ -55,9 +61,12 @@ enum PajiThinFaceRenderer {
                   Float(neck.chin.x*mesh.imageSize.width).isFinite,
                   Float(neck.chin.y*mesh.imageSize.height).isFinite,
                   neck.fadePixels.isFinite, Float(neck.fadePixels).isFinite,
-                  neck.fadePixels > 0 else { throw Failure.invalidGeometry }
-            if case .adaptive(let gradient) = neck.transition {
+                  neck.fadePixels > 0, neck.anchorOffsetPixels.isFinite,
+                  Float(neck.anchorOffsetPixels).isFinite, neck.anchorOffsetPixels >= 0 else { throw Failure.invalidGeometry }
+            switch neck.transition {
+            case .adaptive(let gradient), .bounded(let gradient):
                 guard gradient.isFinite, gradient > 0, gradient <= 1 else { throw Failure.invalidGeometry }
+            case .legacy: break
             }
         }
         // A truly identity mesh avoids even the original packed neutral-field
@@ -229,7 +238,12 @@ private final class ThinFaceGPU {
             var axis = SIMD2(Float(neck.eyeAxis.dx/length),Float(neck.eyeAxis.dy/length))
             if axis.x < 0 { axis = -axis }
             parameters.axis = axis; parameters.fadePixels = Float(neck.fadePixels); parameters.protectNeck = 1
-            if case .adaptive(let gradient) = neck.transition { parameters.neckMaximumGradient = gradient }
+            parameters.chin += SIMD2(-axis.y,axis.x)*Float(neck.anchorOffsetPixels)
+            switch neck.transition {
+            case .adaptive(let gradient): parameters.neckMaximumGradient = gradient
+            case .bounded(let gradient): parameters.neckMaximumGradient = -gradient
+            case .legacy: break
+            }
         }
         try dispatch(total,textures:[field,weights,totalField],parameters:&parameters)
         try dispatch(merge,textures:[totalField,merged],parameters:&parameters)
@@ -288,6 +302,20 @@ private final class ThinFaceGPU {
         float2 pixel=clamp(uv*params.size,float2(0.5),params.size-0.5)+float2(params.sourceOffset);
         return source.sample(thinLinear,pixel/float2(source.get_width(),source.get_height()));
     }
+    float2 thinBounded(float2 delta,float above,float band,float gradient) {
+        if(above<=0.0)return float2(0.0);
+        float magnitude=length(delta);
+        if(magnitude<=0.0)return delta;
+        // L is C2 at zero, L<=gradient*above, and max L'=gradient.
+        float hh=above*above;
+        float limit=(8.0/9.0)*gradient*above*hh/(hh+band*band);
+        if(limit<=0.0)return float2(0.0);
+        if(magnitude<=0.5*limit)return delta;
+        if(magnitude>=1.5*limit)return delta*(limit/magnitude);
+        float x=magnitude/limit-0.5;
+        float phi=0.5+x-x*x*x+0.5*x*x*x*x;
+        return delta*(limit*phi/magnitude);
+    }
     kernel void thinApply(texture2d<float> source [[texture(0)]],texture2d<float> field [[texture(1)]],texture2d<float,access::write> result [[texture(2)]],
                           constant ThinParameters &params [[buffer(0)]],uint2 gid [[thread_position_in_grid]]) {
         if(gid.x>=result.get_width()||gid.y>=result.get_height())return;
@@ -300,9 +328,22 @@ private final class ThinFaceGPU {
             above=dot(float2(pixel)+0.5-params.chin,float2(params.axis.y,-params.axis.x));
             if(above<=0.0) { result.write(original,gid);return; }
         }
+        float edge=0.0;
+        if(params.neckMaximumGradient<0.0) {
+            float2 p=float2(pixel)+0.5;
+            edge=min(min(p.x-0.5,params.size.x-0.5-p.x),min(p.y-0.5,params.size.y-0.5-p.y));
+            if(edge<=0.0) {result.write(original,gid);return;}
+        }
         float4 mask=field.sample(thinLinear,uv);
         float2 delta=(float2(mask.r+mask.g/255.0,mask.b+mask.a/255.0)-0.5)*0.4;
-        if(params.protectNeck!=0) {
+        if(params.neckMaximumGradient<0.0) {
+            float gradient=-params.neckMaximumGradient;
+            float2 pixels=thinBounded(delta*params.size,above,params.fadePixels,gradient);
+            // The border limit is at most gradient*distance-to-edge. Thus the
+            // resulting source coordinate stays inside the first/last centers;
+            // sampler clamping is not used to hide an out-of-image warp.
+            delta=thinBounded(pixels,edge,params.fadePixels,gradient)/params.size;
+        } else if(params.protectNeck!=0) {
             if(params.neckMaximumGradient>0.0) {
                 // Quintic smootherstep has max derivative 1.875 and zero first
                 // and second derivatives at both ends. This local, continuous

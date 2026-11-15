@@ -385,13 +385,25 @@ enum ModelBeautyRenderer {
                 let axis = CGVector(dx: (face.rightEye.x-face.leftEye.x)*size.width,
                                     dy: (face.rightEye.y-face.leftEye.y)*size.height)
                 let fade = max(1, eyeSpan*0.08)
+                let eyeCenter = CGPoint(x: (face.leftEye.x+face.rightEye.x)*0.5,
+                                        y: (face.leftEye.y+face.rightEye.y)*0.5)
+                let eyeToChin = abs((face.chin.x-eyeCenter.x)*size.width*(-axis.dy/eyeSpan) +
+                                    (face.chin.y-eyeCenter.y)*size.height*(axis.dx/eyeSpan))
+                // Let the upper neck follow the jaw. Pinning the entire chin
+                // plane detached it from the narrowed face in real photographs.
+                let anchorOffset = version >= 10 ? max(eyeSpan*0.6,eyeToChin*0.35) : 0
                 if beauty.thinFace > 0,
                    let mesh = PajiThinFaceGeometry.make(points282: points,
                        yaw: CGFloat(PajiThinFaceGeometry.yawClamp(sdkYawDegrees: shape.sdkYawDegrees)),
-                       strength: min(1, beauty.thinFace)*Float(gain), size: size) {
+                       strength: min(1, beauty.thinFace)*Float(gain), size: size,
+                       contourMode: version >= 11 ? .naturalJaw : .recovered) {
+                    let calibrated = version >= 10 ? FaceShapeSafety.limitingChinSharpening(mesh,
+                        maximumReductionDegrees: 5*min(1,beauty.thinFace)*Float(gain)) : mesh
                     let neck = PajiThinFaceRenderer.NeckProtection(chin: face.chin, eyeAxis: axis, fadePixels: fade,
-                        transition: version >= 9 ? .adaptive(maximumGradient: 0.45) : .legacy)
-                    do { result = try PajiThinFaceRenderer.apply(result, mesh: mesh, neck: neck) }
+                        anchorOffsetPixels: anchorOffset,
+                        transition: version >= 10 ? .bounded(maximumGradient: 0.45) :
+                            version >= 9 ? .adaptive(maximumGradient: 0.45) : .legacy)
+                    do { result = try PajiThinFaceRenderer.apply(result, mesh: calibrated, neck: neck) }
                     catch { NSLog("Thin-face rendering failed: %@", error.localizedDescription) }
                 }
                 if beauty.headFrame > 0,
@@ -399,7 +411,9 @@ enum ModelBeautyRenderer {
                        sdkYawDegrees: shape.sdkYawDegrees, sdkRollDegrees: shape.sdkRollDegrees,
                        strength: min(1, beauty.headFrame)*Float(gain)) {
                     let neck = PajiHeadFrameRenderer.NeckProtection(chin: face.chin, eyeAxis: axis, fadePixels: Float(fade),
-                        transition: version >= 9 ? .adaptive(maximumGradient: 0.45) : .legacy)
+                        anchorOffsetPixels: Float(anchorOffset),
+                        transition: version >= 10 ? .bounded(maximumGradient: 0.45) :
+                            version >= 9 ? .adaptive(maximumGradient: 0.45) : .legacy)
                     do { result = try PajiHeadFrameRenderer.apply(result, mesh: mesh,
                         strength: min(1, beauty.headFrame)*Float(gain), neck: neck) }
                     catch { NSLog("Head-frame rendering failed: %@", error.localizedDescription) }

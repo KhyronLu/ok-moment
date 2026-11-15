@@ -57,7 +57,7 @@ final class BeautyShapeIntegrationTests: XCTestCase {
         let (analysis, chinY) = try sample(), source = input(), unchanged = pixels(source)
         let pipeline = ImagePipeline()
         let amounts: [BeautyParams] = [.init(thinFace: 1), .init(headFrame: 1), .init(thinFace: 0.7, headFrame: 0.8)]
-        for version in [8, 9] {
+        for version in [8, 9, 10, 11] {
             var results: [[UInt8]] = []
             for beauty in amounts {
                 let stack = EditStack(recipeId: CameraRecipe.neutral.id, recipeStrength: 0, beauty: beauty,
@@ -67,8 +67,12 @@ final class BeautyShapeIntegrationTests: XCTestCase {
                 let full = pixels(pipeline.process(source, recipe: .neutral, stack: stack, quality: .full, beautyAnalysis: analysis))
                 XCTAssertEqual(live, full, "Same source geometry and settings must render consistently")
                 XCTAssertNotEqual(live, unchanged, "Both independent controls must reach the renderer")
-                let start = Int(ceil(chinY*128))*96*4
-                XCTAssertEqual(Array(live[start...]), Array(unchanged[start...]), "The neck must remain geometrically fixed")
+                // V10 deliberately lets the upper neck follow the narrowed
+                // face, and pins the lower neck instead of the whole chin plane.
+                let anchor = version >= 10 ? chinY+max(0.3*96*0.6,(chinY-0.28)*128*0.35)/128 : chinY
+                let start = Int(ceil(anchor*128))*96*4
+                XCTAssertLessThan(start, unchanged.count)
+                XCTAssertEqual(Array(live[start...]), Array(unchanged[start...]), "The lower neck must remain geometrically fixed")
                 results.append(live)
             }
             XCTAssertNotEqual(results[0], results[1], "Head-frame and thin-face are different operators")

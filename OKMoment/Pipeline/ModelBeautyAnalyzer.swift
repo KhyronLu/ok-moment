@@ -16,13 +16,22 @@ struct ModelBeautyAnalysis: Sendable {
             let points282: [CGPoint]
             let sdkYawDegrees: Float
             let sdkRollDegrees: Float
+            let sdkPitchDegrees: Float
+
+            init(points282: [CGPoint], sdkYawDegrees: Float, sdkRollDegrees: Float, sdkPitchDegrees: Float = 0) {
+                self.points282 = points282
+                self.sdkYawDegrees = sdkYawDegrees
+                self.sdkRollDegrees = sdkRollDegrees
+                self.sdkPitchDegrees = sdkPitchDegrees
+            }
 
             fileprivate func moving(from old: Self, fraction: CGFloat) -> Self {
                 guard points282.count == old.points282.count else { return self }
                 return Self(points282: zip(old.points282, points282).map { a, b in
                     CGPoint(x: a.x+(b.x-a.x)*fraction, y: a.y+(b.y-a.y)*fraction)
                 }, sdkYawDegrees: old.sdkYawDegrees+(sdkYawDegrees-old.sdkYawDegrees)*Float(fraction),
-                   sdkRollDegrees: old.sdkRollDegrees+(sdkRollDegrees-old.sdkRollDegrees)*Float(fraction))
+                   sdkRollDegrees: old.sdkRollDegrees+(sdkRollDegrees-old.sdkRollDegrees)*Float(fraction),
+                   sdkPitchDegrees: old.sdkPitchDegrees+(sdkPitchDegrees-old.sdkPitchDegrees)*Float(fraction))
             }
         }
 
@@ -109,6 +118,71 @@ struct ModelBeautyAnalysis: Sendable {
         }
 
         fileprivate var center: CGPoint { CGPoint(x: (left.x+right.x)/2, y: (left.y+right.y)/2) }
+        fileprivate func continues(_ old: Self, aspect: CGFloat) -> Bool {
+            func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot((a.x-b.x)*aspect, a.y-b.y) }
+            let width = distance(left, right), oldWidth = distance(old.left, old.right)
+            return width > 0.02*min(1,aspect) && oldWidth > 0.02*min(1,aspect) &&
+                distance(center, old.center) < min(0.15, width*0.6) &&
+                (0.65...1.55).contains(width/oldWidth) &&
+                (old.contour == nil) == (contour == nil)
+        }
+
+        fileprivate func motion(from old: Self, interval: TimeInterval, aspect: CGFloat,
+                                beforeOld: Self? = nil, previousInterval: TimeInterval? = nil) -> CGFloat {
+            func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot((a.x-b.x)*aspect, a.y-b.y) }
+            func ramp(_ value: CGFloat, low: CGFloat, high: CGFloat) -> CGFloat {
+                let t = min(1,max(0,(value-low)/(high-low)))
+                return t*t*(3-2*t)
+            }
+            func quantile(_ values: [CGFloat], _ fraction: CGFloat) -> CGFloat {
+                let sorted = values.filter(\.isFinite).sorted()
+                guard !sorted.isEmpty else { return 0 }
+                return sorted[Int(ceil(CGFloat(sorted.count-1)*fraction))]
+            }
+            let width = max(0.0001,distance(left,right)), dt = CGFloat(interval)
+            let anchors = [(old.left,left),(old.right,right),(old.chin,chin),
+                           (old.leftEye,leftEye),(old.rightEye,rightEye)]
+            let anchorMotion = anchors.reduce(CGFloat(0)) { $0+distance($1.0,$1.1) }/CGFloat(anchors.count)
+            var displacement = anchorMotion
+            var angleMotion = CGFloat(0)
+            if let current = shape, let previous = old.shape,
+               current.points282.count >= 106, previous.points282.count >= 106 {
+                // A few unstable points cannot trigger the fast path. Motion of
+                // the jaw or other shared106 points can, even with fixed eyes.
+                let deltas = (0..<106).map { distance(current.points282[$0],previous.points282[$0]) }
+                displacement = max(displacement,quantile(deltas,0.90),quantile(Array(deltas.prefix(33)),0.80))
+                func angularDelta(_ a: Float, _ b: Float) -> CGFloat {
+                    guard a.isFinite, b.isFinite else { return 0 }
+                    var delta = (CGFloat(a)-CGFloat(b)).truncatingRemainder(dividingBy:360)
+                    if delta > 180 { delta -= 360 }
+                    if delta < -180 { delta += 360 }
+                    return delta
+                }
+                let currentAngles = [current.sdkPitchDegrees,current.sdkYawDegrees,current.sdkRollDegrees]
+                let previousAngles = [previous.sdkPitchDegrees,previous.sdkYawDegrees,previous.sdkRollDegrees]
+                let olderAngles = beforeOld?.shape.map { [$0.sdkPitchDegrees,$0.sdkYawDegrees,$0.sdkRollDegrees] }
+                let positionSupportsMotion = ramp(displacement/width/dt,low:0.04,high:0.49) >= 0.35
+                for axis in 0..<3 {
+                    let delta = angularDelta(currentAngles[axis],previousAngles[axis])
+                    var speed = CGFloat(0)
+                    if abs(delta) >= 3 || positionSupportsMotion {
+                        speed = abs(delta)/dt
+                    } else if let olderAngles, let previousInterval,
+                              previousInterval.isFinite, previousInterval > 0 {
+                        let preceding = angularDelta(previousAngles[axis],olderAngles[axis])
+                        // Two same-direction raw increments support a real slow
+                        // turn. Alternating sub-degree Pose noise cannot start
+                        // a fast-cadence/fast-filter feedback loop on its own.
+                        if delta*preceding > 0, abs(delta) >= 0.1, abs(preceding) >= 0.1 {
+                            speed = min(abs(delta)/dt,abs(preceding)/CGFloat(previousInterval))
+                        }
+                    }
+                    angleMotion = max(angleMotion,ramp(speed,low:4,high:8))
+                }
+            }
+            return max(ramp(displacement/width/dt,low:0.04,high:0.49),
+                       angleMotion)
+        }
         fileprivate func atGain(_ value: CGFloat) -> Self {
             Self(left: left, right: right, chin: chin, leftEye: leftEye, rightEye: rightEye,
                  contour: contour, gain: value, shape: shape)
@@ -165,35 +239,65 @@ struct ModelBeautyAnalysis: Sendable {
     /// Filter detector noise before interpolating preview frames. Small motion
     /// gets stronger damping at high slim strength; deliberate motion catches
     /// up quickly. Stills retain the unfiltered, single-image geometry.
-    func stabilizingLiveGeometry(previous: Self, interval: TimeInterval, slimStrength: Float) -> Self {
+    func liveGeometryMotion(previousRaw: Self, interval: TimeInterval, imageAspect: CGFloat = 1,
+                            beforePreviousRaw: Self? = nil, previousInterval: TimeInterval? = nil) -> Float {
+        let aspect = imageAspect.isFinite && imageAspect > 0 ? imageAspect : 1
+        let dt = min(0.5,max(0.01,interval))
+        var available = Array(previousRaw.faces.indices)
+        var motion = CGFloat(0)
+        for face in faces {
+            guard let match = available.min(by: {
+                hypot((previousRaw.faces[$0].center.x-face.center.x)*aspect,previousRaw.faces[$0].center.y-face.center.y) <
+                hypot((previousRaw.faces[$1].center.x-face.center.x)*aspect,previousRaw.faces[$1].center.y-face.center.y)
+            }), face.continues(previousRaw.faces[match],aspect:aspect) else { continue }
+            available.removeAll { $0 == match }
+            let old = previousRaw.faces[match]
+            let older = beforePreviousRaw?.faces.min {
+                hypot(($0.center.x-old.center.x)*aspect,$0.center.y-old.center.y) <
+                hypot(($1.center.x-old.center.x)*aspect,$1.center.y-old.center.y)
+            }.flatMap { old.continues($0,aspect:aspect) ? $0 : nil }
+            motion = max(motion,face.motion(from:old,interval:dt,aspect:aspect,
+                                           beforeOld:older,previousInterval:previousInterval))
+        }
+        return Float(motion)
+    }
+
+    func hasContinuousLiveFace(previous: Self, imageAspect: CGFloat = 1) -> Bool {
+        let aspect = imageAspect.isFinite && imageAspect > 0 ? imageAspect : 1
+        return faces.contains { face in previous.faces.contains { face.continues($0,aspect:aspect) } }
+    }
+
+    func stabilizingLiveGeometry(previous: Self, interval: TimeInterval, slimStrength: Float,
+                                 rawPrevious: Self? = nil, imageAspect: CGFloat = 1,
+                                 rawBeforePrevious: Self? = nil, previousInterval: TimeInterval? = nil) -> Self {
         var available = Array(previous.faces.indices)
-        let dt = min(0.5, max(0.05, interval))
+        var rawAvailable = Array((rawPrevious ?? previous).faces.indices)
+        let raw = rawPrevious ?? previous
+        let aspect = imageAspect.isFinite && imageAspect > 0 ? imageAspect : 1
+        let dt = min(0.5, max(0.01, interval))
         let strength = CGFloat(min(1, max(0, slimStrength)))
         let filtered = faces.map { face -> Face in
             guard let match = available.min(by: {
-                hypot(previous.faces[$0].center.x-face.center.x, previous.faces[$0].center.y-face.center.y) <
-                hypot(previous.faces[$1].center.x-face.center.x, previous.faces[$1].center.y-face.center.y)
+                hypot((previous.faces[$0].center.x-face.center.x)*aspect, previous.faces[$0].center.y-face.center.y) <
+                hypot((previous.faces[$1].center.x-face.center.x)*aspect, previous.faces[$1].center.y-face.center.y)
             }) else { return face }
             let old = previous.faces[match]
-            let width = hypot(face.right.x-face.left.x, face.right.y-face.left.y)
-            let oldWidth = hypot(old.right.x-old.left.x, old.right.y-old.left.y)
-            let distance = hypot(old.center.x-face.center.x, old.center.y-face.center.y)
-            guard width > 0.02, oldWidth > 0.02, distance < min(0.15, width*0.6),
-                  (0.65...1.55).contains(width/oldWidth),
-                  (old.contour == nil) == (face.contour == nil) else { return face }
+            guard face.continues(old,aspect:aspect),
+                  let rawMatch = rawAvailable.min(by: {
+                    hypot((raw.faces[$0].center.x-face.center.x)*aspect,raw.faces[$0].center.y-face.center.y) <
+                    hypot((raw.faces[$1].center.x-face.center.x)*aspect,raw.faces[$1].center.y-face.center.y)
+                  }), face.continues(raw.faces[rawMatch],aspect:aspect) else { return face }
             available.removeAll { $0 == match }
-            let anchors = [(old.left, face.left), (old.right, face.right), (old.chin, face.chin),
-                           (old.leftEye, face.leftEye), (old.rightEye, face.rightEye)]
-            let motion = anchors.reduce(CGFloat(0)) {
-                $0 + hypot($1.1.x-$1.0.x, $1.1.y-$1.0.y)
-            } / CGFloat(anchors.count) / width
-            // Express motion per second so varying model inference cadence
-            // does not make the face alternate between sticky and jumpy.
-            let speed = motion / dt
-            let t = min(1, max(0, (speed-0.04)/0.45))
-            let moving = t*t*(3-2*t)
+            rawAvailable.removeAll { $0 == rawMatch }
+            let oldRaw = raw.faces[rawMatch]
+            let older = rawBeforePrevious?.faces.min {
+                hypot(($0.center.x-oldRaw.center.x)*aspect,$0.center.y-oldRaw.center.y) <
+                hypot(($1.center.x-oldRaw.center.x)*aspect,$1.center.y-oldRaw.center.y)
+            }.flatMap { oldRaw.continues($0,aspect:aspect) ? $0 : nil }
+            let moving = face.motion(from:oldRaw,interval:dt,aspect:aspect,
+                                     beforeOld:older,previousInterval:previousInterval)
             let stationaryTime = 0.16+0.30*strength
-            let time = stationaryTime+(0.045-stationaryTime)*moving
+            let time = stationaryTime+(0.04-stationaryTime)*moving
             let fraction = 1-exp(-dt/time)
             return face.filteringGeometry(from: old, fraction: fraction)
         }
@@ -202,14 +306,15 @@ struct ModelBeautyAnalysis: Sendable {
 
     /// Blend landmark updates on each displayed frame. A single inference is
     /// intentionally sparse; a hard jump to its new mesh makes the jaw flicker.
-    func transitioning(from previous: Self, fraction: CGFloat) -> Self {
+    func transitioning(from previous: Self, fraction: CGFloat, imageAspect: CGFloat = 1) -> Self {
         guard fraction < 1 else { return self }
         let t = max(0, fraction)
         var available = Array(previous.faces.indices)
-        func distance(_ a: Face, _ b: Face) -> CGFloat { hypot(a.center.x-b.center.x, a.center.y-b.center.y) }
+        let aspect = imageAspect.isFinite && imageAspect > 0 ? imageAspect : 1
+        func distance(_ a: Face, _ b: Face) -> CGFloat { hypot((a.center.x-b.center.x)*aspect, a.center.y-b.center.y) }
         var movingFaces = faces.map { face -> Face in
             if let match = available.min(by: { distance(previous.faces[$0], face) < distance(previous.faces[$1], face) }),
-               distance(previous.faces[match], face) < 0.15 {
+               face.continues(previous.faces[match],aspect:aspect) {
                 available.removeAll { $0 == match }
                 return face.moving(from: previous.faces[match], fraction: t)
             }
@@ -261,10 +366,7 @@ struct ModelBeautyAnalysis: Sendable {
             let distance = hypot((old.left.x+old.right.x)/2-center.x,(old.left.y+old.right.y)/2-center.y)
             guard distance < 0.04 else { return face }
             available.removeAll { $0 == match }
-            func blend(_ a:CGPoint,_ b:CGPoint) -> CGPoint { CGPoint(x:a.x*0.3+b.x*0.7,y:a.y*0.3+b.y*0.7) }
-            return Face(left:blend(old.left,face.left),right:blend(old.right,face.right),
-                        chin:blend(old.chin,face.chin),leftEye:blend(old.leftEye,face.leftEye),
-                        rightEye:blend(old.rightEye,face.rightEye))
+            return face.filteringGeometry(from:old,fraction:0.7)
         }
         return ModelBeautyAnalysis(faces:adjusted,texture:texture)
     }
@@ -363,12 +465,12 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
                 }
                 var contour: ModelBeautyAnalysis.Face.Contour?
                 var shape: ModelBeautyAnalysis.Face.ShapeGeometry?
-                if version >= 8, beauty.thinFace > 0 || beauty.headFrame > 0 {
+                if version >= 11 || (version >= 8 && (beauty.thinFace > 0 || beauty.headFrame > 0)) {
                     if pose == nil { pose = try FacePoseModel(bundle: bundle) }
                     let poseInput = points.prefix(106).map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) }
                     let prediction = try pose!.predict(points: poseInput)
                     shape = .init(points282: points.map(normalize), sdkYawDegrees: prediction.sdkYawDegrees,
-                                  sdkRollDegrees: prediction.sdkRollDegrees)
+                                  sdkRollDegrees: prediction.sdkRollDegrees, sdkPitchDegrees: prediction.sdkPitchDegrees)
                 }
                 if version >= 3 {
                     // The public 106-point layout runs along the jaw (0...32),

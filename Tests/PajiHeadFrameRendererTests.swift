@@ -75,6 +75,33 @@ final class PajiHeadFrameRendererTests: XCTestCase {
         return (input, mesh)
     }
 
+    private func largeRamp() throws -> CIImage {
+        let kernel = try XCTUnwrap(CIColorKernel(source:"""
+        kernel vec4 ramp() { vec2 p=destCoord(); return vec4(p.x/256.0,p.y/256.0,0.25,1.0); }
+        """))
+        return try XCTUnwrap(kernel.apply(extent:CGRect(x:0,y:0,width:256,height:256),arguments:[]))
+    }
+
+    private func constantField(_ delta: SIMD2<Float>) throws -> PajiHeadFrameGeometry.Mesh {
+        let (_,geometry) = try syntheticInputAndMesh(size:CGSize(width:256,height:256))
+        var vectors = geometry.vectors
+        let quad: [SIMD2<Float>] = [SIMD2(-1,-1),SIMD2(1,-1),SIMD2(-1,1),
+                                    SIMD2(1,-1),SIMD2(1,1),SIMD2(-1,1)]
+        let positions = (0..<96).flatMap { _ in quad }
+        vectors[6] = positions.flatMap { [$0.x,$0.y] }
+        vectors[7] = positions.flatMap { point -> [Float] in
+            let uv = (point+1)*0.5+delta/256
+            return [uv.x,uv.y]
+        }
+        return .init(vectors:vectors,rotation:geometry.rotation)
+    }
+
+    private func greenLine(_ image: CIImage, reversed: Bool) -> [Int] {
+        let bytes = pixels(image,bounds:CGRect(x:128,y:0,width:1,height:256))
+        let values = stride(from:1,to:bytes.count,by:4).map { Int(bytes[$0]) }
+        return reversed ? Array(values.reversed()) : values
+    }
+
     func testReversingEyeLineKeepsTheSameNeckProtection() throws {
         let (input, mesh) = try syntheticInputAndMesh()
         let chin = CGPoint(x: 0.5, y: 0.7)
@@ -180,9 +207,83 @@ final class PajiHeadFrameRendererTests: XCTestCase {
         let (input,mesh) = try syntheticInputAndMesh()
         let invalid: [Float] = [0,-0.1,1.01,.nan,.infinity]
         for gradient in invalid {
-            let neck = PajiHeadFrameRenderer.NeckProtection(chin:CGPoint(x:0.5,y:0.5),eyeAxis:CGVector(dx:1,dy:0),
-                transition:.adaptive(maximumGradient:gradient))
-            XCTAssertThrowsError(try PajiHeadFrameRenderer.apply(input,mesh:mesh,strength:1,neck:neck))
+            for transition in [PajiHeadFrameRenderer.NeckProtection.Transition.adaptive(maximumGradient:gradient),.bounded(maximumGradient:gradient)] {
+                let neck = PajiHeadFrameRenderer.NeckProtection(chin:CGPoint(x:0.5,y:0.5),eyeAxis:CGVector(dx:1,dy:0),transition:transition)
+                XCTAssertThrowsError(try PajiHeadFrameRenderer.apply(input,mesh:mesh,strength:1,neck:neck))
+            }
+        }
+    }
+
+    func testBoundedTransitionIsMonotoneInStrengthAndLimitsNormalGradient() throws {
+        let source = try largeRamp()
+        let raw = greenLine(source,reversed:false), reversed = raw.first! > raw.last!
+        let original = greenLine(source,reversed:reversed)
+        let neck = PajiHeadFrameRenderer.NeckProtection(chin:CGPoint(x:0.5,y:0.65),eyeAxis:CGVector(dx:1,dy:0),
+            transition:.bounded(maximumGradient:0.45))
+        let amounts: [Float] = [1,2,3,5,8,12]
+        var previous = -1, final = [Int]()
+        for amount in amounts {
+            let result = try PajiHeadFrameRenderer.apply(source,mesh:constantField(SIMD2(0,amount)),strength:1,neck:neck)
+            final = greenLine(result,reversed:reversed)
+            let displacement = original[100]-final[100]
+            XCTAssertGreaterThanOrEqual(displacement,previous-1)
+            previous = displacement
+        }
+        let displacement = zip(original,final).map { $0.0-$0.1 }
+        let jump = (90..<160).map { abs(displacement[$0+8]-displacement[$0]) }.max()!
+        let minimumStep = (90..<160).map { final[$0+1]-final[$0] }.min()!
+        XCTAssertLessThanOrEqual(jump,6)
+        XCTAssertGreaterThanOrEqual(minimumStep,-1)
+        XCTAssertLessThanOrEqual(abs(displacement[90]),1)
+        XCTAssertGreaterThan(displacement[150],8)
+    }
+
+    func testBoundedFrameCopiesBoundaryAndAvoidsClampedEdgeStripes() throws {
+        let source = try largeRamp(), mesh = try constantField(SIMD2(-12,0))
+        let neck = PajiHeadFrameRenderer.NeckProtection(chin:CGPoint(x:0.5,y:0.65),eyeAxis:CGVector(dx:1,dy:0),
+            anchorOffsetPixels:1000,transition:.bounded(maximumGradient:0.45))
+        let rendered = try PajiHeadFrameRenderer.apply(source,mesh:mesh,strength:1,neck:neck)
+        for edge in [CGRect(x:0,y:0,width:256,height:1),CGRect(x:0,y:255,width:256,height:1),
+                     CGRect(x:0,y:0,width:1,height:256),CGRect(x:255,y:0,width:1,height:256)] {
+            XCTAssertEqual(pixels(rendered,bounds:edge),pixels(source,bounds:edge))
+        }
+        let unprotected = try PajiHeadFrameRenderer.apply(source,mesh:mesh,strength:1)
+        let border = CGRect(x:0,y:128,width:1,height:1), nearby = CGRect(x:4,y:128,width:1,height:1)
+        XCTAssertEqual(pixels(unprotected,bounds:border)[0],pixels(unprotected,bounds:nearby)[0])
+        XCTAssertGreaterThan(Int(pixels(rendered,bounds:nearby)[0]),Int(pixels(rendered,bounds:border)[0])+2)
+    }
+
+    func testAnchorOffsetLetsUpperNeckFollowAndProtectsTheLowerRegion() throws {
+        let source = try largeRamp(), mesh = try constantField(SIMD2(0,12))
+        let chin = CGPoint(x:0.5,y:0.5), axis = CGVector(dx:1,dy:0)
+        let oldAnchor = PajiHeadFrameRenderer.NeckProtection(chin:chin,eyeAxis:axis,transition:.bounded(maximumGradient:0.45))
+        let movedAnchor = PajiHeadFrameRenderer.NeckProtection(chin:chin,eyeAxis:axis,anchorOffsetPixels:32,
+            transition:.bounded(maximumGradient:0.45))
+        let old = try PajiHeadFrameRenderer.apply(source,mesh:mesh,strength:1,neck:oldAnchor)
+        let moved = try PajiHeadFrameRenderer.apply(source,mesh:mesh,strength:1,neck:movedAnchor)
+        let upperNeck = CGRect(x:128,y:110,width:1,height:1), lower = CGRect(x:8,y:0,width:240,height:96)
+        XCTAssertEqual(pixels(old,bounds:upperNeck),pixels(source,bounds:upperNeck))
+        XCTAssertNotEqual(pixels(moved,bounds:upperNeck),pixels(source,bounds:upperNeck))
+        XCTAssertEqual(pixels(moved,bounds:lower),pixels(source,bounds:lower))
+        let reversed = try PajiHeadFrameRenderer.apply(source,mesh:mesh,strength:1,
+            neck:.init(chin:chin,eyeAxis:CGVector(dx:-1,dy:0),anchorOffsetPixels:32,transition:.bounded(maximumGradient:0.45)))
+        XCTAssertEqual(pixels(moved),pixels(reversed))
+        let invalid: [Float] = [-1,.nan,.infinity]
+        for offset in invalid {
+            XCTAssertThrowsError(try PajiHeadFrameRenderer.apply(source,mesh:mesh,strength:1,
+                neck:.init(chin:chin,eyeAxis:axis,anchorOffsetPixels:offset)))
+        }
+    }
+
+    func testHistoricalLegacyAndV9AdaptiveMatchFrozenPixels() throws {
+        let source = try largeRamp(), mesh = try constantField(SIMD2(0,12))
+        let cases: [(String,PajiHeadFrameRenderer.NeckProtection.Transition)] = [
+            ("paji_v9_head_legacy",.legacy),("paji_v9_head_adaptive",.adaptive(maximumGradient:0.45))]
+        for (name,transition) in cases {
+            let expected = try XCTUnwrap(CIImage(contentsOf:resource(name,"png"),options:[.colorSpace:color]))
+            let result = try PajiHeadFrameRenderer.apply(source,mesh:mesh,strength:1,
+                neck:.init(chin:CGPoint(x:0.5,y:0.65),eyeAxis:CGVector(dx:1,dy:0),transition:transition))
+            XCTAssertEqual(pixels(result),pixels(expected))
         }
     }
 }

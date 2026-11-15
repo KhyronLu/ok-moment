@@ -172,6 +172,8 @@ struct CameraScreen: View {
                 if let point = focusPoint {
                     RoundedRectangle(cornerRadius: 3).stroke(.white.opacity(0.9), lineWidth: 1)
                         .frame(width: 58, height: 58).position(point).allowsHitTesting(false)
+                        .accessibilityElement().accessibilityLabel("对焦位置")
+                        .accessibilityIdentifier("camera.focusIndicator")
                     if exposureStart != nil {
                         Text(String(format: "%+.1f EV", camera.exposureBias)).font(.caption.monospacedDigit())
                             .padding(6).background(.black.opacity(0.5), in: Capsule())

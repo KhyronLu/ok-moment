@@ -1,0 +1,107 @@
+{
+  "scope": "Analytical synthetic images and synthetic geometry only; no photos, detected personal coordinates, SDK runtime, ELF or original App execution.",
+  "cpu_reference": {
+    "package": "paji-thin-face-v1.0.1",
+    "archive_sha256": "73d24ba1e7f7ff8afc9dde0563f285b16fff012a70a8e68a804ab74178746ecc",
+    "geometry_fixture": "paji_thin_face_cpu_golden.json cases[2] (full-right)",
+    "stages": [
+      "face_lookup RGBA8",
+      "face_lookup_weight ONE/ONE_MINUS_SRC_ALPHA",
+      "total_lookup three reciprocal-weight slots; qg and small-head inactive",
+      "merge_total_lookup with two neutral RGBA8 fields",
+      "add_lookup five bilinear taps"
+    ],
+    "other_slots_neutral_rgba8": [
+      127,
+      128,
+      127,
+      128
+    ],
+    "storage": "host round-to-nearest RGBA8; CPU float32 shader math, float64 barycentric coverage, half-open edge rule; not original GLES/App pixel parity",
+    "source_shader_sha256": {
+      "face_lookup_weight.frag": "3bb9bad41457dcb7217501522598da6b8cef92610c448372494b765a13dbb5d1",
+      "face_lookup.frag": "2f51cfda225084780982397d699e186bda6ab9ba81b239eb4b6c99f21736230b",
+      "merge_total_lookup.frag": "a28db3eceee32cfc2659d76ab265a121c046b167f54f41f485dba54e9d5d841a",
+      "total_lookup.vert": "a3aee227596f9f41a2d53c477f93d965e4fcf920472fba9732d069c3d4db42a5",
+      "merge_total_lookup.vert": "55021663a9f335456e40c51debc2c540dafdc129efe4c092401ce6ba4c90f040",
+      "face_lookup.vert": "0a82dae1657d503d32a686e9770f90a4d3cbca7ef4b99f94b1e308032554c67c",
+      "face_lookup_weight.vert": "80db56c28883c7048a364ce1ebbe151525d062a7a5c964d8963b45d2cfa43581",
+      "add_lookup.frag": "314acbd6daff157ad99f9aed095336a64d8aa358528f4ede0889470d487a8f6b",
+      "total_lookup.frag": "4305ce9c141d60835df86a07a874f2f48fc8bb574106c97acc2ddae501a1d0de"
+    },
+    "viewports": [
+      {
+        "name": "portrait",
+        "width": 96,
+        "height": 128,
+        "offset": [
+          0,
+          0
+        ],
+        "lookup": [
+          360,
+          480
+        ]
+      },
+      {
+        "name": "tall",
+        "width": 72,
+        "height": 128,
+        "offset": [
+          0,
+          0
+        ],
+        "lookup": [
+          324,
+          576
+        ]
+      },
+      {
+        "name": "edge",
+        "width": 128,
+        "height": 96,
+        "offset": [
+          -28,
+          0
+        ],
+        "lookup": [
+          360,
+          480
+        ]
+      }
+    ]
+  },
+  "v9_compatibility": {
+    "scope": "Frozen outputs made before adding bounded mode, using the unmodified V9 renderer temporary copies. Exact same-machine legacy/adaptive regression; unrelated to native App pixel parity.",
+    "input": "256x256 CI coordinate ramp rgba=(x/256,y/256,.25,1)",
+    "field": "constant 12px source displacement in top-left +Y; Thin weight .3; Head full background plane",
+    "neck": {
+      "chin": [
+        0.5,
+        0.65
+      ],
+      "eyeAxis": [
+        1,
+        0
+      ],
+      "fadePixels": 8,
+      "adaptiveMaximumGradient": 0.45
+    },
+    "renderer_sha256": {
+      "PajiThinFaceRenderer.swift": "da0b6ee3492db47aeffc8ad44e94e13a33eca902059fb292f2c408abc9ba2b09",
+      "PajiHeadFrameRenderer.swift": "b5f34c7cc3c59e71945225899bff5f58fb773544c1d5ef685960c9e1c6c325f8"
+    }
+  },
+  "images_sha256": {
+    "paji_thin_shader_edge_expected.png": "5ee70b3716417b6772d725db923828580cebabd3851b054ac9d1bd4b28fcb26b",
+    "paji_v9_thin_legacy.png": "888e92d41a025b82d11103fa195c6b3d484f545a51dfdb7f5a61fb360a91fbc1",
+    "paji_v9_thin_adaptive.png": "584a1d4de6711978bebf9f1634cbb02e095612319bc764db5c6a908275b57729",
+    "paji_thin_shader_tall_input.png": "447b97b1ffb126dc5ac212e4267df00c49ff208cd71c79799bbde18b7f378d9a",
+    "paji_thin_shader_edge_input.png": "ab70ed149a610441fed233764bd8cd5eed9cd8ad02b32db6e8a3bd578ad5cf59",
+    "paji_v9_head_adaptive.png": "d7b10aa78a01220eefbd4a6e970b9c6e95a9c645bc892d3d25894d09e533f2ee",
+    "paji_v9_head_legacy.png": "888e92d41a025b82d11103fa195c6b3d484f545a51dfdb7f5a61fb360a91fbc1",
+    "paji_thin_shader_tall_expected.png": "3f4aad06988a7dfd8b6bd20ad1b793186c4c26827ffc7ac4261e71c3822eed04",
+    "paji_thin_shader_portrait_input.png": "9aca764d1b60ebc0a66cfa954be21148fcef8dac7032c41408cd973f41f863db",
+    "paji_thin_shader_portrait_expected.png": "2a2ff9552f9067f89099ec1464fa9bc00eb9e3f28d8d30a5f7e88a93523f4fbb"
+  }
+}

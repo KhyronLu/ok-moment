@@ -4,7 +4,16 @@ import Foundation
 /// Input and output are source-image pixels with a top-left origin. Three
 /// consecutive vertices form a triangle. This does not implement the packed
 /// RGBA8 lookup passes, tracking, or establish native App pixel equivalence.
+/// `naturalJaw` is a separately selected OK Moment contour adaptation; the
+/// recovered default and its Float32 arithmetic remain unchanged.
 enum PajiThinFaceGeometry {
+    enum ContourMode: Sendable {
+        /// Unmodified recovered Paji contour, retained for captured V8–V10.
+        case recovered
+        /// OK Moment adaptation: fixed proportional jaw-width contraction in
+        /// the projected face frame, without claiming a 3D face reconstruction.
+        case naturalJaw
+    }
     struct Vertex: Sendable {
         let sourcePixel: SIMD2<Float>
         let targetPixel: SIMD2<Float>
@@ -49,16 +58,16 @@ enum PajiThinFaceGeometry {
     static func yawClamp(sdkYawDegrees: Float) -> Float { min(1, max(-1, sdkYawDegrees/30)) }
 
     static func make(points282: [CGPoint], yaw: CGFloat, strength: Float, size: CGSize,
-                     bundle: Bundle = resourceBundle) -> Mesh? {
+                     contourMode: ContourMode = .recovered, bundle: Bundle = resourceBundle) -> Mesh? {
         let topology = bundle.bundleURL == resourceBundle.bundleURL ? mainTopology : loadTopology(in: bundle)
         guard let topology else { return nil }
         return make(points282: points282, yaw: yaw, strength: strength, size: size,
-                    triangles: topology)
+                    contourMode: contourMode, triangles: topology)
     }
 
     /// Explicit topology is useful for independent CPU golden tests.
     static func make(points282: [CGPoint], yaw: CGFloat, strength: Float, size: CGSize,
-                     triangles: [[Int]]) -> Mesh? {
+                     contourMode: ContourMode = .recovered, triangles: [[Int]]) -> Mesh? {
         guard strength.isFinite, (0...1).contains(strength), yaw.isFinite, (-1...1).contains(yaw),
               size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0,
               triangles.count == 400, triangles.allSatisfy({ $0.count == 3 && $0.allSatisfy { (0..<397).contains($0) } }),
@@ -66,7 +75,12 @@ enum PajiThinFaceGeometry {
               let state = sourceState(points, yaw: Float(yaw)),
               let source = sourceCage(state) else { return nil }
         var target = source
-        guard thinContour(state, &target, thin: strength*0.25) else { return nil }
+        switch contourMode {
+        case .recovered:
+            guard thinContour(state, &target, thin: strength*0.25) else { return nil }
+        case .naturalJaw:
+            naturalJawContour(state, &target, strength: strength)
+        }
         neutralNose(&target)
         // Zero narrow/forehead/chin/short-face coefficients retain these
         // original assignments and their Float32 rounding boundaries.
@@ -306,6 +320,21 @@ enum PajiThinFaceGeometry {
             }
         }
         return true
+    }
+
+    private static func naturalJawContour(_ s: State, _ c: inout [V], strength: Float) {
+        // s.axis follows the left-to-right face-width endpoints. Unlike the
+        // recovered chin-to-side anchor normals, its deformation scale does
+        // not depend on the chin's projected vertical distance from the sides.
+        let chin = c[216], amount = Float(0.08)*strength
+        for i in 3..<30 {
+            let distance = min(i,32-i)
+            let t = min(Float(1),Float(distance-2)/3)
+            let zone = t*t*t*(t*(6*t-15)+10)
+            let index = 200+i
+            let contraction = Float(dot(c[index]-chin,s.axis))*amount*zone
+            c[index] -= s.axis*contraction
+        }
     }
 
     private static func neutralNose(_ c: inout [V]) {

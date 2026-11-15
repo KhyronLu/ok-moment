@@ -12,13 +12,18 @@ enum PajiHeadFrameRenderer {
             /// Bounds the fade's added gradient for a locally constant lookup;
             /// it does not constrain the native lookup's own spatial gradient.
             case adaptive(maximumGradient: Float)
+            /// Monotone C2 radial limit with a separate image-border limit.
+            case bounded(maximumGradient: Float)
         }
         let chin: CGPoint // normalized, top-left origin
         let eyeAxis: CGVector // direction in image pixels
         var fadePixels: Float
+        let anchorOffsetPixels: Float
         let transition: Transition
-        init(chin: CGPoint, eyeAxis: CGVector, fadePixels: Float = 8, transition: Transition = .legacy) {
-            self.chin = chin; self.eyeAxis = eyeAxis; self.fadePixels = fadePixels; self.transition = transition
+        init(chin: CGPoint, eyeAxis: CGVector, fadePixels: Float = 8,
+             anchorOffsetPixels: Float = 0, transition: Transition = .legacy) {
+            self.chin = chin; self.eyeAxis = eyeAxis; self.fadePixels = fadePixels
+            self.anchorOffsetPixels = anchorOffsetPixels; self.transition = transition
         }
     }
 
@@ -60,7 +65,7 @@ private struct HeadUniforms {
     var sourceOffset: SIMD2<Int32> = .zero
     var outputOffset: SIMD2<Int32> = .zero
     var neck: SIMD4<Float> = .zero
-    var settings: SIMD4<Float> // strength, neck fade, minimum weight, adaptive maximum gradient (0=legacy)
+    var settings: SIMD4<Float> // strength, neck fade, minimum weight; w: 0=legacy,+gradient=adaptive,-gradient=bounded
 }
 
 private final class HeadFrameSettings: NSObject {
@@ -97,17 +102,25 @@ private final class HeadFrameSettings: NSObject {
         if let neck {
             let span = hypot(neck.eyeAxis.dx, neck.eyeAxis.dy)
             guard span.isFinite, span > 0, neck.chin.x.isFinite, neck.chin.y.isFinite,
-                  neck.fadePixels.isFinite, neck.fadePixels > 0 else { throw PajiHeadFrameRenderer.Failure.invalidGeometry }
+                  neck.fadePixels.isFinite, neck.fadePixels > 0,
+                  neck.anchorOffsetPixels.isFinite, neck.anchorOffsetPixels >= 0 else { throw PajiHeadFrameRenderer.Failure.invalidGeometry }
             let chin = SIMD2(Float(neck.chin.x)*logicalSize.x, Float(neck.chin.y)*logicalSize.y)+pixelShift
             // The eye line defines a plane, independent of which endpoint was
             // reported first. Match the thin-face guard's downward-facing side.
             let sign: Float = neck.eyeAxis.dx < 0 ? -1 : 1
             params.neck = SIMD4(chin.x, chin.y, Float(-neck.eyeAxis.dy/span)*sign,
                                 Float(neck.eyeAxis.dx/span)*sign)
+            params.neck.x += params.neck.z*neck.anchorOffsetPixels
+            params.neck.y += params.neck.w*neck.anchorOffsetPixels
             params.settings.y = neck.fadePixels
-            if case .adaptive(let gradient) = neck.transition {
+            switch neck.transition {
+            case .adaptive(let gradient):
                 guard gradient.isFinite, gradient > 0, gradient <= 1 else { throw PajiHeadFrameRenderer.Failure.invalidGeometry }
                 params.settings.w = gradient
+            case .bounded(let gradient):
+                guard gradient.isFinite, gradient > 0, gradient <= 1 else { throw PajiHeadFrameRenderer.Failure.invalidGeometry }
+                params.settings.w = -gradient
+            case .legacy: break
             }
         }
         uniforms = params
@@ -327,6 +340,19 @@ private final class HeadFrameGPU {
         float2 pixel=clamp(uv*u.size,float2(0.5),u.size-0.5)+float2(u.sourceOffset);
         return source.sample(linearSampler,pixel/float2(source.get_width(),source.get_height())).rgb;
     }
+    float2 headBounded(float2 delta,float above,float band,float gradient) {
+        if(above<=0.0)return float2(0.0);
+        float magnitude=length(delta);
+        if(magnitude<=0.0)return delta;
+        float hh=above*above;
+        float limit=(8.0/9.0)*gradient*above*hh/(hh+band*band);
+        if(limit<=0.0)return float2(0.0);
+        if(magnitude<=0.5*limit)return delta;
+        if(magnitude>=1.5*limit)return delta*(limit/magnitude);
+        float x=magnitude/limit-0.5;
+        float phi=0.5+x-x*x*x+0.5*x*x*x*x;
+        return delta*(limit*phi/magnitude);
+    }
     kernel void headPackedMerge(texture2d<float> input [[texture(0)]],texture2d<float,access::write> out [[texture(1)]],
                                constant U &u [[buffer(0)]],uint2 p [[thread_position_in_grid]]) {
         uint2 size=uint2(out.get_width(),out.get_height());if(any(p>=size))return;
@@ -344,7 +370,13 @@ private final class HeadFrameGPU {
         if(u.settings.y>0) {
             float below=dot(pixel-u.neck.xy,u.neck.zw);
             if(below>=0) {out.write(original,p);return;}
-            if(u.settings.w>0.0) {
+            if(u.settings.w<0.0) {
+                float edge=min(min(pixel.x-0.5,u.size.x-0.5-pixel.x),min(pixel.y-0.5,u.size.y-0.5-pixel.y));
+                if(edge<=0.0) {out.write(original,p);return;}
+                float gradient=-u.settings.w;
+                float2 pixels=headBounded(delta*u.size,-below,u.settings.y,gradient);
+                delta=headBounded(pixels,edge,u.settings.y,gradient)/u.size;
+            } else if(u.settings.w>0.0) {
                 // A C2 band, widened by the final pixel displacement. The 1.875
                 // factor is the maximum derivative of quintic smootherstep.
                 float band=max(u.settings.y,1.875*length(delta*u.size)/u.settings.w);

@@ -1,7 +1,7 @@
 import Foundation
 
 struct EditStack: Codable, Equatable {
-    static let currentModelBeautyVersion: Float = 9
+    static let currentModelBeautyVersion: Float = 11
     var recipeId: String
     var recipeStrength: Float = 0.65
     var beauty: BeautyParams = .zero
@@ -19,6 +19,8 @@ struct EditStack: Codable, Equatable {
         case 7: return 7
         case 8: return 8
         case 9: return 9
+        case 10: return 10
+        case 11: return 11
         default: return nil
         }
     }
