@@ -64,6 +64,10 @@ final class ViewfinderServices: ObservableObject {
         engine.suspend(); adjustment = nil
         if value && active { engine.resume() }
     }
+    func setThumbnailsEnabled(_ value: Bool) {
+        worker.setThumbnailsEnabled(value)
+        if !value { thumbnails = [:] }
+    }
     func updateContext(recipe: CameraRecipe, stack: EditStack) {
         guard currentRecipe != recipe || currentStack != stack else { return }
         currentRecipe = recipe; currentStack = stack
@@ -118,6 +122,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
     private var currentStack: EditStack?
     private var active = false
     private var autoAdjustEnabled = true
+    private var thumbnailsEnabled = true
     private var generation: UInt64 = 0
     private var thumbnailGeneration: UInt64 = 0
     private var aspect: Float?
@@ -141,7 +146,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         currentStack?.usesContourBeauty == true && currentStack?.beauty != .zero
     }
     private var thumbnailRate: Double {
-        min(budget.thumbnailFPS, hasLiveBeauty ? 10 : 12)
+        thumbnailsEnabled ? min(budget.thumbnailFPS, hasLiveBeauty ? 10 : 12) : 0
     }
     private var recognitionRate: Double {
         hasLiveBeauty ? min(budget.recognitionHz, 0.75) : budget.recognitionHz
@@ -157,7 +162,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
     }
     func acceptsThumbnails(_ value: UInt64) -> Bool {
         lock.lock(); defer { lock.unlock() }
-        return active && thumbnailGeneration == value
+        return active && thumbnailsEnabled && thumbnailGeneration == value
     }
     func acceptsAnalysis(_ value: UInt64) -> Bool {
         lock.lock(); defer { lock.unlock() }
@@ -179,6 +184,14 @@ private final class ViewfinderWorker: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         guard autoAdjustEnabled != value else { return }
         autoAdjustEnabled = value; generation &+= 1; analysisCadence.reset()
+    }
+    func setThumbnailsEnabled(_ value: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        guard thumbnailsEnabled != value else { return }
+        thumbnailsEnabled = value
+        thumbnailGeneration &+= 1
+        thumbnailCadence.reset()
+        pendingDemo = nil
     }
     func updateContext(recipe: CameraRecipe, stack: EditStack) {
         lock.lock(); defer { lock.unlock() }
@@ -246,7 +259,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         let token = generation, thumbnailToken = thumbnailGeneration, crop = aspect
         let dimension = hasLiveBeauty ? min(96, budget.thumbnailDimension) : budget.thumbnailDimension
         var doThumbnails = false, doAnalysis = false
-        if demo || thumbnailCadence.consumeIfDue(at: now, rate: thumbnailRate) {
+        if thumbnailsEnabled && (demo || thumbnailCadence.consumeIfDue(at: now, rate: thumbnailRate)) {
             if thumbnailInFlight {
                 metrics.droppedThumbnailFrames += 1
                 if demo { pendingDemo = (source, recipe, stack) }
@@ -296,7 +309,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
                                     beautyAnalysis: beautyAnalysis, crop: crop, dimension: dimension, token: token)
         lock.lock()
         thumbnailInFlight = false
-        let valid = active && thumbnailGeneration == token
+        let valid = active && thumbnailsEnabled && thumbnailGeneration == token
         if valid {
             metrics.thumbnailMilliseconds = (ProcessInfo.processInfo.systemUptime - started) * 1_000
             if images != nil { thumbnailBatches += 1 }

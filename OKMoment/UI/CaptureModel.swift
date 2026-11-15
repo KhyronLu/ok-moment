@@ -23,6 +23,7 @@ final class CaptureModel: ObservableObject {
     private var recordLoadGeneration = 0
     private var pendingExports: [CaptureRecord] = []
     private var exportTask: Task<Void, Never>?
+    private var adjustmentBaseline: (recipe: CameraRecipe, stack: EditStack, undo: AutoAdjustmentTransaction?)?
 
     init(preferences suppliedPreferences: PreferenceStore? = nil, captureStore: CaptureStore? = nil) {
         var loadError: String?
@@ -59,9 +60,47 @@ final class CaptureModel: ObservableObject {
         stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: stack.beauty)
         stack.tweaks["beauty.modelVersion"] = 7
         stack.tweaks["cropAspect"] = aspect
-        preferences.lastRecipeID = recipe.id
-        if let error = preferences.errorMessage { errorMessage = error }
+        if adjustmentBaseline == nil {
+            preferences.lastRecipeID = recipe.id
+            if let error = preferences.errorMessage { errorMessage = error }
+        }
         updateFrames()
+    }
+
+    @discardableResult
+    func beginAdjustments() -> Bool {
+        guard !busy else { return false }
+        if adjustmentBaseline == nil {
+            adjustmentBaseline = (selectedRecipe, stack, adjustmentUndo)
+        }
+        return true
+    }
+
+    func cancelAdjustments() {
+        guard let baseline = adjustmentBaseline else { return }
+        let aspect = stack.tweaks["cropAspect"]
+        selectedRecipe = baseline.recipe
+        stack = baseline.stack
+        stack.tweaks["cropAspect"] = aspect
+        adjustmentUndo = baseline.undo
+        adjustmentBaseline = nil
+        updateFrames()
+    }
+
+    @discardableResult
+    func finishAdjustments() -> Bool {
+        guard adjustmentBaseline != nil, !busy else { return false }
+        let previousID = preferences.lastRecipeID
+        preferences.lastRecipeID = selectedRecipe.id
+        if let error = preferences.errorMessage { errorMessage = error; return false }
+        preferences.beauty = stack.beauty
+        if let error = preferences.errorMessage {
+            preferences.lastRecipeID = previousID
+            errorMessage = error
+            return false
+        }
+        adjustmentBaseline = nil
+        return true
     }
 
     func applyPreferences() {
@@ -100,8 +139,10 @@ final class CaptureModel: ObservableObject {
         guard !busy, value.isFinite else { return }
         var beauty = stack.beauty
         beauty[keyPath:key] = min(1, max(0, value))
-        preferences.beauty = beauty
-        if let error = preferences.errorMessage { errorMessage = error; return }
+        if adjustmentBaseline == nil {
+            preferences.beauty = beauty
+            if let error = preferences.errorMessage { errorMessage = error; return }
+        }
         stack.beauty = beauty
         stack.tweaks["beauty.modelVersion"] = 7
         updateFrames()

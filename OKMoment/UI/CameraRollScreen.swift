@@ -8,6 +8,11 @@ struct CameraRollScreen: View {
     @State private var selected: CaptureRecord?
     private let columns = [GridItem(.adaptive(minimum: 104, maximum: 180), spacing: 8)]
 
+    init(capture: CaptureModel, initialRecord: CaptureRecord? = nil) {
+        self.capture = capture
+        _selected = State(initialValue: initialRecord)
+    }
+
     var body: some View {
         NavigationStack {
             Group {

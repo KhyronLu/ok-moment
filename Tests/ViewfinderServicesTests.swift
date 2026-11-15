@@ -51,13 +51,18 @@ final class ViewfinderServicesTests: XCTestCase {
             input, from: CGRect(x: 7, y: 13, width: 1, height: 1),
             format: .RGBA8, colorSpace: ImagePipeline.shared.colorSpace))
         let referenceBytes = try XCTUnwrap(reference.dataProvider?.data) as Data
-        let originalBytes = try XCTUnwrap(original.dataProvider?.data) as Data
+        // Thumbnail textures use BGRA, while this reference is RGBA. Compare
+        // rendered color channels rather than their different bitmap layouts.
+        var originalBytes = [UInt8](repeating: 0, count: original.width*original.height*4)
+        ImagePipeline.shared.context.render(CIImage(cgImage: original), toBitmap: &originalBytes,
+            rowBytes: original.width*4, bounds: CGRect(x: 0, y: 0, width: original.width, height: original.height),
+            format: .RGBA8, colorSpace: ImagePipeline.shared.colorSpace)
         XCTAssertEqual(original.bitsPerPixel, 32)
         var maximumDifference = 0
         for y in 0..<original.height {
             for x in 0..<original.width {
                 for channel in 0..<4 {
-                    let offset = y * original.bytesPerRow + x * 4 + channel
+                    let offset = (y * original.width + x) * 4 + channel
                     maximumDifference = max(maximumDifference,
                         abs(Int(originalBytes[offset]) - Int(referenceBytes[channel])))
                 }

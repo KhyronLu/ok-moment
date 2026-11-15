@@ -6,6 +6,65 @@ import XCTest
 @testable import OKMoment
 
 final class LiveAdjustmentTests: XCTestCase {
+    @MainActor
+    func testAdjustmentDraftChangesPreviewAndCancelRestoresRecipeWithoutWritingPreferences() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let preferences = PreferenceStore(root: root)
+        preferences.beauty = .init(smooth: 0.2, slimFace: 0.1, brighten: 0.3)
+        let model = CaptureModel(preferences: preferences, captureStore: try CaptureStore(root: root))
+        preferences.lastRecipeID = model.selectedRecipe.id
+        model.setAspect(CGSize(width: 9, height: 16))
+        model.setPajiAdjustment(.exposure, 0.6)
+        model.frames.updateFrame(try tinyPixelBuffer())
+        let baseline = model.stack
+        let recipe = model.selectedRecipe
+        let next = try XCTUnwrap(model.recipes.first { $0.id != recipe.id })
+
+        XCTAssertTrue(model.beginAdjustments())
+        model.select(next)
+        model.setStrength(0.34)
+        model.setSlimFace(0.7)
+        model.setPajiAdjustment(.warmth, 0.7)
+        // Moving between the three sections must retain the original baseline.
+        XCTAssertTrue(model.beginAdjustments())
+        XCTAssertEqual(try XCTUnwrap(model.frames.snapshot()).stack, model.stack)
+        let persisted = PreferenceStore(root: root)
+        XCTAssertEqual(persisted.lastRecipeID, recipe.id)
+        XCTAssertEqual(persisted.beauty, baseline.beauty)
+
+        model.cancelAdjustments()
+        XCTAssertEqual(model.selectedRecipe, recipe)
+        XCTAssertEqual(model.stack, baseline)
+        XCTAssertEqual(try XCTUnwrap(model.frames.snapshot()).stack, baseline)
+        XCTAssertEqual(model.preferences.beauty, baseline.beauty)
+    }
+
+    @MainActor
+    func testAdjustmentDonePersistsBeautyAndRecipeWhileKeepingTheLiveCrop() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let preferences = PreferenceStore(root: root)
+        let model = CaptureModel(preferences: preferences, captureStore: try CaptureStore(root: root))
+        let next = try XCTUnwrap(model.recipes.first { $0.id != model.selectedRecipe.id })
+        XCTAssertTrue(model.beginAdjustments())
+        model.select(next)
+        model.setSmooth(0.42)
+        model.setSlimFace(0.23)
+        model.setBrighten(0.61)
+        model.setPajiAdjustment(.exposure, 0.65)
+        model.setAspect(CGSize(width: 3, height: 4))
+        let accepted = model.stack
+        XCTAssertTrue(model.finishAdjustments())
+        let reopened = CaptureModel(preferences: PreferenceStore(root: root), captureStore: try CaptureStore(root: root))
+        XCTAssertEqual(reopened.selectedRecipe, next)
+        XCTAssertEqual(reopened.stack.beauty, accepted.beauty)
+        model.cancelAdjustments()
+        XCTAssertEqual(model.stack, accepted)
+        XCTAssertEqual(model.stack.tweaks["cropAspect"], 0.75)
+        XCTAssertEqual(model.stack.tweaks["paji13.exposure"], 0.65)
+    }
+
     func testZoomChoicesUseHardwareDisplayScaleAndRealUltraWideCapability() {
         let wideOnly = CameraController.zoomOptions(displayMultiplier: 1,
             ultraWideVideoZoomFactor: nil, minimum: 1, maximum: 8)

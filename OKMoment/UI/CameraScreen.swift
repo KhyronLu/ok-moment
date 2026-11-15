@@ -11,9 +11,9 @@ struct CameraScreen: View {
     @AppStorage("okmoment.mirrorFrontPreview") private var frontPreviewMirrored = true
     @AppStorage("okmoment.frontPhotoFollowsPreview") private var frontPhotoFollowsPreview = true
     @State private var tab = 0
-    @State private var showingBeauty = false
+    @State private var adjustmentSection: CameraAdjustmentSection?
+    @State private var rollStartsAtLatest = false
     @State private var showingInspiration = false
-    @State private var adjustmentSection = 0
     @State private var focusPoint: CGPoint?
     @State private var focusGeneration = 0
     @State private var exposureStart: Float?
@@ -31,10 +31,11 @@ struct CameraScreen: View {
             if tab == 0 {
                 viewfinder
                 shutterRow
-            } else { CameraRollScreen(capture: model) }
-            bottomBar
+            } else {
+                CameraRollScreen(capture: model, initialRecord: rollStartsAtLatest ? model.records.first : nil)
+            }
         }
-        .background(.black).foregroundStyle(.white)
+        .background(CameraChrome.background).foregroundStyle(CameraChrome.ink)
         .preferredColorScheme(.dark).tint(.white)
         .task {
             camera.onFrame = { [frames = model.frames, services] buffer in
@@ -45,12 +46,16 @@ struct CameraScreen: View {
             camera.setFrontPreviewMirrored(frontPreviewMirrored)
             services.updateContext(recipe: model.selectedRecipe, stack: model.stack)
             services.setAutoAdjustEnabled(autoAdjustEnabled)
+            services.setThumbnailsEnabled(false)
             updateActivity()
             refreshDemo()
             await model.loadRecords()
         }
-        .onDisappear { camera.stop(); model.frames.clear(); services.setActive(false); UIApplication.shared.isIdleTimerDisabled = false }
-        .onChange(of: scenePhase) { _, _ in updateActivity() }
+        .onDisappear { model.cancelAdjustments(); camera.stop(); model.frames.clear(); services.setActive(false); UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { cancelAdjustments() }
+            updateActivity()
+        }
         .onChange(of: tab) { _, _ in
             updateActivity()
             if tab == 1 { Task { await model.loadRecords() } }
@@ -84,7 +89,6 @@ struct CameraScreen: View {
                 do { try await Task.sleep(for: .milliseconds(700)) } catch { break }
             }
         }
-        .sheet(isPresented: $showingBeauty) { beautySheet }
         .sheet(isPresented: $showingInspiration) {
             VStack(spacing: 16) {
                 Image(systemName: "sparkles").font(.largeTitle)
@@ -100,23 +104,25 @@ struct CameraScreen: View {
     }
 
     private var header: some View {
-        HStack {
-            Text("OK Moment").font(.system(size: 25, weight: .medium, design: .serif))
-            Spacer()
-            if tab == 0 && !model.isDemo && camera.canSwitchCamera {
-                Button { camera.switchCamera() } label: {
-                    Image(systemName: "camera.rotate")
-                        .font(.system(size: 20)).frame(width: 44, height: 44)
-                }
-                .accessibilityLabel(camera.position == .back ? "切换到前置摄像头" : "切换到后置摄像头")
-                .disabled(model.busy || camera.isSwitchingCamera || camera.isSwitchingZoom ||
-                          !camera.isRunning || (!camera.isOrientationReady && !CameraController.usesNativePreview))
+        HStack(spacing: 0) {
+            if tab == 1 {
+                Button { tab = 0 } label: {
+                    Image(systemName: "chevron.left").font(.system(size: 17, weight: .light))
+                        .frame(width: 32, height: 44, alignment: .leading)
+                }.accessibilityLabel("返回拍照")
             }
+            Text("OK Moment").font(.system(size: 27, weight: .regular, design: .serif))
+                .tracking(-0.8)
+            Spacer(minLength: 12)
             Button { showingInspiration = true } label: {
-                Image(systemName: "sparkles").font(.system(size: 20)).frame(width: 40, height: 44)
+                Image(systemName: "sparkle").font(.system(size: 17, weight: .light))
+                    .frame(width: 40, height: 44)
             }.accessibilityLabel("灵感，即将开放")
             Menu {
-                Button("本卷", systemImage: "square.grid.2x2") { tab = 1 }
+                Button("本卷", systemImage: "square.grid.2x2") { openRoll(latest: false) }
+                if tab == 0 {
+                    Button("调色", systemImage: "slider.horizontal.3") { beginAdjustments(.color) }
+                }
                 Toggle("自动调整", isOn: $autoAdjustEnabled)
                 if camera.canSwitchCamera && !model.isDemo {
                     Toggle("前摄镜像取景", isOn: $frontPreviewMirrored)
@@ -124,9 +130,12 @@ struct CameraScreen: View {
                     Toggle("前摄成片跟随取景", isOn: $frontPhotoFollowsPreview)
                         .disabled(model.busy || camera.isSwitchingCamera)
                 }
-            } label: { Image(systemName: "line.3.horizontal").font(.system(size: 21)).frame(width: 36, height: 44) }
-                .accessibilityLabel("菜单")
-        }.buttonStyle(.plain).padding(.horizontal, 20).frame(height: 56)
+            } label: {
+                Image(systemName: "line.3.horizontal").font(.system(size: 18, weight: .light))
+                    .frame(width: 34, height: 44)
+            }.accessibilityLabel("菜单")
+        }
+        .buttonStyle(.plain).padding(.horizontal, 20).frame(height: 56)
     }
 
     private var viewfinder: some View {
@@ -136,6 +145,7 @@ struct CameraScreen: View {
                 if model.isDemo, let image = model.demoImage {
                     Image(uiImage: image).resizable().scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height).clipped()
+                        .accessibilityLabel("实时相机预览")
                 } else if CameraController.usesNativePreview {
                     NativeCameraPreview(session: camera.session, isRunning: camera.isRunning && !camera.isSwitchingCamera,
                                         frontPreviewMirrored: frontPreviewMirrored)
@@ -163,11 +173,19 @@ struct CameraScreen: View {
                     }
                 }
                 VStack {
-                    if !camera.availableZoomOptions.isEmpty && !model.isDemo { zoomControls.padding(.top, 10) }
                     Spacer(minLength: 0)
-                    adjustmentPrompt
-                    filmStrip.padding(.top, 18).padding(.bottom, 10)
-                        .background(LinearGradient(colors: [.clear, .black.opacity(0.58)], startPoint: .top, endPoint: .bottom))
+                    if let section = adjustmentSection {
+                        CameraAdjustmentBar(model: model, section: Binding(get: { adjustmentSection ?? section },
+                            set: { adjustmentSection = $0 }), cancel: cancelAdjustments, finish: finishAdjustments)
+                    } else {
+                        VStack(spacing: 0) {
+                            adjustmentPrompt
+                            adjustmentCategories
+                        }
+                        .padding(.bottom, 8).padding(.top, 20)
+                        .background(LinearGradient(colors: [.clear, .black.opacity(0.35)],
+                                                   startPoint: .top, endPoint: .bottom))
+                    }
                 }
                 if let message = camera.message, !model.isDemo {
                     VStack(spacing: 14) {
@@ -184,115 +202,138 @@ struct CameraScreen: View {
         }
     }
 
-    private var filmStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(model.recipes) { recipe in
-                    let selected = recipe.id == model.selectedRecipe.id
-                    Button { model.select(recipe) } label: {
-                        VStack(spacing: 5) {
-                            Group {
-                                if let image = services.thumbnails[recipe.id] { Image(uiImage: image).resizable().scaledToFill() }
-                                else { Rectangle().fill(.white.opacity(0.12)) }
-                            }.frame(height: 64).clipped().clipShape(RoundedRectangle(cornerRadius: 8))
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? .white : .white.opacity(0.15), lineWidth: selected ? 2 : 0.5))
-                            Text(recipe.name).font(.system(size: 11, weight: selected ? .semibold : .regular)).lineLimit(1)
-                            Circle().fill(selected ? .white : .clear).frame(width: 4, height: 4)
-                        }.frame(width: max(76, min(112, (previewSize.width - 64) / 5)))
-                    }.buttonStyle(.plain).accessibilityLabel("\(recipe.name)配方")
-                        .accessibilityAddTraits(selected ? .isSelected : [])
+    private var adjustmentCategories: some View {
+        CameraGlassGroup {
+            HStack(spacing: 10) {
+                ForEach(CameraAdjustmentSection.allCases, id: \.self) { section in
+                    Button { beginAdjustments(section) } label: {
+                        Text(section.rawValue).font(.system(size: 15))
+                            .foregroundStyle(CameraChrome.ink.opacity(0.9))
+                            .frame(maxWidth: .infinity).frame(height: 40)
+                            .cameraGlass(in: Capsule())
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("打开\(section.rawValue)")
                 }
-            }.padding(.horizontal, 16)
-        }.disabled(model.busy)
+            }
+        }
+        .padding(.horizontal, 20)
+        .disabled(model.busy)
     }
 
     private var shutterRow: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 12) {
-                Button { showingBeauty = true } label: {
-                    VStack(spacing: 4) {
-                        Text("\(model.selectedRecipe.name) · 瘦脸 \(Int((model.stack.beauty.slimFace * 100).rounded()))")
-                            .font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
-                        Text("磨皮 · 提亮 · 瘦脸").font(.system(size: 9)).foregroundStyle(.white.opacity(0.55))
-                    }.padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 46)
-                        .background(.white.opacity(0.09), in: Capsule())
-                }.accessibilityLabel("拍照状态与强度")
-                Button { model.capture(using: camera, followsFrontPreview: frontPhotoFollowsPreview) } label: {
-                    ZStack {
-                        Circle().stroke(.white, lineWidth: 3).frame(width: 76, height: 76)
-                        Circle().stroke(.white.opacity(0.4), lineWidth: 1).frame(width: 64, height: 64)
-                        if model.busy { ProgressView().tint(.white) }
-                    }.frame(width: 82, height: 82)
-                        .contentShape(Circle()) // Include the empty center in the shutter's touch target.
-                }.accessibilityLabel("拍照")
-                    .disabled(model.busy || model.store == nil || model.recipes.isEmpty || (!model.isDemo && (!camera.isRunning || !camera.isOrientationReady || camera.isSwitchingCamera || camera.isSwitchingZoom || CameraController.usesNativePreview)))
-                Button { showingInspiration = true } label: {
-                    VStack(spacing: 5) {
-                        Image(systemName: "sparkles").font(.system(size: 21))
-                        Text("Inspiration").font(.system(size: 10))
-                    }.frame(maxWidth: .infinity).frame(height: 54)
-                }.accessibilityLabel("灵感，即将开放")
-            }.buttonStyle(.plain)
-            Text(camera.cameraSwitchError ?? camera.focusExposureError ?? camera.zoomError ?? model.status)
-                .font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).lineLimit(1).frame(height: 14)
-        }.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 2)
+        VStack(spacing: 0) {
+            if !model.isDemo { bottomCameraControls }
+            CameraGlassGroup {
+                ZStack {
+                    HStack {
+                        Button { openRoll(latest: true) } label: {
+                            Group {
+                                if let image = model.lastImage { Image(uiImage: image).resizable().scaledToFill() }
+                                else { Image(systemName: "photo").font(.system(size: 20, weight: .ultraLight)) }
+                            }
+                            .frame(width: 46, height: 46).clipped()
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .cameraGlass(in: RoundedRectangle(cornerRadius: 8))
+                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(CameraChrome.ink.opacity(0.3), lineWidth: 0.5))
+                            .frame(width: 64, height: 80)
+                        }.accessibilityLabel("最近照片，打开本卷")
+                        Spacer()
+                        Button { openRoll(latest: false) } label: {
+                            VStack(spacing: 7) {
+                                Image(systemName: "slider.horizontal.3").font(.system(size: 18, weight: .light))
+                                Text("修图").font(.system(size: 11))
+                            }.frame(width: 54, height: 64)
+                                .cameraGlass(in: RoundedRectangle(cornerRadius: 18))
+                                .frame(width: 64, height: 80)
+                        }.accessibilityLabel("修图，打开本卷")
+                    }
+                    Button { model.capture(using: camera, followsFrontPreview: frontPhotoFollowsPreview) } label: {
+                        ZStack {
+                            Circle().strokeBorder(CameraChrome.ink, lineWidth: 1.5)
+                            Circle().fill(CameraChrome.ink).padding(7)
+                            if model.busy { ProgressView().tint(CameraChrome.background) }
+                        }
+                        .frame(width: 74, height: 74)
+                        .cameraGlass(in: Circle())
+                        .contentShape(Circle())
+                    }
+                    .accessibilityLabel("拍照")
+                    .accessibilityIdentifier("camera.shutter")
+                    .disabled(model.busy || model.store == nil || model.recipes.isEmpty ||
+                              (!model.isDemo && (!camera.isRunning || !camera.isOrientationReady ||
+                               camera.isSwitchingCamera || camera.isSwitchingZoom || CameraController.usesNativePreview)))
+                }.frame(height: 86)
+            }
+            ZStack {
+                if let error = camera.cameraSwitchError ?? camera.focusExposureError ?? camera.zoomError {
+                    Text(error).font(.system(size: 10)).lineLimit(1)
+                } else if adjustmentSection == nil {
+                    Button { beginAdjustments(.beauty) } label: {
+                        Text("\(model.selectedRecipe.name) · 瘦脸 \(Int((model.stack.beauty.slimFace*100).rounded()))")
+                            .font(.system(size: 11)).lineLimit(1)
+                            .frame(maxWidth: .infinity, minHeight: 26)
+                    }.accessibilityLabel("拍照状态与美颜")
+                }
+            }
+            .frame(height: 26)
+            .foregroundStyle(CameraChrome.ink.opacity(0.55))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 18).padding(.top, 7).padding(.bottom, 1)
+        .background(CameraChrome.background)
+        .overlay(alignment: .top) {
+            if !model.status.isEmpty {
+                Text(model.status).font(.system(size: 9)).foregroundStyle(CameraChrome.ink.opacity(0.6))
+                    .lineLimit(1).offset(y: -13).allowsHitTesting(false)
+            }
+        }
     }
 
-    private var bottomBar: some View {
-        HStack(spacing: 0) {
-            tabButton("拍照", index: 0)
-            Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 18)
-            tabButton("修图", index: 1)
-        }.frame(height: 54).overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.1)).frame(height: 0.5) }
+    private func beginAdjustments(_ section: CameraAdjustmentSection) {
+        guard model.beginAdjustments() else { return }
+        adjustmentSection = section
     }
-    private func tabButton(_ title: String, index: Int) -> some View {
-        Button { tab = index } label: { Text(title).font(.system(size: 15, weight: tab == index ? .semibold : .regular))
-            .foregroundStyle(.white.opacity(tab == index ? 1 : 0.4)).frame(maxWidth: .infinity).frame(height: 54) }
-            .buttonStyle(.plain).accessibilityAddTraits(tab == index ? .isSelected : [])
+
+    private func cancelAdjustments() {
+        model.cancelAdjustments()
+        adjustmentSection = nil
     }
-    private var beautySheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text(model.selectedRecipe.name).font(.headline)
-                    Spacer()
-                    Button("完成") { showingBeauty = false }.font(.subheadline)
+
+    private func finishAdjustments() {
+        if model.finishAdjustments() { adjustmentSection = nil }
+    }
+
+    private func openRoll(latest: Bool) {
+        cancelAdjustments()
+        rollStartsAtLatest = latest
+        tab = 1
+    }
+
+    private var bottomCameraControls: some View {
+        CameraGlassGroup {
+            ZStack {
+                if !camera.availableZoomOptions.isEmpty { zoomControls }
+                if camera.canSwitchCamera {
+                    HStack {
+                        Spacer()
+                        Button { camera.switchCamera() } label: {
+                            Image(systemName: "camera.rotate")
+                                .font(.system(size: 17, weight: .light))
+                                .frame(width: 36, height: 32)
+                                .cameraGlass(in: Capsule())
+                        }
+                        .accessibilityLabel(camera.position == .back ? "切换到前置摄像头" : "切换到后置摄像头")
+                        .disabled(model.busy || camera.isSwitchingCamera || camera.isSwitchingZoom ||
+                                  !camera.isRunning || !camera.isOrientationReady)
+                    }
                 }
-                if model.selectedRecipe.isOriginal {
-                    Text("无滤镜，可继续手动调色").font(.caption).foregroundStyle(.secondary)
-                } else {
-                    ParameterSlider(title: "配方强度", value: Binding(get: { model.stack.recipeStrength }, set: model.setStrength))
-                }
-                Picker("调节分类", selection: $adjustmentSection) {
-                    Text("风格").tag(0)
-                    Text("13项调色").tag(1)
-                    Text("美颜").tag(2)
-                }.pickerStyle(.segmented)
-                if adjustmentSection == 0 {
-                    ParameterSlider(title: "风格色温", value: liveTweak("warmth"), range: -1...1)
-                    ParameterSlider(title: "颗粒", value: liveTweak("grain"))
-                    ParameterSlider(title: "褪色", value: liveTweak("fade"))
-                } else if adjustmentSection == 1 {
-                    ColorAdjustmentControls(stack: model.stack, onChange: model.setPajiAdjustment,
-                        onReset: model.resetPajiAdjustments)
-                } else {
-                    ParameterSlider(title:"磨皮",value:Binding(get:{ model.stack.beauty.smooth },set:model.setSmooth))
-                    ParameterSlider(title:"提亮",value:Binding(get:{ model.stack.beauty.brighten },set:model.setBrighten))
-                    ParameterSlider(title:"瘦脸",value:Binding(get:{ model.stack.beauty.slimFace },set:model.setSlimFace))
-                    Text("OK Moment 点位")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }.padding(24)
-        }.presentationDetents([.height(460), .large])
-            // Keep the live image undimmed while judging color/strength. The
-            // standard modal backdrop otherwise changes its apparent tones.
-            .presentationBackgroundInteraction(.enabled(upThrough: .large))
-            .presentationBackground(.black)
-            .preferredColorScheme(.dark).tint(.white)
+            }
+            .frame(height: 36)
+        }
     }
-    private func liveTweak(_ key: String) -> Binding<Float> {
-        Binding(get: { model.stack.tweaks[key, default: 0] }, set: { model.setTweak(key, $0) })
-    }
+
     private var zoomControls: some View {
         let main = camera.availableZoomOptions.first(where: { $0.id == camera.selectedZoomID && $0.isMainCamera })
             ?? camera.availableZoomOptions.first(where: \.isMainCamera)
@@ -304,7 +345,7 @@ struct CameraScreen: View {
                     else { camera.selectZoom(option) }
                 } label: {
                     Text(option.title).font(.system(size: 11, weight: .semibold)).padding(.horizontal, 10).frame(height: 30)
-                        .background(camera.selectedZoomID == option.id ? .white.opacity(0.32) : .black.opacity(0.4), in: Capsule())
+                        .cameraGlass(in: Capsule(), emphasized: camera.selectedZoomID == option.id)
                 }.buttonStyle(.plain)
             }
         }.disabled(model.busy || camera.isSwitchingZoom || camera.isSwitchingCamera)
