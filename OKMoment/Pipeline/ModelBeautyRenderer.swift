@@ -4,6 +4,10 @@ import Foundation
 /// Applies versioned model beauty to the same cropped image used for analysis.
 enum ModelBeautyRenderer {
     static func supports(_ beauty: BeautyParams, version: Int = 1) -> Bool {
+        if beauty.thinFace > 0 || beauty.headFrame > 0 {
+            guard version >= 8, beauty.thinFace <= 0 || PajiThinFaceRenderer.supports(),
+                  beauty.headFrame <= 0 || PajiHeadFrameRenderer.supports() else { return false }
+        }
         if version >= 3 {
             return (beauty.brighten <= 0 || flatLift != nil) &&
                 (beauty.smooth <= 0 || (version >= 4 ? frequencySmooth != nil : contourSmooth != nil)) &&
@@ -66,10 +70,11 @@ enum ModelBeautyRenderer {
         """)
     private static let meshWarp = CIWarpKernel(source: """
         kernel vec2 meshWarp(vec4 basis, vec4 region, vec4 a, vec4 b, vec4 c,
-                              vec4 d, vec4 e, vec4 f, vec4 profile, vec4 frame, float amount) {
+                              vec4 d, vec4 e, vec4 f, vec4 profile, vec4 frame, float amount, float protectNeck) {
             vec2 p=destCoord(), delta=p-basis.zw, axis=basis.xy;
             float localX=dot(delta,axis);
             float localY=dot(delta,vec2(axis.y,-axis.x));
+            if (protectNeck>0.5 && localY>=0.0) return p;
             float y=(localY-region.x)/region.y;
             if (y<=0.0 || y>=5.0) return p;
             vec4 row=a;
@@ -77,7 +82,14 @@ enum ModelBeautyRenderer {
             else if (y<2.0) row=mix(b,c,y-1.0);
             else if (y<3.0) row=mix(c,d,y-2.0);
             else if (y<4.0) row=mix(d,e,y-3.0);
-            else row=mix(e,f,y-4.0);
+            else {
+                float tail=y-4.0;
+                if (protectNeck>0.5) {
+                    float lastY=region.x+4.0*region.y;
+                    tail=clamp((localY-lastY)/max(0.001,-lastY),0.0,1.0);
+                }
+                row=mix(e,f,tail);
+            }
             float leftSpan=max(0.0,row.y-row.x);
             float rightSpan=max(0.0,row.z-row.y);
             float leftGain=min(region.w*0.045,leftSpan*0.16);
@@ -165,6 +177,8 @@ enum ModelBeautyRenderer {
         """)
 
     static func preparePreview(in context: CIContext) {
+        try? PajiThinFaceRenderer.prewarm()
+        try? PajiHeadFrameRenderer.prewarm()
         let bounds = CGRect(x: 0, y: 0, width: 32, height: 32)
         let points = [CGPoint(x: 0.14, y: 0.22), CGPoint(x: 0.23, y: 0.62),
                       CGPoint(x: 0.48, y: 0.82), CGPoint(x: 0.73, y: 0.65), CGPoint(x: 0.81, y: 0.19)]
@@ -253,11 +267,15 @@ enum ModelBeautyRenderer {
             let prediction = CIVector(x: CGFloat(channels[0])/255, y: CGFloat(channels[1])/255, z: CGFloat(channels[2])/255)
             result = kernel.apply(extent: bounds, arguments: [result, prediction, min(1, beauty.brighten)]) ?? result
         }
-        guard beauty.smooth > 0 || beauty.slimFace > 0 else { return result }
+        guard beauty.needsFaceGeometry else { return result }
         func pixel(_ p: CGPoint) -> CGPoint {
             CGPoint(x: bounds.minX + p.x*bounds.width, y: bounds.maxY - p.y*bounds.height)
         }
-        for face in analysis.faces {
+        let mainShapeIndex = analysis.faces.indices.filter { analysis.faces[$0].shape != nil }.max {
+            let a = analysis.faces[$0].contour?.bounds ?? .zero, b = analysis.faces[$1].contour?.bounds ?? .zero
+            return a.width*a.height < b.width*b.height
+        }
+        for (index, face) in analysis.faces.enumerated() {
             guard let contour = face.contour else { continue }
             let r = contour.bounds
             var gain = face.gain
@@ -326,6 +344,7 @@ enum ModelBeautyRenderer {
                         : CIVector(x: 0, y: 0, z: 0, w: 0)
                     arguments.append(safe)
                     arguments.append(min(1, beauty.slimFace)*Float(gain))
+                    arguments.append(version >= 8 ? Float(1) : Float(0))
                     let border = mesh.width*0.045+2
                     if let patch = kernel.apply(extent: roi, roiCallback: { _, rect in rect.insetBy(dx: -border, dy: -border) },
                                                 image: version >= 6 ? result : result.clampedToExtent(), arguments: arguments) {
@@ -357,6 +376,31 @@ enum ModelBeautyRenderer {
                                             image: result.clampedToExtent(),
                                             arguments: [jaw, basis, widths, limits, CIVector(x: mouth.x, y: mouth.y)]) {
                     result = patch.composited(over: result)
+                }
+            }
+            if version >= 8, index == mainShapeIndex, let shape = face.shape,
+               beauty.thinFace > 0 || beauty.headFrame > 0 {
+                let size = bounds.size
+                let points = shape.points282.map { CGPoint(x: $0.x*size.width, y: $0.y*size.height) }
+                let axis = CGVector(dx: (face.rightEye.x-face.leftEye.x)*size.width,
+                                    dy: (face.rightEye.y-face.leftEye.y)*size.height)
+                let fade = max(1, eyeSpan*0.08)
+                if beauty.thinFace > 0,
+                   let mesh = PajiThinFaceGeometry.make(points282: points,
+                       yaw: CGFloat(PajiThinFaceGeometry.yawClamp(sdkYawDegrees: shape.sdkYawDegrees)),
+                       strength: min(1, beauty.thinFace)*Float(gain), size: size) {
+                    let neck = PajiThinFaceRenderer.NeckProtection(chin: face.chin, eyeAxis: axis, fadePixels: fade)
+                    do { result = try PajiThinFaceRenderer.apply(result, mesh: mesh, neck: neck) }
+                    catch { NSLog("Thin-face rendering failed: %@", error.localizedDescription) }
+                }
+                if beauty.headFrame > 0,
+                   let mesh = PajiHeadFrameGeometry.make(points106: Array(points.prefix(106)), size: size,
+                       sdkYawDegrees: shape.sdkYawDegrees, sdkRollDegrees: shape.sdkRollDegrees,
+                       strength: min(1, beauty.headFrame)*Float(gain)) {
+                    let neck = PajiHeadFrameRenderer.NeckProtection(chin: face.chin, eyeAxis: axis, fadePixels: Float(fade))
+                    do { result = try PajiHeadFrameRenderer.apply(result, mesh: mesh,
+                        strength: min(1, beauty.headFrame)*Float(gain), neck: neck) }
+                    catch { NSLog("Head-frame rendering failed: %@", error.localizedDescription) }
                 }
             }
         }

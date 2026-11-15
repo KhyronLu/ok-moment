@@ -27,7 +27,8 @@ enum RecipeLibrary {
         }
         for recipe in recipes {
             let unit = [recipe.grain, recipe.fade, recipe.vignette, recipe.defaultStrength,
-                        recipe.beauty.smooth, recipe.beauty.slimFace, recipe.beauty.brighten]
+                        recipe.beauty.smooth, recipe.beauty.slimFace, recipe.beauty.brighten,
+                        recipe.beauty.thinFace, recipe.beauty.headFrame]
             guard !recipe.id.isEmpty, !recipe.name.isEmpty,
                   unit.allSatisfy({ $0.isFinite && (0...1).contains($0) }),
                   [recipe.contrast, recipe.warmth].allSatisfy({ $0.isFinite && (-1...1).contains($0) }) else {

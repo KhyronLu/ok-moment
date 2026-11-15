@@ -1,0 +1,13 @@
+{
+  "source_function": "a7ff666d221e4f89a91b95c31853b16b",
+  "version": "2.1.0",
+  "archive_sha256": "0d576d525e15be6f74fd90654b18590ddf47e34fa9080a5d1ff961e296e797c0",
+  "atlas_png_sha256": "3913520a7a301329902540c6c4abb6163adadab153411d25e6b4aef6a9db3f6a",
+  "runtime_file": "paji_head_frame_atlas.rgba8",
+  "runtime_sha256": "2c3c6961d939455de23779492f5366021a22841fe4b71eb205b74ff007ed28c7",
+  "format": "uint32 little endian width,height then straight RGBA8 rows in PNG top-to-bottom order",
+  "width": 500,
+  "height": 500,
+  "topology_i32le_sha256": "85d4b79b4acb109e96c18e06688da2a8e105e8c7a22f3f5f8e4a1df37cfef9c3",
+  "scope": "Original static displacement atlas and topology; original executable/model not bundled; numerical parity and device quality independently validated"
+}

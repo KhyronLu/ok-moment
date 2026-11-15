@@ -38,7 +38,7 @@ final class CaptureModel: ObservableObject {
         selectedRecipe = initial
         var initialStack = EditStack(recipeId: initial.id, recipeStrength: initial.defaultStrength,
                                      beauty: preferences.beauty ?? .zero)
-        initialStack.tweaks["beauty.modelVersion"] = 7
+        initialStack.tweaks["beauty.modelVersion"] = EditStack.currentModelBeautyVersion
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--beauty-diagnostics") {
             // Test only; never write these diagnostic values to the user's preferences.
@@ -58,7 +58,7 @@ final class CaptureModel: ObservableObject {
         let aspect = stack.tweaks["cropAspect"]
         selectedRecipe = recipe
         stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: stack.beauty)
-        stack.tweaks["beauty.modelVersion"] = 7
+        stack.tweaks["beauty.modelVersion"] = EditStack.currentModelBeautyVersion
         stack.tweaks["cropAspect"] = aspect
         if adjustmentBaseline == nil {
             preferences.lastRecipeID = recipe.id
@@ -112,7 +112,7 @@ final class CaptureModel: ObservableObject {
             selectedRecipe = recipe
             stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength,
                               beauty: preferences.beauty ?? recipe.beauty)
-            stack.tweaks["beauty.modelVersion"] = 7
+            stack.tweaks["beauty.modelVersion"] = EditStack.currentModelBeautyVersion
             stack.tweaks["cropAspect"] = aspect
         } else {
             // Opening settings must not discard the live adjustments just made.
@@ -134,6 +134,8 @@ final class CaptureModel: ObservableObject {
 
     func setSmooth(_ value: Float) { setBeauty(\.smooth,value) }
     func setBrighten(_ value: Float) { setBeauty(\.brighten,value) }
+    func setThinFace(_ value: Float) { setBeauty(\.thinFace,value) }
+    func setHeadFrame(_ value: Float) { setBeauty(\.headFrame,value) }
 
     private func setBeauty(_ key: WritableKeyPath<BeautyParams, Float>, _ value: Float) {
         guard !busy, value.isFinite else { return }
@@ -144,7 +146,7 @@ final class CaptureModel: ObservableObject {
             if let error = preferences.errorMessage { errorMessage = error; return }
         }
         stack.beauty = beauty
-        stack.tweaks["beauty.modelVersion"] = 7
+        stack.tweaks["beauty.modelVersion"] = EditStack.currentModelBeautyVersion
         updateFrames()
     }
 

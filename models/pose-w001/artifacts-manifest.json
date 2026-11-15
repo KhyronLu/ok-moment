@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "scope": "all delivery artifacts before manifest/readback receipt/model-card; paths relative to release root",
+  "files": {
+    "build-delivery-provenance.py": {
+      "sha256": "ec5e8b6a10d6537075c40c4f2beeea37c7e72e92e6230707fd1e5778e1828ab1",
+      "bytes": 9112
+    },
+    "delivery-validation.json": {
+      "sha256": "92faf30c0d95450ba134efb63290365af970c2743b6eea13bd388aed94186a3a",
+      "bytes": 1654
+    },
+    "inference-config.yaml": {
+      "sha256": "68b8f3058cbfbbaee7d66ebb747fa4a6f9f203126df9c6b34c3f11b0faaa8c6b",
+      "bytes": 1922
+    },
+    "lumaq_perception_pose_advanced_b_v2_c212h1w1__w001__ema__fp32.mlpackage/Data/com.apple.CoreML/model.mlmodel": {
+      "sha256": "fdafd724dbd4ec3d38c3e82dfc811c0d11cdf358fcfb61a3bb743cfae0b0af7b",
+      "bytes": 7342
+    },
+    "lumaq_perception_pose_advanced_b_v2_c212h1w1__w001__ema__fp32.mlpackage/Data/com.apple.CoreML/weights/weight.bin": {
+      "sha256": "8eaa119bbeed3985d6009eaa0e49cf3be5b6667dea0fff86d2e11ed961e4112f",
+      "bytes": 68504
+    },
+    "lumaq_perception_pose_advanced_b_v2_c212h1w1__w001__ema__fp32.mlpackage/Manifest.json": {
+      "sha256": "5efae2398f5cc2ac848e78ae13b121684d5510fae676a1d8fbb30262c99dfed1",
+      "bytes": 617
+    },
+    "lumaq_perception_pose_advanced_b_v2_c212h1w1__w001__ema__fp32.mlpackage.zip": {
+      "sha256": "d5ee27ecffe0e2c1e3909db20df5a05bcd4eb5e390a973c1ce665f72db82b8e3",
+      "bytes": 67628
+    },
+    "lumaq_perception_pose_advanced_b_v2_c212h1w1__w001__ema__fp32.onnx": {
+      "sha256": "ea4c091152bc9dafac4fe5169fd7714025d73cb09ddba43622d69831b19dfc23",
+      "bytes": 74113
+    },
+    "lumaq_perception_pose_advanced_b_v2_c212h1w1__w001__ema__fp32.pt": {
+      "sha256": "f812290a22e8f90e25177d8cb9941c7b108c6d794fd0d1305f6f5ae9800c9405",
+      "bytes": 73253
+    },
+    "original-coreml-export-report.json": {
+      "sha256": "63b0f5e4fae046c9da4051b03731322a1374e30d99f5218ea83dbfc8634010dc",
+      "bytes": 10557
+    },
+    "provenance.json": {
+      "sha256": "1d640376984c28e7a0596c0bc5d315259316e9ee61647e253913da27c9da939e",
+      "bytes": 3462
+    },
+    "q1-architecture.svg": {
+      "sha256": "0ca3af27135575a3c8399867205a961e9ea929cd4f5ad027d45826a996f77a60",
+      "bytes": 9082
+    },
+    "requirements-inference.txt": {
+      "sha256": "c2a10c3cdf47be78382d2e25557c565393211b4bec7b5edd00aba431f9f54217",
+      "bytes": 91
+    },
+    "resolved-config.json": {
+      "sha256": "0ec4f0321b98133a8ed2326f643be2605e8ef7881be427587de49c017f083761",
+      "bytes": 3738
+    },
+    "resolved-config.yaml": {
+      "sha256": "b10f2c39d6b91c2803664d61fdf9748215dd34660b16a8c2254f09abc810dd91",
+      "bytes": 2971
+    },
+    "smoke-input.npz": {
+      "sha256": "0081b0fcb8f51ec7d40649079dca77029a258b37c7492221dc8231deb6d91163",
+      "bytes": 1110
+    },
+    "train-statistics.json": {
+      "sha256": "46c56269ec6865e19b64753bfffa557415d8da4f409dae9e0afbaf18225ba52e",
+      "bytes": 8235
+    },
+    "training-summary.json": {
+      "sha256": "8268f50b3e588335c9304d002aeb048e9b76f1e4006812fdd68228194bc2c014",
+      "bytes": 15697
+    },
+    "verification/coreml-smoke.json": {
+      "sha256": "090d18f40b82dba5624e952163f865d9829671f3b51db2f127e5516d6d8053cb",
+      "bytes": 968
+    },
+    "verification/coreml-smoke.log": {
+      "sha256": "ead7bcc1c2292c4ea89562374f3489d5c0f51cfb511d220dfc4dbc7ddc5cc924",
+      "bytes": 902
+    },
+    "verification/coreml-smoke.npz": {
+      "sha256": "69f545d2f7a0b771207314db878331616fa8862d2b7864e5402b769bbc7ff006",
+      "bytes": 1196
+    },
+    "verification/onnx-smoke.json": {
+      "sha256": "976f4f4a21cd4e7650659b297e0d3cb161b96111cf7878331f9ba043f4d336a0",
+      "bytes": 966
+    },
+    "verification/onnx-smoke.log": {
+      "sha256": "2a2452b2b8ea02ece2603d416dafc850b8575c15bcd8ce2dbc642dcb73ba6d1c",
+      "bytes": 744
+    },
+    "verification/onnx-smoke.npz": {
+      "sha256": "27335db59eaccdc7b1c2abe0f69916fbca1b3a42c27a272765b2787077fe2723",
+      "bytes": 1196
+    },
+    "verification/pytorch-smoke.json": {
+      "sha256": "29da87ebb4abe4e39bb29aea9d6730b70aea3303da1105dfec68ef4d877606f6",
+      "bytes": 969
+    },
+    "verification/pytorch-smoke.log": {
+      "sha256": "d359c92c96a79fec8bbd7d7bd944176e77b85b4c25a21ba67b6837af4798f936",
+      "bytes": 747
+    },
+    "verification/pytorch-smoke.npz": {
+      "sha256": "83e68aae149966ee9d06663c92ebe576f253cf0b06cd7ca8d627157ed2b98145",
+      "bytes": 1196
+    },
+    "verification/unittest.log": {
+      "sha256": "c81a0df1c8d6c93de129600a94ce95adaf4c3462c621228d96e03b69731d9e62",
+      "bytes": 42151
+    },
+    "verification/validation-predictions.npz": {
+      "sha256": "e327dcf3175bef0ce6c59a75bbc239f732c7cc7fade93ebe4f8414dad16e5d51",
+      "bytes": 132326
+    }
+  }
+}

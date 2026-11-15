@@ -1,0 +1,103 @@
+{
+  "model_name": "lumaq_perception_pose_advanced_b_v2_c212h1w1",
+  "revision": "w001",
+  "training_source_git": "7f8f2d1a83a427a58fca6b298d866c7c390ac3b2",
+  "runtime_source_git": "4db697f012a25d846c77d20f16553fc6e2ffd4c9",
+  "original_checkpoint_sha256": "5736acce92fb473daf3f171f3bfdddea6d8effaa53d82468514c766022d12614",
+  "original_state_key": "ema",
+  "state_tensor_sha256": "4a45323fd5c94b99b886003c1210e749f6337c0f02be70b2f033599d8e40c0ee",
+  "same_q1_source_bytes": true,
+  "epoch_1_based": 1585,
+  "updates": 110915,
+  "seed": 43,
+  "original_config_json_sha256": "0ec4f0321b98133a8ed2326f643be2605e8ef7881be427587de49c017f083761",
+  "training_yaml_same_values_as_original": true,
+  "validation_archive_sha256": "7645fd2cb4e8ff52d93fa5f459eabcb054ef6108d0ebd73b3fec072518341a07",
+  "validation_manifest_sha256": "7415c1b62a387af93250f1acdfec84913fb44b5cf8f64a098ba31b5489b0a428",
+  "validation_fingerprint": "3d70e679767f36362d3a909ee8b324fbebbe0ade56e464c6435a42d9c782e08c",
+  "validation_prepared_input_source": "oss://ppu-train/users/lsy/beauty-model-training/datasets/pose-atlas-ppr-20261107-v1/",
+  "smoke_input_id": "ppr-1356_1-face000",
+  "smoke_input_index": 0,
+  "smoke_source_image_sha256": "05d12e53573154c9aa57dec7ca6e5ec0572dc5beae175999ceb89cadf07d32bf",
+  "source_contract": "pose-atlas-ppr-rgb16-rne-v1",
+  "original_sdk_equivalence": false,
+  "teacher": {
+    "model_id": "advanced-pose",
+    "weights_sha256": "92ac4ceddf57c8f2aee58076fddf0c826c836aa92943ba272ffe6ba84c87ce01",
+    "graph_sha256": "e810166041312b116f4eb2ece484b8a594c1b33c26bde3aa78aa671f4d6d4759",
+    "forward_sha256": "0f91013f8de55a0308aa6c25f115e18f5d13825484ec40272393a2874cd85fa5",
+    "torch": "2.10.0",
+    "precision": "float32",
+    "backend": "cpu",
+    "threads": 1
+  },
+  "budget": {
+    "candidate": "Q1",
+    "learned_parameters": 16739,
+    "normalization_buffer_elements": 204,
+    "matmul_macs_per_call": 16552,
+    "matmul_flops_per_call": 33104,
+    "batch_size": 1,
+    "matmul_flops_per_batch": 33104,
+    "teacher_learned_parameters": 16291,
+    "teacher_matmul_flops_per_call": 32256,
+    "param_ratio": 1.027499846541035,
+    "flops_ratio": 1.0262896825396826,
+    "budget_ratio_inclusive": [
+      0.8,
+      1.25
+    ],
+    "within_budget": true,
+    "linear_layers": [
+      {
+        "in_features": 102,
+        "out_features": 80,
+        "calls_per_sample": 1
+      },
+      {
+        "in_features": 80,
+        "out_features": 80,
+        "calls_per_sample": 1
+      },
+      {
+        "in_features": 80,
+        "out_features": 24,
+        "calls_per_sample": 1
+      },
+      {
+        "in_features": 24,
+        "out_features": 3,
+        "calls_per_sample": 1
+      }
+    ],
+    "elementwise_work_per_call": {
+      "coordinate_standardization": {
+        "subtract": 102,
+        "divide": 102
+      },
+      "linear_bias_add": 187,
+      "passthrough_view_elements": 110,
+      "gelu_exact_elements": 184,
+      "gelu_formula": "0.5*x*(1+erf(x/sqrt(2))); PyTorch GELU approximate=none",
+      "gelu_formula_work": {
+        "multiply": 552,
+        "add": 184,
+        "erf": 184
+      }
+    },
+    "flops_all_operators": null,
+    "scope": "1 MAC = 2 FLOPs, matrix products only; bias/activation/LN/z-score/views/concat/broadcast/memory traffic excluded, not zero-cost"
+  },
+  "onnx_operators": [
+    "Add",
+    "Constant",
+    "Div",
+    "Erf",
+    "Gather",
+    "Gemm",
+    "Mul",
+    "Reshape",
+    "Slice",
+    "Sub"
+  ]
+}

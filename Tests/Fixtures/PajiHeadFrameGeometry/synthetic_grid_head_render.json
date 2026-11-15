@@ -1,0 +1,55 @@
+{
+  "metadata": {
+    "width": 96,
+    "height": 128,
+    "quarter_wh": [
+      24,
+      32
+    ],
+    "lookup_wh": [
+      360,
+      480
+    ],
+    "native_intensity": 1.0,
+    "minimum_weight": 0.07000000029802322,
+    "faces": 1,
+    "history": "fresh",
+    "other_shape_input": "explicit native neutral packed code [127,128,127,128]",
+    "coordinate_contract": "controlled r01 original image pixels; not App camera frame",
+    "sampling": "native LINEAR/CLAMP_TO_EDGE; host float32 reference",
+    "raster": "host half-open triangles, no culling; not GPU bitwise parity",
+    "quantization": "host round-to-nearest RGBA8; native GPU tie rounding unmeasured",
+    "atlas_sha256": "3913520a7a301329902540c6c4abb6163adadab153411d25e6b4aef6a9db3f6a",
+    "app_executed": false,
+    "output_box": [
+      0,
+      0,
+      96,
+      128
+    ]
+  },
+  "lookup": {
+    "width": 96,
+    "height": 128,
+    "quarter_wh": [
+      24,
+      32
+    ],
+    "lookup_wh": [
+      360,
+      480
+    ],
+    "native_intensity": 1.0,
+    "minimum_weight": 0.07000000029802322,
+    "faces": 1,
+    "history": "fresh",
+    "other_shape_input": "explicit native neutral packed code [127,128,127,128]",
+    "coordinate_contract": "controlled r01 original image pixels; not App camera frame",
+    "sampling": "native LINEAR/CLAMP_TO_EDGE; host float32 reference",
+    "raster": "host half-open triangles, no culling; not GPU bitwise parity",
+    "quantization": "host round-to-nearest RGBA8; native GPU tie rounding unmeasured",
+    "atlas_sha256": "3913520a7a301329902540c6c4abb6163adadab153411d25e6b4aef6a9db3f6a",
+    "app_executed": false
+  },
+  "scope": "CPU raster / synthetic image only. Fresh history. GPU parity to be measured."
+}

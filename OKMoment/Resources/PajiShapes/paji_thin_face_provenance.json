@@ -1,0 +1,20 @@
+{
+  "verified": "2026-11-15",
+  "function": "paji-thin-face",
+  "version": "1.0.1",
+  "function_id": "15812e706d154adda304c65750585ab5",
+  "package_sha256": "73d24ba1e7f7ff8afc9dde0563f285b16fff012a70a8e68a804ab74178746ecc",
+  "scope": "Recovered CPU geometry and static topology; no original App or GPU pixel-equivalence claim",
+  "coordinate_contract": "282 pixel XY, top-left origin; yaw is clamp(SDK record50c degrees / 30,-1,1); native thin coefficient = strength[0,1]*0.25",
+  "sources": {
+    "face_mesh_math.py": "fd60bb8a67e4c340ba0ea52d9032401b959ea810159bb50ce546ef3714dfa090",
+    "recovered_cpu/face_landmarks_math.py": "048133d82e27a81baa7538860499202091a94f54724a81c3be02d0d9e10e939f",
+    "recovered_cpu/contour17_math.py": "11e2fedc9f7b91e8ec8dce148c487fe3bde101609107852bb25a20ce619459d5",
+    "recovered_cpu/pose_state_math.py": "6cb4a7c10aea1188d30eb12f3c170a50e1fd2ec3eab8e17816a2e5cffef490e1",
+    "automatic/advanced_points.py": "7e73feb9b727f1d783a1e003565999b417ea590a222d07d8e3cf6f5180c969a5",
+    "assets/face_mesh_triangles.json": "2e44072a6b87bf6aed0e104f6d068cb53f0a60d4499fab2177d8c5263fc2b0d6"
+  },
+  "golden": "Three synthetic cases: neutral front, partial strength left yaw with roll, full strength right yaw with scale and roll; all prepared68 and 1200 source/target Float32 vertices equal the reviewed Python implementation",
+  "neck_limitation": "Original surrounding control rings receive attenuated contour motion. This geometry does not contain a neck segmentation mask.",
+  "rendering_contract": "Vertex weights feed the original inverse weight mixture, not direct pixel alpha; parent renderer owns coordinate conversion and packed RGBA8 passes."
+}

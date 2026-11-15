@@ -9,6 +9,22 @@ struct ModelBeautyAnalysis: Sendable {
         let leftEye: CGPoint; let rightEye: CGPoint
         let contour: Contour?
         let gain: CGFloat
+        let shape: ShapeGeometry?
+
+        struct ShapeGeometry: Sendable {
+            /// Top-left normalized SDK282. Restore image pixels before Pose fitting.
+            let points282: [CGPoint]
+            let sdkYawDegrees: Float
+            let sdkRollDegrees: Float
+
+            fileprivate func moving(from old: Self, fraction: CGFloat) -> Self {
+                guard points282.count == old.points282.count else { return self }
+                return Self(points282: zip(old.points282, points282).map { a, b in
+                    CGPoint(x: a.x+(b.x-a.x)*fraction, y: a.y+(b.y-a.y)*fraction)
+                }, sdkYawDegrees: old.sdkYawDegrees+(sdkYawDegrees-old.sdkYawDegrees)*Float(fraction),
+                   sdkRollDegrees: old.sdkRollDegrees+(sdkRollDegrees-old.sdkRollDegrees)*Float(fraction))
+            }
+        }
 
         struct Contour: Sendable {
             let boundary: [CGPoint]
@@ -81,7 +97,7 @@ struct ModelBeautyAnalysis: Sendable {
         }
 
         init(left: CGPoint, right: CGPoint, chin: CGPoint, leftEye: CGPoint, rightEye: CGPoint,
-             contour: Contour? = nil, gain: CGFloat = 1) {
+             contour: Contour? = nil, gain: CGFloat = 1, shape: ShapeGeometry? = nil) {
             self.left = left
             self.right = right
             self.chin = chin
@@ -89,12 +105,13 @@ struct ModelBeautyAnalysis: Sendable {
             self.rightEye = rightEye
             self.contour = contour
             self.gain = gain
+            self.shape = shape
         }
 
         fileprivate var center: CGPoint { CGPoint(x: (left.x+right.x)/2, y: (left.y+right.y)/2) }
         fileprivate func atGain(_ value: CGFloat) -> Self {
             Self(left: left, right: right, chin: chin, leftEye: leftEye, rightEye: rightEye,
-                 contour: contour, gain: value)
+                 contour: contour, gain: value, shape: shape)
         }
 
         fileprivate func moving(from old: Face, fraction: CGFloat) -> Face {
@@ -104,7 +121,8 @@ struct ModelBeautyAnalysis: Sendable {
             let shape = old.contour.flatMap { start in contour.map { Contour(from: start, to: $0, fraction: fraction) } }
             return Face(left: mix(old.left, left), right: mix(old.right, right), chin: mix(old.chin, chin),
                         leftEye: mix(old.leftEye, leftEye), rightEye: mix(old.rightEye, rightEye),
-                        contour: shape ?? contour, gain: old.gain+(gain-old.gain)*fraction)
+                        contour: shape ?? contour, gain: old.gain+(gain-old.gain)*fraction,
+                        shape: self.shape.map { current in old.shape.map { current.moving(from: $0, fraction: fraction) } ?? current })
         }
 
         fileprivate func filteringGeometry(from old: Face, fraction: CGFloat) -> Face {
@@ -117,7 +135,7 @@ struct ModelBeautyAnalysis: Sendable {
             }
             return Face(left: moved.left, right: moved.right, chin: moved.chin,
                         leftEye: moved.leftEye, rightEye: moved.rightEye,
-                        contour: shape, gain: gain)
+                        contour: shape, gain: gain, shape: moved.shape)
         }
     }
     let faces: [Face]
@@ -267,6 +285,7 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
     private var videoAlign: FaceAlignmentModel?
     private var stillAlign: FaceAlignmentModel?
     private var touliang: TouliangModel?
+    private var pose: FacePoseModel?
     private let bundle: Bundle
     enum Failure: Error { case invalidImage }
 
@@ -277,6 +296,7 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
         if detector == nil { detector = try? FaceDetectionModel(bundle: bundle) }
         if videoAlign == nil { videoAlign = try? FaceAlignmentModel(variant: .video, bundle: bundle) }
         if touliang == nil { touliang = try? TouliangModel(bundle: bundle) }
+        if pose == nil { pose = try? FacePoseModel(bundle: bundle) }
     }
 
     func analyze(_ image: CIImage, beauty: BeautyParams, preview: Bool, version: Int = 1) throws -> ModelBeautyAnalysis {
@@ -296,7 +316,7 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
         // inputs from carrying premultiplied transparent color.
         for i in stride(from:3, to:rgba.count, by:4) { rgba[i] = 255 }
         var faces: [ModelBeautyAnalysis.Face] = []
-        if beauty.smooth > 0 || beauty.slimFace > 0 {
+        if beauty.needsFaceGeometry {
             if detector == nil { detector = try FaceDetectionModel(bundle:bundle) }
             let prepared = try FaceDetectionInput.prepare(rgba:rgba, width:width, height:height)
             let input = try MLMultiArray(shape:[1,1,640,640], dataType:.float32)
@@ -342,6 +362,14 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
                     CGPoint(x:CGFloat(p.x)/CGFloat(width),y:CGFloat(p.y)/CGFloat(height))
                 }
                 var contour: ModelBeautyAnalysis.Face.Contour?
+                var shape: ModelBeautyAnalysis.Face.ShapeGeometry?
+                if version >= 8, beauty.thinFace > 0 || beauty.headFrame > 0 {
+                    if pose == nil { pose = try FacePoseModel(bundle: bundle) }
+                    let poseInput = points.prefix(106).map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) }
+                    let prediction = try pose!.predict(points: poseInput)
+                    shape = .init(points282: points.map(normalize), sdkYawDegrees: prediction.sdkYawDegrees,
+                                  sdkRollDegrees: prediction.sdkRollDegrees)
+                }
                 if version >= 3 {
                     // The public 106-point layout runs along the jaw (0...32),
                     // then closes above the eyes using the outer brow points.
@@ -358,7 +386,7 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
                                     mouth: normalize(mouth), jawBoundary: dense)
                 }
                 faces.append(.init(left:normalize(left),right:normalize(right),chin:normalize(chin),
-                                   leftEye:normalize(le),rightEye:normalize(re),contour:contour))
+                                   leftEye:normalize(le),rightEye:normalize(re),contour:contour,shape:shape))
             }
         }
         var texture: Data?

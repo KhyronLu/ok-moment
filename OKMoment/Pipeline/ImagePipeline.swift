@@ -68,7 +68,8 @@ final class ImagePipeline: @unchecked Sendable {
             // Geometry and skin operate on image pixels before the full-frame
             // personal recipe. Cropped beauty passes downstream of that
             // processor can propagate a clamped face tile into the background.
-            let geometry = BeautyParams(smooth: stack.beauty.smooth, slimFace: stack.beauty.slimFace)
+            let geometry = BeautyParams(smooth: stack.beauty.smooth, slimFace: stack.beauty.slimFace,
+                                        thinFace: stack.beauty.thinFace, headFrame: stack.beauty.headFrame)
             original = ModelBeautyRenderer.apply(original, beauty: geometry, analysis: beautyAnalysis, version: beautyVersion)
         }
         var result = original
@@ -237,7 +238,7 @@ final class ImagePipeline: @unchecked Sendable {
     func analyzeBeauty(_ image: CIImage, recipe: CameraRecipe, stack: EditStack,
                                quality: PersonalRecipeRenderer.Quality) throws -> ModelBeautyAnalysis? {
         guard stack.modelBeautyVersion != nil,
-              stack.beauty.smooth > 0 || stack.beauty.brighten > 0 || stack.beauty.slimFace > 0 else { return nil }
+              stack.beauty.needsFaceGeometry || stack.beauty.brighten > 0 else { return nil }
         guard ModelBeautyRenderer.supports(stack.beauty,version:stack.modelBeautyVersion ?? 1) else { throw PipelineError.renderFailed }
         let version = stack.modelBeautyVersion ?? 1
         let capturedTone = version >= 7 && stack.beauty.brighten > 0 ? stack.capturedTouliangTone : nil

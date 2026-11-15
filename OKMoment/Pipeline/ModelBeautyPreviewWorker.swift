@@ -17,6 +17,7 @@ final class ModelBeautyPreviewWorker: @unchecked Sendable {
     private var busy = false
     private var needsFace = false
     private var needsTone = false
+    private var needsShape = false
     private var nextFace = 0.0
     private var nextTone = 0.0
     private var previous = ModelBeautyAnalysis(faces: [], texture: nil)
@@ -35,7 +36,7 @@ final class ModelBeautyPreviewWorker: @unchecked Sendable {
         self.key = key
         generation += 1
         previous = empty; target = empty
-        needsFace = false; needsTone = false
+        needsFace = false; needsTone = false; needsShape = false
         nextFace = 0; nextTone = 0
         misses = 0; lastFaceAt = 0
         latestFrame = nil
@@ -53,7 +54,7 @@ final class ModelBeautyPreviewWorker: @unchecked Sendable {
 
     func request(source: CIImage, retaining buffer: CVPixelBuffer,
                  frameID: UInt64, epoch: UInt64 = 0, recipe: CameraRecipe, stack: EditStack) -> ModelBeautyAnalysis? {
-        let face = stack.beauty.smooth > 0 || stack.beauty.slimFace > 0
+        let face = stack.beauty.needsFaceGeometry
         let tone = stack.beauty.brighten > 0
         let now = ProcessInfo.processInfo.systemUptime
         lock.lock()
@@ -63,13 +64,14 @@ final class ModelBeautyPreviewWorker: @unchecked Sendable {
         }
         let current = Key(aspect: stack.tweaks["cropAspect"], epoch: epoch, version: version)
         if key != current { reset(to: current) }
-        if face != needsFace || tone != needsTone {
+        let shape = version >= 8 && (stack.beauty.thinFace > 0 || stack.beauty.headFrame > 0)
+        if face != needsFace || tone != needsTone || shape != needsShape {
             generation += 1
             target = target.configured(faces: face, texture: tone)
             previous = previous.configured(faces: face, texture: tone)
-            if face && !needsFace { nextFace = 0; misses = 0 }
+            if face && (!needsFace || shape != needsShape) { nextFace = 0; misses = 0 }
             if tone && !needsTone { nextTone = 0 }
-            needsFace = face; needsTone = tone
+            needsFace = face; needsTone = tone; needsShape = shape
         }
         let result = display(at: now)
         let analyzeFace = face && now >= nextFace
@@ -84,7 +86,9 @@ final class ModelBeautyPreviewWorker: @unchecked Sendable {
         let ticket = generation
         let params = BeautyParams(smooth: analyzeFace ? stack.beauty.smooth : 0,
                                   slimFace: analyzeFace ? stack.beauty.slimFace : 0,
-                                  brighten: analyzeTone ? stack.beauty.brighten : 0)
+                                  brighten: analyzeTone ? stack.beauty.brighten : 0,
+                                  thinFace: analyzeFace ? stack.beauty.thinFace : 0,
+                                  headFrame: analyzeFace ? stack.beauty.headFrame : 0)
         lock.unlock()
         queue.async { [self] in
             let input = ImagePipeline.shared.beautySource(source, recipe: recipe, stack: stack,
@@ -117,7 +121,7 @@ final class ModelBeautyPreviewWorker: @unchecked Sendable {
                         if version >= 6, let output, !faces.isEmpty {
                             observed = output.stabilizingLiveGeometry(previous: target,
                                 interval: lastFaceAt > 0 ? now-lastFaceAt : 0.2,
-                                slimStrength: params.slimFace).faces
+                                slimStrength: max(params.slimFace, params.thinFace, params.headFrame)).faces
                         } else { observed = faces }
                     }
                     if !faces.isEmpty { lastFaceAt = now }

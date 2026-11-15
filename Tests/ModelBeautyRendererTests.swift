@@ -303,6 +303,50 @@ final class ModelBeautyRendererTests: XCTestCase {
         XCTAssertEqual(another.faces.first?.left.x, 0.6, "A new subject must not inherit the previous face's position")
     }
 
+    func testVersionEightKeepsNeckBelowRotatedChinFixedAtMaximumSlim() throws {
+        var bytes = [UInt8](repeating: 255, count: 64*64*4)
+        for y in 0..<64 { for x in 0..<64 {
+            let i = (y*64+x)*4
+            bytes[i] = UInt8(x*4); bytes[i+1] = (x/2).isMultiple(of: 2) ? 40 : 210
+            bytes[i+2] = UInt8(y*4)
+        } }
+        let image = CIImage(bitmapData: Data(bytes), bytesPerRow: 64*4, size: CGSize(width: 64, height: 64),
+                            format: .RGBA8, colorSpace: color)
+        let original = pixels(image)
+        var legacyNeckChanges = 0
+        for angle in [-0.15, 0, 0.15] {
+            let chin = CGPoint(x: 0.5, y: 0.82)
+            func rotate(_ p: CGPoint) -> CGPoint {
+                let x = p.x-chin.x, y = p.y-chin.y
+                return CGPoint(x: chin.x+x*cos(angle)-y*sin(angle), y: chin.y+x*sin(angle)+y*cos(angle))
+            }
+            let boundary = [CGPoint(x: 0.2, y: 0.2), CGPoint(x: 0.21, y: 0.48),
+                CGPoint(x: 0.27, y: 0.67), CGPoint(x: 0.4, y: 0.78), chin,
+                CGPoint(x: 0.6, y: 0.78), CGPoint(x: 0.73, y: 0.67),
+                CGPoint(x: 0.79, y: 0.48), CGPoint(x: 0.8, y: 0.2)].map(rotate)
+            let contour = try XCTUnwrap(ModelBeautyAnalysis.Face.Contour(boundary: boundary,
+                jawLeft: boundary[2], jawRight: boundary[6], mouth: rotate(CGPoint(x: 0.5, y: 0.65))))
+            let le = rotate(CGPoint(x: 0.38, y: 0.3)), re = rotate(CGPoint(x: 0.62, y: 0.3))
+            let analysis = ModelBeautyAnalysis(faces: [.init(left: boundary[1], right: boundary[7],
+                chin: chin, leftEye: le, rightEye: re, contour: contour)], texture: nil)
+            let old = pixels(ModelBeautyRenderer.apply(image, beauty: .init(slimFace: 1), analysis: analysis, version: 7))
+            let guarded = pixels(ModelBeautyRenderer.apply(image, beauty: .init(slimFace: 1), analysis: analysis, version: 8))
+            let axis = CGPoint(x: cos(angle), y: -sin(angle))
+            for y in 0..<64 { for x in 0..<64 {
+                let dx = CGFloat(x)+0.5-chin.x*64, dy = 64-(CGFloat(y)+0.5)-(1-chin.y)*64
+                let localY = dx*axis.y-dy*axis.x
+                let i = (y*64+x)*4
+                if localY > 0 {
+                    if old[i] != original[i] || old[i+1] != original[i+1] { legacyNeckChanges += 1 }
+                    XCTAssertEqual(Array(guarded[i..<i+4]), Array(original[i..<i+4]),
+                                   "The neck below the rotated chin must not be warped")
+                }
+            } }
+            XCTAssertNotEqual(guarded, original, "The lower jaw must still narrow")
+        }
+        XCTAssertGreaterThan(legacyNeckChanges, 0, "This fixture must expose the previous neck deformation")
+    }
+
     func testCapturedTouliangToneReplaysTheVisiblePreviewStrength() throws {
         let tone = Data([174, 162, 168, 255])
         let source = CIImage(color: CIColor(red: 0.36, green: 0.30, blue: 0.24))

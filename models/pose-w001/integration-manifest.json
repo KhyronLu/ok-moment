@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "verified_on": "2026-11-15",
+  "published_model": "lumaq_perception_pose_advanced_b_v2_c212h1w1",
+  "revision": "w001",
+  "publication_status": "staged",
+  "oss_root": "oss://ppu-train/users/lsy/beauty-model-training/published-models/lumaq_perception_pose_advanced_b_v2_c212h1w1/w001/",
+  "fresh_oss_zip_sha256": "d5ee27ecffe0e2c1e3909db20df5a05bcd4eb5e390a973c1ce665f72db82b8e3",
+  "coreml_package_renamed_only": true,
+  "coreml_package_content_sha256": "9623b0af22ad5b19bf04c1a73a9a6fe2526ffe0e1b8174043e9396a97455e033",
+  "files": {
+    "OKMoment/Resources/Models/OKMomentPoseV2.mlpackage/Data/com.apple.CoreML/model.mlmodel": {
+      "sha256": "fdafd724dbd4ec3d38c3e82dfc811c0d11cdf358fcfb61a3bb743cfae0b0af7b",
+      "bytes": 7342
+    },
+    "OKMoment/Resources/Models/OKMomentPoseV2.mlpackage/Data/com.apple.CoreML/weights/weight.bin": {
+      "sha256": "8eaa119bbeed3985d6009eaa0e49cf3be5b6667dea0fff86d2e11ed961e4112f",
+      "bytes": 68504
+    },
+    "OKMoment/Resources/Models/OKMomentPoseV2.mlpackage/Manifest.json": {
+      "sha256": "5efae2398f5cc2ac848e78ae13b121684d5510fae676a1d8fbb30262c99dfed1",
+      "bytes": 617
+    },
+    "models/pose-w001/README.md": {
+      "sha256": "dc7f6f7a1690ea58cf33057c1aaeb2ba5e2f914887fb9db3773e6752c2b6a0f2",
+      "bytes": 4193
+    },
+    "models/pose-w001/artifacts-manifest.json": {
+      "sha256": "ad89658a94e4481cb2343ce31af5fd48dfcd7c26147143df6685985e4747422a",
+      "bytes": 4763
+    },
+    "models/pose-w001/inference-config.yaml": {
+      "sha256": "68b8f3058cbfbbaee7d66ebb747fa4a6f9f203126df9c6b34c3f11b0faaa8c6b",
+      "bytes": 1922
+    },
+    "models/pose-w001/lumaq_perception_pose_advanced_b_v2_c212h1w1__w001__ema__fp32.onnx": {
+      "sha256": "ea4c091152bc9dafac4fe5169fd7714025d73cb09ddba43622d69831b19dfc23",
+      "bytes": 74113
+    },
+    "models/pose-w001/lumaq_perception_pose_advanced_b_v2_c212h1w1__w001__ema__fp32.pt": {
+      "sha256": "f812290a22e8f90e25177d8cb9941c7b108c6d794fd0d1305f6f5ae9800c9405",
+      "bytes": 73253
+    },
+    "models/pose-w001/mean-pose.json": {
+      "sha256": "bf17dad98e8eaef2c8674ec0490e0c43debd2b53e66bb7908a4767a76823c96d",
+      "bytes": 3207
+    },
+    "models/pose-w001/model-card.md": {
+      "sha256": "6f16fd424ef86cc0c625a287bc93e5c5d46c07ac74628351b8fd3ecd3c63ae0d",
+      "bytes": 18356
+    },
+    "models/pose-w001/provenance.json": {
+      "sha256": "1d640376984c28e7a0596c0bc5d315259316e9ee61647e253913da27c9da939e",
+      "bytes": 3462
+    }
+  },
+  "verification": {
+    "allPassthroughHeadsExact": true,
+    "cases": 21,
+    "maximumCoefficientDifference": 1.0658141036401503e-14,
+    "maximumPreparedDifference": 0,
+    "maximumRawRadiansDifference": 5.21540641784668e-08,
+    "scope": "Swift portable frontend vs published NumPy candidate; Swift CoreML vs PyTorch; no Eigen or original SDK bit parity claim",
+    "macos_swift_unit_tests": 3,
+    "ios_device_accepted": false,
+    "eigen_bit_parity_claimed": false
+  }
+}

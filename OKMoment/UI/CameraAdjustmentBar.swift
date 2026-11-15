@@ -8,6 +8,8 @@ enum CameraAdjustmentSection: String, CaseIterable {
 
 private enum CameraBeautyControl: String, CaseIterable {
     case slimFace = "瘦脸"
+    case thinFace = "削脸"
+    case headFrame = "头包脸"
     case smooth = "磨皮"
     case brighten = "透亮"
 }
@@ -142,6 +144,8 @@ struct CameraAdjustmentBar: View {
             case .beauty:
                 switch beauty {
                 case .slimFace: return model.stack.beauty.slimFace
+                case .thinFace: return model.stack.beauty.thinFace
+                case .headFrame: return model.stack.beauty.headFrame
                 case .smooth: return model.stack.beauty.smooth
                 case .brighten: return model.stack.beauty.brighten
                 }
@@ -153,6 +157,8 @@ struct CameraAdjustmentBar: View {
             case .beauty:
                 switch beauty {
                 case .slimFace: model.setSlimFace(value)
+                case .thinFace: model.setThinFace(value)
+                case .headFrame: model.setHeadFrame(value)
                 case .smooth: model.setSmooth(value)
                 case .brighten: model.setBrighten(value)
                 }
