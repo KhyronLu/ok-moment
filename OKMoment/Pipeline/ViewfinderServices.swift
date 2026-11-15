@@ -3,6 +3,7 @@ import UIKit
 import Combine
 import CoreImage
 import CoreVideo
+import Metal
 
 /// Auxiliary work never owns camera/session state and never edits the capture stack.
 @MainActor
@@ -21,7 +22,7 @@ final class ViewfinderServices: ObservableObject {
         worker = ViewfinderWorker(recipes: recipes, analysis: analysis)
         worker.onThumbnails = { [weak self] images, generation in
             Task { @MainActor [weak self] in
-                guard let self, self.worker.isCurrent(generation) else { return }
+                guard let self, self.worker.acceptsThumbnails(generation) else { return }
                 self.thumbnails = images
             }
         }
@@ -102,6 +103,8 @@ private final class ViewfinderWorker: @unchecked Sendable {
     private let recipes: [CameraRecipe]
     // Created/used only on their respective queues. No shared mutable filter instances.
     private lazy var thumbnailPipeline = ImagePipeline()
+    private lazy var thumbnailCommandQueue = thumbnailPipeline.device?.makeCommandQueue()
+    private var thumbnailTextures: [MTLTexture] = []
     private lazy var thumbnailContext: CIContext = {
         let options: [CIContextOption: Any] = [.cacheIntermediates: false, .priorityRequestLow: true,
             .workingColorSpace: thumbnailPipeline.colorSpace, .outputColorSpace: thumbnailPipeline.colorSpace]
@@ -116,6 +119,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
     private var active = false
     private var autoAdjustEnabled = true
     private var generation: UInt64 = 0
+    private var thumbnailGeneration: UInt64 = 0
     private var aspect: Float?
     private var thumbnailInFlight = false
     private var recognitionInFlight = false
@@ -137,8 +141,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         currentStack?.usesContourBeauty == true && currentStack?.beauty != .zero
     }
     private var thumbnailRate: Double {
-        let rate = budget.thumbnailFPS * (recipes.contains { PersonalRecipeRenderer.handles($0.lutName) } ? 0.4 : 1)
-        return hasLiveBeauty ? min(rate, 3) : rate
+        min(budget.thumbnailFPS, hasLiveBeauty ? 10 : 12)
     }
     private var recognitionRate: Double {
         hasLiveBeauty ? min(budget.recognitionHz, 0.75) : budget.recognitionHz
@@ -152,6 +155,10 @@ private final class ViewfinderWorker: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         return active && generation == value
     }
+    func acceptsThumbnails(_ value: UInt64) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return active && thumbnailGeneration == value
+    }
     func acceptsAnalysis(_ value: UInt64) -> Bool {
         lock.lock(); defer { lock.unlock() }
         return active && autoAdjustEnabled && recognitionRate > 0 && generation == value
@@ -160,6 +167,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         guard active != value else { return }
         active = value; generation &+= 1
+        thumbnailGeneration &+= 1
         pendingDemo = nil
         thumbnailCadence.reset(); analysisCadence.reset()
         windowStart = ProcessInfo.processInfo.systemUptime
@@ -175,14 +183,20 @@ private final class ViewfinderWorker: @unchecked Sendable {
     func updateContext(recipe: CameraRecipe, stack: EditStack) {
         lock.lock(); defer { lock.unlock() }
         guard currentRecipe != recipe || currentStack != stack else { return }
+        if currentStack?.modelBeautyVersion != stack.modelBeautyVersion ||
+            currentStack.map(thumbnailBeauty) != thumbnailBeauty(stack) {
+            thumbnailGeneration &+= 1
+            thumbnailCadence.reset()
+        }
         currentRecipe = recipe; currentStack = stack
-        generation &+= 1; analysisCadence.reset(); thumbnailCadence.reset(); pendingDemo = nil
+        generation &+= 1; pendingDemo = nil
     }
     @discardableResult func setCropAspect(_ value: Float?) -> Bool {
         lock.lock(); defer { lock.unlock() }
         let valid = value.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         guard aspect != valid else { return false }
-        aspect = valid; generation &+= 1; thumbnailCadence.reset(); analysisCadence.reset()
+        aspect = valid; generation &+= 1; thumbnailGeneration &+= 1
+        thumbnailCadence.reset(); analysisCadence.reset()
         return true
     }
     func recordPreviewFrame(id: UInt64) {
@@ -229,7 +243,8 @@ private final class ViewfinderWorker: @unchecked Sendable {
         let now = ProcessInfo.processInfo.systemUptime
         lock.lock()
         guard active, currentRecipe == recipe, currentStack == stack else { lock.unlock(); return }
-        let token = generation, crop = aspect, dimension = budget.thumbnailDimension
+        let token = generation, thumbnailToken = thumbnailGeneration, crop = aspect
+        let dimension = hasLiveBeauty ? min(96, budget.thumbnailDimension) : budget.thumbnailDimension
         var doThumbnails = false, doAnalysis = false
         if demo || thumbnailCadence.consumeIfDue(at: now, rate: thumbnailRate) {
             if thumbnailInFlight {
@@ -246,7 +261,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         if doThumbnails {
             thumbnailQueue.async { [self] in
                 autoreleasepool { renderThumbnails(source, legacySource: legacySource, stack:stack,
-                    beautyAnalysis:beautyAnalysis,crop: crop, dimension: dimension, token: token) }
+                    beautyAnalysis:beautyAnalysis,crop: crop, dimension: dimension, token: thumbnailToken) }
             }
         }
         if doAnalysis {
@@ -277,36 +292,76 @@ private final class ViewfinderWorker: @unchecked Sendable {
     private func renderThumbnails(_ source: CIImage, legacySource: CIImage, stack: EditStack,
                                   beautyAnalysis: ModelBeautyAnalysis?, crop: Float?, dimension: Int, token: UInt64) {
         let started = ProcessInfo.processInfo.systemUptime
-        var images: [String: UIImage] = [:]
-        if isCurrent(token) {
-            let native = scaled(source, crop: crop, dimension: dimension)
-            let legacy = scaled(legacySource, crop: crop, dimension: dimension)
-            for recipe in recipes {
-                guard isCurrent(token) else { break }
-                let input = (recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName)) ? native : legacy
-                let beauty = stack.usesContourBeauty ? BeautyParams(brighten: stack.beauty.brighten) : stack.beauty
-                var thumbnailStack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: beauty)
-                thumbnailStack.tweaks["beauty.modelVersion"] = stack.tweaks["beauty.modelVersion"]
-                let image = thumbnailPipeline.process(input, recipe: recipe, stack: thumbnailStack,beautyAnalysis:beautyAnalysis)
-                if let cg = thumbnailContext.createCGImage(image, from: image.extent.integral,
-                        format: .RGBA8, colorSpace: thumbnailPipeline.colorSpace) {
-                    images[recipe.id] = UIImage(cgImage: cg)
-                }
-            }
-        }
+        let images = thumbnailBatch(source, legacySource: legacySource, stack: stack,
+                                    beautyAnalysis: beautyAnalysis, crop: crop, dimension: dimension, token: token)
         lock.lock()
         thumbnailInFlight = false
-        let valid = active && generation == token
+        let valid = active && thumbnailGeneration == token
         if valid {
             metrics.thumbnailMilliseconds = (ProcessInfo.processInfo.systemUptime - started) * 1_000
-            if images.count == recipes.count { thumbnailBatches += 1 }
+            if images != nil { thumbnailBatches += 1 }
             else { metrics.auxiliaryFailures += 1 }
         }
         let nextDemo = pendingDemo
         pendingDemo = nil
         lock.unlock()
-        if valid, images.count == recipes.count { onThumbnails?(images, token) }
+        if valid, let images { onThumbnails?(images, token) }
         if let nextDemo { submitDemo(nextDemo.0, recipe: nextDemo.1, stack: nextDemo.2) }
+    }
+
+    private func thumbnailBeauty(_ stack: EditStack) -> BeautyParams {
+        stack.usesContourBeauty ? BeautyParams(brighten: stack.beauty.brighten) : stack.beauty
+    }
+
+    private func thumbnailBatch(_ source: CIImage, legacySource: CIImage, stack: EditStack,
+                                beautyAnalysis: ModelBeautyAnalysis?, crop: Float?, dimension: Int,
+                                token: UInt64) -> [String: UIImage]? {
+        guard acceptsThumbnails(token), !recipes.isEmpty else { return nil }
+        let native = scaled(source, crop: crop, dimension: dimension)
+        let legacy = scaled(legacySource, crop: crop, dimension: dimension)
+        let width = native.extent.width, height = native.extent.height
+        let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+        guard let device = thumbnailPipeline.device, let command = thumbnailCommandQueue?.makeCommandBuffer() else { return nil }
+        if thumbnailTextures.count != recipes.count || thumbnailTextures.first?.width != Int(width) ||
+            thumbnailTextures.first?.height != Int(height) {
+            let description = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm,
+                width: Int(width), height: Int(height), mipmapped: false)
+            description.storageMode = .shared
+            description.usage = [.shaderRead, .shaderWrite, .renderTarget]
+            thumbnailTextures = recipes.compactMap { _ in device.makeTexture(descriptor: description) }
+        }
+        guard thumbnailTextures.count == recipes.count else { return nil }
+        let beauty = thumbnailBeauty(stack)
+        for (index, recipe) in recipes.enumerated() {
+            let input = (recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName)) ? native : legacy
+            var edit = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: beauty)
+            edit.tweaks["beauty.modelVersion"] = stack.tweaks["beauty.modelVersion"]
+            let image = thumbnailPipeline.process(input, recipe: recipe, stack: edit, beautyAnalysis: beautyAnalysis)
+            let destination = CIRenderDestination(mtlTexture: thumbnailTextures[index], commandBuffer: command)
+            destination.colorSpace = thumbnailPipeline.colorSpace
+            destination.isFlipped = true
+            destination.alphaMode = .premultiplied
+            guard (try? thumbnailContext.startTask(toRender: image, from: bounds, to: destination, at: .zero)) != nil else { return nil }
+        }
+        command.commit()
+        command.waitUntilCompleted()
+        guard command.status == .completed else { return nil }
+        let rowBytes = Int(width)*4
+        let region = MTLRegionMake2D(0, 0, Int(width), Int(height))
+        let format = CGBitmapInfo.byteOrder32Little.union(.init(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue))
+        var result: [String: UIImage] = [:]
+        for (index, recipe) in recipes.enumerated() {
+            var data = Data(count: rowBytes*Int(height))
+            data.withUnsafeMutableBytes { bytes in
+                thumbnailTextures[index].getBytes(bytes.baseAddress!, bytesPerRow: rowBytes, from: region, mipmapLevel: 0)
+            }
+            guard let provider = CGDataProvider(data: data as CFData),
+                  let tile = CGImage(width: Int(width), height: Int(height), bitsPerComponent: 8, bitsPerPixel: 32,
+                    bytesPerRow: rowBytes, space: thumbnailPipeline.colorSpace, bitmapInfo: format,
+                    provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
+            result[recipe.id] = UIImage(cgImage: tile)
+        }
+        return result
     }
 
     private func analyze(_ source: CIImage, legacySource: CIImage,

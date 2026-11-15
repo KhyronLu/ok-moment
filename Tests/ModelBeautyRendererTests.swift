@@ -198,5 +198,68 @@ final class ModelBeautyRendererTests: XCTestCase {
         XCTAssertEqual(meshWarped[index(61, 42)], texture[index(61, 42)], "The exterior anchors the scene")
         XCTAssertTrue((36...52).flatMap { y in (34...47).map { index($0,y) } }
             .contains { Int(meshWarped[$0])-Int(texture[$0]) >= 2 }, "The visible jaw should move inward")
+
+        let profile = pixels(ModelBeautyRenderer.apply(gradient, beauty: BeautyParams(slimFace: 1),
+                                                       analysis: analysis, version: 5))
+        XCTAssertEqual(profile[index(33, 19)], texture[index(33, 19)])
+        XCTAssertEqual(profile[index(23, 41)], texture[index(23, 41)], "The profile must protect the mouth")
+        XCTAssertLessThanOrEqual(abs(Int(profile[index(17, 42)]) - Int(texture[index(17, 42)])), 1)
+        XCTAssertTrue((44...48).flatMap { y in (34...47).map { index($0,y) } }
+            .contains { Int(profile[$0])-Int(texture[$0]) >= 2 }, "The visible lower jaw should still move inward")
+    }
+
+    func testCloseFaceLeavesEntireFrameIntactWhenJawIsClipped() throws {
+        let points = [CGPoint(x: -0.14, y: 0.08), CGPoint(x: -0.02, y: 0.58),
+                      CGPoint(x: 0.38, y: 1.03), CGPoint(x: 0.89, y: 0.78), CGPoint(x: 0.95, y: 0.08)]
+        let contour = try XCTUnwrap(ModelBeautyAnalysis.Face.Contour(boundary: points,
+            jawLeft: points[1], jawRight: points[3], mouth: CGPoint(x: 0.43, y: 0.68)))
+        let face = ModelBeautyAnalysis.Face(left: points[0], right: points[4], chin: points[2],
+            leftEye: CGPoint(x: 0.17, y: 0.31), rightEye: CGPoint(x: 0.71, y: 0.32), contour: contour)
+        let analysis = ModelBeautyAnalysis(faces: [face], texture: nil)
+        var pixels: [UInt8] = []
+        for i in 0..<4096 {
+            pixels.append(UInt8((i % 64)*4))
+            pixels.append(UInt8((i / 64)*4))
+            pixels.append(i.isMultiple(of: 2) ? 200 : 57)
+            pixels.append(255)
+        }
+        let image = CIImage(bitmapData: Data(pixels), bytesPerRow: 64*4,
+            size: CGSize(width: 64, height: 64), format: .RGBA8, colorSpace: color)
+        XCTAssertEqual(self.pixels(ModelBeautyRenderer.apply(image, beauty: .init(smooth: 1, slimFace: 1),
+                                                             analysis: analysis, version: 6)), self.pixels(image))
+    }
+
+    func testLiveAnalysisBlendsLandmarkAndToneChangesAndEasesAFalseMiss() {
+        func detected(x: CGFloat, channel: UInt8) -> ModelBeautyAnalysis {
+            let face = ModelBeautyAnalysis.Face(left: CGPoint(x: x, y: 0.45), right: CGPoint(x: x+0.4, y: 0.45),
+                chin: CGPoint(x: x+0.2, y: 0.8), leftEye: CGPoint(x: x+0.1, y: 0.3), rightEye: CGPoint(x: x+0.3, y: 0.3))
+            return ModelBeautyAnalysis(faces: [face], texture: Data(repeating: channel, count: 288*384*4))
+        }
+        let old = detected(x: 0.2, channel: 128)
+        let next = detected(x: 0.3, channel: 148)
+        let half = next.transitioning(from: old, fraction: 0.5)
+        XCTAssertEqual(half.faces.first?.left.x ?? 0, 0.25, accuracy: 1e-6)
+        XCTAssertEqual(half.averageTexture?.first, 138)
+        let missed = next.withoutFaces().transitioning(from: next, fraction: 0.5)
+        XCTAssertEqual(missed.faces.first?.gain, 0.5)
+        XCTAssertTrue(next.withoutFaces().transitioning(from: next, fraction: 1).faces.isEmpty)
+    }
+
+    func testCapturedTouliangToneReplaysTheVisiblePreviewStrength() throws {
+        let tone = Data([174, 162, 168, 255])
+        let source = CIImage(color: CIColor(red: 0.36, green: 0.30, blue: 0.24))
+            .cropped(to: CGRect(x: 0, y: 0, width: 64, height: 64))
+        let recipe = CameraRecipe.neutral
+        var stack = EditStack(recipeId: recipe.id, beauty: .init(brighten: 0.8), tweaks: ["beauty.modelVersion": 7])
+        stack.capturedTouliangTone = tone
+        let decoded = try JSONDecoder().decode(EditStack.self, from: JSONEncoder().encode(stack))
+        XCTAssertEqual(decoded.capturedTouliangTone, tone)
+        let pipeline = ImagePipeline()
+        let fromPhoto = try XCTUnwrap(pipeline.analyzeBeauty(source, recipe: recipe, stack: decoded, quality: .full))
+        let fromPreview = ModelBeautyAnalysis(faces: [], texture: nil).usingCapturedTone(tone)
+        let captured = pixels(pipeline.process(source, recipe: recipe, stack: decoded, quality: .full, beautyAnalysis: fromPhoto))
+        let visible = pixels(pipeline.process(source, recipe: recipe, stack: stack, beautyAnalysis: fromPreview))
+        XCTAssertEqual(captured, visible)
+        XCTAssertGreaterThan(captured[0], pixels(source)[0])
     }
 }

@@ -68,6 +68,7 @@ final class CameraController: NSObject, ObservableObject {
     private var processedPhoto: Result<Data, Error>? // sessionQueue, delivered after capture finishes
     // These fields, configuration, and photo/zoom exclusion live on sessionQueue.
     private var photoCaptureInFlight = false
+    private var captureDimensions: CMVideoDimensions?
     private var zoomDevice: AVCaptureDevice?
     private var zoomObservations: [NSKeyValueObservation] = []
     private var requestedZoomID = "wide" // sessionQueue only; distinct labels can share a raw factor
@@ -244,11 +245,48 @@ final class CameraController: NSObject, ObservableObject {
     private func configureDevice(_ device: AVCaptureDevice) throws {
         try device.lockForConfiguration()
         defer { device.unlockForConfiguration() }
-        if device.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }) {
-            device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
-            device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
+        func supports(_ fps: Double, _ format: AVCaptureDevice.Format) -> Bool {
+            format.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= fps && $0.maxFrameRate >= fps }
         }
-        try configureZoom(device) // device remains locked by configure()
+        func photoAreas(_ format: AVCaptureDevice.Format) -> [Int] {
+            format.supportedMaxPhotoDimensions.map { Int($0.width)*Int($0.height) }
+        }
+        let original = device.activeFormat
+        let baselineArea = photoAreas(original).filter { $0 >= 8_000_000 }.min() ?? photoAreas(original).min() ?? 0
+        if !Self.usesNativePreview, !supports(60, original) {
+            let originalVideo = CMVideoFormatDescriptionGetDimensions(original.formatDescription)
+            let originalRatio = Double(originalVideo.width) / Double(originalVideo.height)
+            // Keep the photo output and its existing resolution. 16:9 video-only
+            // formats would change framing and can reduce the original photo size.
+            let eligible = device.formats.filter { format in
+                let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+                return supports(60, format) && size.width >= 1_024 && photoAreas(format).contains(baselineArea) &&
+                    abs(Double(size.width)/Double(size.height)-originalRatio) < 0.025
+            }
+            if let best = eligible.min(by: {
+                if $0.isHighPhotoQualitySupported != $1.isHighPhotoQualitySupported { return $0.isHighPhotoQualitySupported }
+                return CMVideoFormatDescriptionGetDimensions($0.formatDescription).width <
+                    CMVideoFormatDescriptionGetDimensions($1.formatDescription).width
+            }) { device.activeFormat = best }
+        }
+        if #available(iOS 18.0, *), device.isAutoVideoFrameRateEnabled { device.isAutoVideoFrameRateEnabled = false }
+        let fps: Int32 = !Self.usesNativePreview && supports(60, device.activeFormat) ? 60 : 30
+        if supports(Double(fps), device.activeFormat) {
+            device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: fps)
+            device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: fps)
+        }
+        captureDimensions = device.activeFormat.supportedMaxPhotoDimensions.first {
+            Int($0.width)*Int($0.height) == baselineArea
+        }
+        if let dimensions = captureDimensions { photoOutput.maxPhotoDimensions = dimensions }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--viewfinder-diagnostics") {
+            let size = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+            print("OK_RATE position=\(device.position.rawValue) target=\(fps) video=\(size.width)x\(size.height) photoPixels=\(photoAreas(device.activeFormat))")
+            fflush(stdout)
+        }
+        #endif
+        try configureZoom(device)
         configureFocusExposure(device)
     }
 
@@ -304,11 +342,15 @@ final class CameraController: NSObject, ObservableObject {
         do {
             guard session.canAddInput(input) else { throw CameraError.unavailable }
             session.addInput(input)
+            if session.canSetSessionPreset(.photo) { session.sessionPreset = .photo }
             try configureDevice(input.device)
         } catch {
             if session.inputs.contains(where: { $0 === input }) { session.removeInput(input) }
-            if session.canAddInput(previous) { session.addInput(previous) }
-            else { configured = false }
+            if session.canAddInput(previous) {
+                session.addInput(previous)
+                do { try configureDevice(previous.device) }
+                catch { configured = false }
+            } else { configured = false }
             throw error
         }
     }
@@ -758,16 +800,21 @@ final class CameraController: NSObject, ObservableObject {
             }
             // Freeze the system angle already applied to video. Review/export
             // decode this EXIF once; the image pipeline never rotates it again.
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = false
+            }
             connection.videoRotationAngle = angle
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
-                print("OK_ORIENTATION shutterPhotoAngle=\(connection.videoRotationAngle)")
+                print("OK_ORIENTATION shutterPhotoAngle=\(connection.videoRotationAngle) shutterMirrored=\(connection.isVideoMirrored)")
                 fflush(stdout)
             }
             #endif
             self.photoHandler = completion
             self.photoCaptureInFlight = true
             let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
+            if let dimensions = self.captureDimensions { settings.maxPhotoDimensions = dimensions }
             settings.flashMode = .off
             settings.photoQualityPrioritization = .balanced
             self.photoOutput.capturePhoto(with: settings, delegate: self)
@@ -871,6 +918,14 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         if let error { result = .failure(error) }
         else if let data = photo.fileDataRepresentation() { result = .success(data) }
         else { result = .failure(CameraError.invalidPhoto) }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--orientation-diagnostics") {
+            let exif = photo.metadata["Orientation"] ?? "unknown"
+            let size = photo.resolvedSettings.photoDimensions
+            print("OK_ORIENTATION captureOrientation=\(exif) dimensions=\(size.width)x\(size.height)")
+            fflush(stdout)
+        }
+        #endif
         sessionQueue.async { self.processedPhoto = result }
     }
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) {

@@ -8,6 +8,7 @@ struct ModelBeautyAnalysis: Sendable {
         let left: CGPoint; let right: CGPoint; let chin: CGPoint
         let leftEye: CGPoint; let rightEye: CGPoint
         let contour: Contour?
+        let gain: CGFloat
 
         struct Contour: Sendable {
             let boundary: [CGPoint]
@@ -16,9 +17,11 @@ struct ModelBeautyAnalysis: Sendable {
             let mouth: CGPoint
             let bounds: CGRect
             let mask: Data
+            let jawBoundary: [CGPoint]
             static let maskSize = 96
 
-            init?(boundary: [CGPoint], jawLeft: CGPoint, jawRight: CGPoint, mouth: CGPoint) {
+            init?(boundary: [CGPoint], jawLeft: CGPoint, jawRight: CGPoint, mouth: CGPoint,
+                  jawBoundary: [CGPoint]? = nil) {
                 guard boundary.count >= 3, let minX = boundary.map(\.x).min(),
                       let maxX = boundary.map(\.x).max(), let minY = boundary.map(\.y).min(),
                       let maxY = boundary.map(\.y).max(), maxX - minX > 0.01, maxY - minY > 0.01 else { return nil }
@@ -26,6 +29,7 @@ struct ModelBeautyAnalysis: Sendable {
                 self.jawLeft = jawLeft
                 self.jawRight = jawRight
                 self.mouth = mouth
+                self.jawBoundary = jawBoundary ?? boundary
                 bounds = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
                 let side = Self.maskSize
                 let vertices = boundary.map { CGPoint(x: ($0.x - minX) / (maxX - minX),
@@ -57,16 +61,50 @@ struct ModelBeautyAnalysis: Sendable {
                 }
                 mask = Data(bytes)
             }
+
+            fileprivate init(from old: Contour, to new: Contour, fraction: CGFloat) {
+                func mix(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
+                    CGPoint(x: a.x+(b.x-a.x)*fraction, y: a.y+(b.y-a.y)*fraction)
+                }
+                boundary = old.boundary.count == new.boundary.count
+                    ? zip(old.boundary, new.boundary).map(mix) : new.boundary
+                jawBoundary = old.jawBoundary.count == new.jawBoundary.count
+                    ? zip(old.jawBoundary, new.jawBoundary).map(mix) : new.jawBoundary
+                jawLeft = mix(old.jawLeft, new.jawLeft)
+                jawRight = mix(old.jawRight, new.jawRight)
+                mouth = mix(old.mouth, new.mouth)
+                let origin = mix(old.bounds.origin, new.bounds.origin)
+                let end = mix(CGPoint(x: old.bounds.maxX, y: old.bounds.maxY), CGPoint(x: new.bounds.maxX, y: new.bounds.maxY))
+                bounds = CGRect(origin: origin, size: CGSize(width: end.x-origin.x, height: end.y-origin.y))
+                mask = new.mask
+            }
         }
 
         init(left: CGPoint, right: CGPoint, chin: CGPoint, leftEye: CGPoint, rightEye: CGPoint,
-             contour: Contour? = nil) {
+             contour: Contour? = nil, gain: CGFloat = 1) {
             self.left = left
             self.right = right
             self.chin = chin
             self.leftEye = leftEye
             self.rightEye = rightEye
             self.contour = contour
+            self.gain = gain
+        }
+
+        fileprivate var center: CGPoint { CGPoint(x: (left.x+right.x)/2, y: (left.y+right.y)/2) }
+        fileprivate func atGain(_ value: CGFloat) -> Self {
+            Self(left: left, right: right, chin: chin, leftEye: leftEye, rightEye: rightEye,
+                 contour: contour, gain: value)
+        }
+
+        fileprivate func moving(from old: Face, fraction: CGFloat) -> Face {
+            func mix(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
+                CGPoint(x: a.x+(b.x-a.x)*fraction, y: a.y+(b.y-a.y)*fraction)
+            }
+            let shape = old.contour.flatMap { start in contour.map { Contour(from: start, to: $0, fraction: fraction) } }
+            return Face(left: mix(old.left, left), right: mix(old.right, right), chin: mix(old.chin, chin),
+                        leftEye: mix(old.leftEye, leftEye), rightEye: mix(old.rightEye, rightEye),
+                        contour: shape ?? contour, gain: old.gain+(gain-old.gain)*fraction)
         }
     }
     let faces: [Face]
@@ -78,6 +116,43 @@ struct ModelBeautyAnalysis: Sendable {
 
     func withoutFaces() -> Self {
         Self(faces: [], texture: texture, averageTexture: averageTexture)
+    }
+
+    func updating(faces: [Face]? = nil, tone: ModelBeautyAnalysis? = nil) -> Self {
+        Self(faces: faces ?? self.faces, texture: tone?.texture ?? texture, averageTexture: tone?.averageTexture ?? averageTexture)
+    }
+
+    func usingCapturedTone(_ tone: Data) -> Self {
+        Self(faces: faces, texture: nil, averageTexture: tone)
+    }
+
+    func configured(faces: Bool, texture: Bool) -> Self {
+        Self(faces: faces ? self.faces : [], texture: texture ? self.texture : nil,
+             averageTexture: texture ? averageTexture : nil)
+    }
+
+    /// Blend landmark updates on each displayed frame. A single inference is
+    /// intentionally sparse; a hard jump to its new mesh makes the jaw flicker.
+    func transitioning(from previous: Self, fraction: CGFloat) -> Self {
+        guard fraction < 1 else { return self }
+        let t = max(0, fraction)
+        var available = Array(previous.faces.indices)
+        func distance(_ a: Face, _ b: Face) -> CGFloat { hypot(a.center.x-b.center.x, a.center.y-b.center.y) }
+        var movingFaces = faces.map { face -> Face in
+            if let match = available.min(by: { distance(previous.faces[$0], face) < distance(previous.faces[$1], face) }),
+               distance(previous.faces[match], face) < 0.15 {
+                available.removeAll { $0 == match }
+                return face.moving(from: previous.faces[match], fraction: t)
+            }
+            return face.atGain(t)
+        }
+        if faces.isEmpty { movingFaces = previous.faces.map { $0.atGain($0.gain*(1-t)) } }
+        let tone: Data?
+        if let target = averageTexture {
+            let start = previous.averageTexture ?? Data([128, 128, 128, 255])
+            tone = Data(zip(start, target).map { a, b in UInt8((CGFloat(a) + (CGFloat(b)-CGFloat(a))*t).rounded()) })
+        } else { tone = nil }
+        return Self(faces: movingFaces, texture: texture, averageTexture: tone)
     }
 
     private init(faces: [Face], texture: Data?, averageTexture: Data?) {
@@ -145,6 +220,13 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
     enum Failure: Error { case invalidImage }
 
     init(bundle: Bundle = .main) { self.bundle = bundle }
+
+    func preparePreviewModels() {
+        lock.lock(); defer { lock.unlock() }
+        if detector == nil { detector = try? FaceDetectionModel(bundle: bundle) }
+        if videoAlign == nil { videoAlign = try? FaceAlignmentModel(variant: .video, bundle: bundle) }
+        if touliang == nil { touliang = try? TouliangModel(bundle: bundle) }
+    }
 
     func analyze(_ image: CIImage, beauty: BeautyParams, preview: Bool, version: Int = 1) throws -> ModelBeautyAnalysis {
         lock.lock(); defer { lock.unlock() }
@@ -217,9 +299,12 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
                           (indices + [84, 90]).allSatisfy({ valid(points[$0]) }) else { continue }
                     let mouth = FaceAlignmentModel.Point(x: (points[84].x + points[90].x) / 2,
                                                          y: (points[84].y + points[90].y) / 2)
+                    let denseIndices = Array(2...30) + [71, 68, 67, 64]
+                    let dense = version >= 5 && denseIndices.allSatisfy { valid(points[$0]) }
+                        ? denseIndices.map { normalize(points[$0]) } : nil
                     contour = .init(boundary: indices.map { normalize(points[$0]) },
                                     jawLeft: normalize(points[10]), jawRight: normalize(points[22]),
-                                    mouth: normalize(mouth))
+                                    mouth: normalize(mouth), jawBoundary: dense)
                 }
                 faces.append(.init(left:normalize(left),right:normalize(right),chin:normalize(chin),
                                    leftEye:normalize(le),rightEye:normalize(re),contour:contour))

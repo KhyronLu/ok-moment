@@ -13,11 +13,28 @@ struct EditStack: Codable, Equatable {
         case 2: return 2
         case 3: return 3
         case 4: return 4
+        case 5: return 5
+        case 6: return 6
+        case 7: return 7
         default: return nil
         }
     }
 
     var usesContourBeauty: Bool { (modelBeautyVersion ?? 0) >= 3 }
+
+    var capturedTouliangTone: Data? {
+        get {
+            let channels = ["r", "g", "b"].compactMap { tweaks["beauty.touliang.\($0)"] }
+            guard channels.count == 3, channels.allSatisfy({ $0.isFinite && (0...255).contains($0) }) else { return nil }
+            return Data(channels.map { UInt8($0.rounded()) } + [255])
+        }
+        set {
+            let channels = newValue.map(Array.init) ?? []
+            for (index, name) in ["r", "g", "b"].enumerated() {
+                tweaks["beauty.touliang.\(name)"] = channels.count == 4 ? Float(channels[index]) : nil
+            }
+        }
+    }
 
     // Future extension only: Intent → EditStack.delta. No Agent UI in V0.
 }

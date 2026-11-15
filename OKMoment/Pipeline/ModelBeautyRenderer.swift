@@ -6,8 +6,8 @@ enum ModelBeautyRenderer {
     static func supports(_ beauty: BeautyParams, version: Int = 1) -> Bool {
         if version >= 3 {
             return (beauty.brighten <= 0 || flatLift != nil) &&
-                (beauty.smooth <= 0 || (version == 4 ? frequencySmooth != nil : contourSmooth != nil)) &&
-                (beauty.slimFace <= 0 || (version == 4 ? meshWarp != nil : contourWarp != nil))
+                (beauty.smooth <= 0 || (version >= 4 ? frequencySmooth != nil : contourSmooth != nil)) &&
+                (beauty.slimFace <= 0 || (version >= 4 ? meshWarp != nil : contourWarp != nil))
         }
         return (beauty.brighten <= 0 || lift != nil) &&
         (beauty.smooth <= 0 || (version == 2 ? smoothV2 != nil : smooth != nil)) &&
@@ -66,7 +66,7 @@ enum ModelBeautyRenderer {
         """)
     private static let meshWarp = CIWarpKernel(source: """
         kernel vec2 meshWarp(vec4 basis, vec4 region, vec4 a, vec4 b, vec4 c,
-                              vec4 d, vec4 e, vec4 f, float amount) {
+                              vec4 d, vec4 e, vec4 f, vec4 profile, vec4 frame, float amount) {
             vec2 p=destCoord(), delta=p-basis.zw, axis=basis.xy;
             float localX=dot(delta,axis);
             float localY=dot(delta,vec2(axis.y,-axis.x));
@@ -86,7 +86,20 @@ enum ModelBeautyRenderer {
                        *(1.0-smoothstep(row.x,row.y+0.001,localX));
             float right=smoothstep(row.y-0.001,row.z,localX)
                         *(1.0-smoothstep(row.z,row.z+region.z,localX));
-            return p+axis*(right*rightGain-left*leftGain)*row.w*amount;
+            if (abs(profile.x)>0.001) {
+                float lower=smoothstep(profile.z-region.y*0.20,profile.z+region.y*0.75,localY);
+                float mouthDist=length(vec2(localX-profile.y,1.6*(localY-profile.z)));
+                float clearMouth=smoothstep(profile.w,profile.w*1.55,mouthDist);
+                float jaw=mix(1.0,lower*clearMouth,abs(profile.x));
+                left*=jaw*(1.0-0.88*max(0.0,-profile.x));
+                right*=jaw*(1.0-0.88*max(0.0,profile.x));
+            }
+            float border=1.0;
+            if (frame.z>frame.x) {
+                vec2 inset=min(p-frame.xy,frame.zw-p);
+                border=smoothstep(1.0,max(4.0,region.w*0.068),min(inset.x,inset.y));
+            }
+            return p+axis*(right*rightGain-left*leftGain)*row.w*amount*border;
         }
         """)
     private static let lift = CIKernel(source: """
@@ -150,6 +163,20 @@ enum ModelBeautyRenderer {
             return p+axis*(r-l)*width*0.10*amount;
         }
         """)
+
+    static func preparePreview(in context: CIContext) {
+        let bounds = CGRect(x: 0, y: 0, width: 32, height: 32)
+        let points = [CGPoint(x: 0.14, y: 0.22), CGPoint(x: 0.23, y: 0.62),
+                      CGPoint(x: 0.48, y: 0.82), CGPoint(x: 0.73, y: 0.65), CGPoint(x: 0.81, y: 0.19)]
+        let face = ModelBeautyAnalysis.Face(left: points[0], right: points[4], chin: points[2],
+            leftEye: CGPoint(x: 0.32, y: 0.32), rightEye: CGPoint(x: 0.64, y: 0.31),
+            contour: .init(boundary: points, jawLeft: points[1], jawRight: points[3], mouth: CGPoint(x: 0.51, y: 0.61)))
+        guard let image = CIFilter(name: "CICheckerboardGenerator", parameters: ["inputWidth": 4])?
+            .outputImage?.cropped(to: bounds) else { return }
+        let rendered = apply(image, beauty: BeautyParams(smooth: 1, slimFace: 1),
+                             analysis: .init(faces: [face], texture: nil), version: 6)
+        _ = context.createCGImage(rendered, from: bounds)
+    }
 
     static func apply(_ image: CIImage, beauty: BeautyParams, analysis: ModelBeautyAnalysis, version: Int = 1) -> CIImage {
         let bounds = image.extent
@@ -232,6 +259,16 @@ enum ModelBeautyRenderer {
         }
         for face in analysis.faces {
             guard let contour = face.contour else { continue }
+            let r = contour.bounds
+            var gain = face.gain
+            if version >= 6 {
+                let margin = min(r.minX, r.minY, 1-r.maxX, 1-r.maxY)
+                let inside = min(1, max(0, (margin+0.025)/0.085))
+                let size = min(1, max(0, (0.90-max(r.width, r.height))/0.16))
+                let visible = min(inside, size)
+                gain *= visible*visible*(3-2*visible)
+            }
+            guard gain > 0.001 else { continue }
             let eye1 = pixel(face.leftEye), eye2 = pixel(face.rightEye)
             let left = pixel(face.left), right = pixel(face.right), chin = pixel(face.chin)
             let mouth = pixel(contour.mouth)
@@ -241,7 +278,6 @@ enum ModelBeautyRenderer {
 
             if beauty.smooth > 0 {
                 let size = ModelBeautyAnalysis.Face.Contour.maskSize
-                let r = contour.bounds
                 let target = CGRect(x: bounds.minX + r.minX*bounds.width,
                                     y: bounds.maxY - r.maxY*bounds.height,
                                     width: r.width*bounds.width, height: r.height*bounds.height)
@@ -257,9 +293,9 @@ enum ModelBeautyRenderer {
                     let clamped = result.clampedToExtent()
                     let softened = clamped.applyingFilter("CIGaussianBlur", parameters: [
                         kCIInputRadiusKey: max(0.8, min(26, width*0.022))])
-                    let amount = min(1, beauty.smooth)
+                    let amount = min(1, beauty.smooth)*Float(gain)
                     let patch: CIImage?
-                    if version == 4 {
+                    if version >= 4 {
                         let fine = clamped.applyingFilter("CIGaussianBlur", parameters: [
                             kCIInputRadiusKey: max(0.6, min(9, width*0.006))])
                         patch = frequencySmooth?.apply(extent: roi, arguments: [
@@ -272,11 +308,11 @@ enum ModelBeautyRenderer {
                 }
             }
 
-            if beauty.slimFace > 0, version == 4 {
-                let outline = contour.boundary.map(pixel)
-                if let mesh = FaceSlimMesh.make(boundary: outline, chin: chin, eyes: (eye1, eye2)),
+            if beauty.slimFace > 0, version >= 4 {
+                let outline = (version >= 5 ? contour.jawBoundary : contour.boundary).map(pixel)
+                if let mesh = FaceSlimMesh.make(boundary: outline, chin: chin, eyes: (eye1, eye2),
+                                                mouth: version >= 5 ? mouth : nil),
                    let kernel = meshWarp {
-                    let r = contour.bounds
                     let roi = CGRect(x: bounds.minX+r.minX*bounds.width, y: bounds.maxY-r.maxY*bounds.height,
                                      width: r.width*bounds.width, height: r.height*bounds.height)
                         .insetBy(dx: -mesh.padding-2, dy: -mesh.padding-2).integral.intersection(bounds)
@@ -285,10 +321,14 @@ enum ModelBeautyRenderer {
                     let region = CIVector(x: mesh.top, y: mesh.step, z: mesh.padding, w: mesh.width)
                     var arguments: [Any] = [basis, region]
                     arguments += mesh.rows.map { CIVector(x: $0.left, y: $0.center, z: $0.right, w: $0.gain) }
-                    arguments.append(min(1, beauty.slimFace))
+                    arguments.append(CIVector(x: mesh.profile, y: mesh.mouth.x, z: mesh.mouth.y, w: width*0.10))
+                    let safe = version >= 6 ? CIVector(x: bounds.minX, y: bounds.minY, z: bounds.maxX, w: bounds.maxY)
+                        : CIVector(x: 0, y: 0, z: 0, w: 0)
+                    arguments.append(safe)
+                    arguments.append(min(1, beauty.slimFace)*Float(gain))
                     let border = mesh.width*0.045+2
                     if let patch = kernel.apply(extent: roi, roiCallback: { _, rect in rect.insetBy(dx: -border, dy: -border) },
-                                                image: result.clampedToExtent(), arguments: arguments) {
+                                                image: version >= 6 ? result : result.clampedToExtent(), arguments: arguments) {
                         result = patch.composited(over: result)
                     }
                 }

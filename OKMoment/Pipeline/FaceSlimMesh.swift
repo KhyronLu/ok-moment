@@ -18,8 +18,11 @@ struct FaceSlimMesh {
     let padding: CGFloat
     let width: CGFloat
     let rows: [Row]
+    let mouth: CGPoint
+    let profile: CGFloat
 
-    static func make(boundary: [CGPoint], chin: CGPoint, eyes: (CGPoint, CGPoint)) -> FaceSlimMesh? {
+    static func make(boundary: [CGPoint], chin: CGPoint, eyes: (CGPoint, CGPoint),
+                     mouth: CGPoint? = nil) -> FaceSlimMesh? {
         let span = hypot(eyes.1.x - eyes.0.x, eyes.1.y - eyes.0.y)
         guard span > 4, boundary.count >= 3 else { return nil }
         let axis = CGPoint(x: (eyes.1.x-eyes.0.x)/span, y: (eyes.1.y-eyes.0.y)/span)
@@ -34,23 +37,36 @@ struct FaceSlimMesh {
               x1-x0 > 8 else { return nil }
         let width = x1-x0
         let edges = zip(outline, Array(outline.dropFirst()) + [outline[0]])
+        func limits(at y: CGFloat) -> (CGFloat, CGFloat)? {
+            let intersections = edges.compactMap { a, b -> CGFloat? in
+                guard (a.y > y) != (b.y > y) else { return nil }
+                return a.x + (b.x-a.x)*(y-a.y)/(b.y-a.y)
+            }
+            guard let left = intersections.min(), let right = intersections.max(), right-left > 2 else { return nil }
+            return (left, right)
+        }
+        let lips = mouth.map(local) ?? .zero
+        var profile: CGFloat = 0
+        if mouth != nil, let (left, right) = limits(at: lips.y) {
+            // The lips project toward the far edge as the head turns. The
+            // longer span follows the visible cheek back toward the ear.
+            let asymmetry = (2*lips.x-left-right)/(right-left)
+            let weight = min(1, max(0, (abs(asymmetry)-0.16)/0.42))
+            profile = weight*weight*(3-2*weight) * (asymmetry < 0 ? -1 : 1)
+        }
         let top = -0.68 * height
         let step = height * 0.155
         let gains: [CGFloat] = [0, 0.38, 0.88, 0.94, 0.57]
         var rows: [Row] = []
         for (index, gain) in gains.enumerated() {
             let y = top + CGFloat(index)*step
-            let intersections = edges.compactMap { a, b -> CGFloat? in
-                guard (a.y > y) != (b.y > y) else { return nil }
-                return a.x + (b.x-a.x)*(y-a.y)/(b.y-a.y)
-            }
-            guard let left = intersections.min(), let right = intersections.max(), right-left > 2 else { return nil }
+            guard let (left, right) = limits(at: y) else { return nil }
             let center = min(right, max(left, eye.x * min(1, -y/height)))
             rows.append(Row(left: left, center: center, right: right, gain: gain))
         }
         guard let last = rows.last else { return nil }
         rows.append(Row(left: last.left, center: last.center, right: last.right, gain: 0))
         return FaceSlimMesh(axis: axis, chin: chin, top: top, step: step, padding: width*0.18,
-                            width: width, rows: rows)
+                            width: width, rows: rows, mouth: lips, profile: profile)
     }
 }

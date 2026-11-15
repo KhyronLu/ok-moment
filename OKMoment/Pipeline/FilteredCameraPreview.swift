@@ -19,7 +19,7 @@ struct FilteredCameraPreview: UIViewRepresentable {
         view.delegate = context.coordinator
         view.framebufferOnly = false
         view.colorPixelFormat = .bgra8Unorm
-        view.preferredFramesPerSecond = 30
+        view.preferredFramesPerSecond = 60
         view.enableSetNeedsDisplay = false
         view.isPaused = !isActive
         view.autoResizeDrawable = false
@@ -133,11 +133,20 @@ struct FilteredCameraPreview: UIViewRepresentable {
     }
 
     final class Renderer: NSObject, MTKViewDelegate {
+        private static let prepareBeauty: Void = {
+            DispatchQueue.global(qos: .utility).async {
+                autoreleasepool {
+                    ModelBeautyRenderer.preparePreview(in: ImagePipeline.shared.context)
+                    ModelBeautyAnalyzer.live.preparePreviewModels()
+                }
+            }
+        }()
         private let frames: FrameStore
         private let pipeline = ImagePipeline.shared
         private let commandQueue: MTLCommandQueue?
         private let inFlight = DispatchSemaphore(value: 2)
         private let beautyWorker = ModelBeautyPreviewWorker()
+        private var encodedFrameID: UInt64?
         private let onPreviewFrame: (UInt64) -> Void
         #if DEBUG
         let compareCGPreview = ProcessInfo.processInfo.arguments.contains("--compare-cg-preview")
@@ -157,13 +166,13 @@ struct FilteredCameraPreview: UIViewRepresentable {
 
         func draw(in view: MTKView) {
             guard view.bounds.width > 0, view.bounds.height > 0,
-                  let frame = frames.snapshot(),
+                  let frame = frames.snapshot(), frame.frameID != encodedFrameID,
                   inFlight.wait(timeout: .now()) == .success else { return }
             // Bound texture work even on high-density iPhones.
             let screenScale = view.window?.screen.scale ?? 2
             let liveBeauty = frame.stack.usesContourBeauty && frame.stack.beauty != .zero
-            let pixelBudget: CGFloat = liveBeauty ? 1080 : 1440
-            let scale = min(screenScale, pixelBudget / max(view.bounds.width, view.bounds.height))
+            let pixelBudget: CGFloat = liveBeauty ? 960 : 1080
+            let scale = min(screenScale, 1080 / max(view.bounds.width, view.bounds.height))
             let size = CGSize(width: max(1, floor(view.bounds.width * scale)),
                               height: max(1, floor(view.bounds.height * scale)))
             if view.drawableSize != size { view.drawableSize = size }
@@ -207,6 +216,7 @@ struct FilteredCameraPreview: UIViewRepresentable {
             #endif
             do {
                 try pipeline.renderPreview(filtered, to: drawable.texture, commandBuffer: commandBuffer)
+                encodedFrameID = frame.frameID
             } catch {
                 // A failed encode must release its slot; the next camera frame can retry.
                 inFlight.signal()
@@ -217,7 +227,10 @@ struct FilteredCameraPreview: UIViewRepresentable {
             let onPreviewFrame = onPreviewFrame
             commandBuffer.addCompletedHandler { command in
                 withExtendedLifetime(frame.pixelBuffer) { _ = semaphore.signal() }
-                if command.status == .completed { onPreviewFrame(frame.frameID) }
+                if command.status == .completed {
+                    onPreviewFrame(frame.frameID)
+                    _ = Renderer.prepareBeauty
+                }
             }
             commandBuffer.present(drawable)
             commandBuffer.commit()

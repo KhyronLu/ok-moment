@@ -37,7 +37,7 @@ final class CaptureModel: ObservableObject {
         selectedRecipe = initial
         var initialStack = EditStack(recipeId: initial.id, recipeStrength: initial.defaultStrength,
                                      beauty: preferences.beauty ?? .zero)
-        initialStack.tweaks["beauty.modelVersion"] = 4
+        initialStack.tweaks["beauty.modelVersion"] = 7
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--beauty-diagnostics") {
             // Test only; never write these diagnostic values to the user's preferences.
@@ -57,7 +57,7 @@ final class CaptureModel: ObservableObject {
         let aspect = stack.tweaks["cropAspect"]
         selectedRecipe = recipe
         stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: stack.beauty)
-        stack.tweaks["beauty.modelVersion"] = 4
+        stack.tweaks["beauty.modelVersion"] = 7
         stack.tweaks["cropAspect"] = aspect
         preferences.lastRecipeID = recipe.id
         if let error = preferences.errorMessage { errorMessage = error }
@@ -73,7 +73,7 @@ final class CaptureModel: ObservableObject {
             selectedRecipe = recipe
             stack = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength,
                               beauty: preferences.beauty ?? recipe.beauty)
-            stack.tweaks["beauty.modelVersion"] = 4
+            stack.tweaks["beauty.modelVersion"] = 7
             stack.tweaks["cropAspect"] = aspect
         } else {
             // Opening settings must not discard the live adjustments just made.
@@ -103,7 +103,7 @@ final class CaptureModel: ObservableObject {
         preferences.beauty = beauty
         if let error = preferences.errorMessage { errorMessage = error; return }
         stack.beauty = beauty
-        stack.tweaks["beauty.modelVersion"] = 4
+        stack.tweaks["beauty.modelVersion"] = 7
         updateFrames()
     }
 
@@ -226,7 +226,13 @@ final class CaptureModel: ObservableObject {
         busy = true
         status = "正在保存原图与参数…"
         let capturedRecipe = selectedRecipe
-        let capturedStack = stack
+        var snapshot = stack
+        if snapshot.beauty.brighten > 0, let frame = frames.snapshot(), frame.stack == stack,
+           let tone = frame.beautyAnalysis?.averageTexture,
+           tone.prefix(3).contains(where: { abs(Int($0)-128) > 1 }) {
+            snapshot.capturedTouliangTone = tone
+        }
+        let capturedStack = snapshot
         let receive: (Result<Data, Error>) -> Void = { [weak self] result in
             Task { @MainActor in
                 guard let self else { return }

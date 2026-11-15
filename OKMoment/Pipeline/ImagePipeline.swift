@@ -240,8 +240,13 @@ final class ImagePipeline: @unchecked Sendable {
               stack.beauty.smooth > 0 || stack.beauty.brighten > 0 || stack.beauty.slimFace > 0 else { return nil }
         guard ModelBeautyRenderer.supports(stack.beauty,version:stack.modelBeautyVersion ?? 1) else { throw PipelineError.renderFailed }
         let version = stack.modelBeautyVersion ?? 1
+        let capturedTone = version >= 7 && stack.beauty.brighten > 0 ? stack.capturedTouliangTone : nil
+        var beauty = stack.beauty
+        if capturedTone != nil { beauty.brighten = 0 }
         let input = beautySource(image,recipe:recipe,stack:stack,quality:stack.usesContourBeauty ? .full : quality)
-        return try ModelBeautyAnalyzer.shared.analyze(input,beauty:stack.beauty,preview:false,version:version)
+        let result = beauty == .zero ? ModelBeautyAnalysis(faces: [], texture: nil)
+            : try ModelBeautyAnalyzer.shared.analyze(input, beauty: beauty, preview: false, version: version)
+        return capturedTone.map { result.usingCapturedTone($0) } ?? result
     }
 
     private func validatePersonalRecipe(_ image: CIImage, recipe: CameraRecipe, stack: EditStack,
