@@ -1,6 +1,6 @@
 ---
 title: V9 颈部过渡、取景控件及原版前端核对
-updated: 2026-11-15T10:09:37-08:00
+updated: 2026-11-15T10:13:16-08:00
 status: installed-awaiting-device-feedback
 ---
 
@@ -21,3 +21,7 @@ REA核对原1.3.1(45)新地址证明Template→稳定ROI→Align→全点拟合�
 最终结果：核心123、模拟器相关67、真机渲染／主链20、真机Template网络4、UI真实触摸2全过。Template独立模型已入主target，未接live。最终数值与日志以 `docs/validation/2026-11-15-beauty-v9.md` 为准。V9已在指定18 Pro覆盖安装、无诊断参数启动；模型专项结束后已装回正常App，严格签名验证通过、无诊断参数启动。已请求用户复验参数栏按钮、转头与前摄空位，尚未收到结果。没有据自动化或静态分析关闭真实抖动，也不称全负载60fps通过。
 
 继续保留开发分支，不提前合main。用户预存project-progress双机开发5行保持工作区，不混入本轮提交。
+
+# 交付同步
+
+功能、模型基础和静态报告提交 `def730fdce6d52bbdfb887b5a3c9368ea38cd583` 已推送开发分支，用 `git ls-remote` 核对完整SHA一致。模型专项结束后正常App已严格签名、覆盖安装并无参数启动，未共享屏幕。关键结果已写入并读回 Basic Memory `projects/ok-moment/ok-moment-v9-颈部过渡与原版人脸前端-2026-11-15`。主分支未动；V9真人观感仍待用户回复。
