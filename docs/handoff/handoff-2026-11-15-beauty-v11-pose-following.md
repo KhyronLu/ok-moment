@@ -1,6 +1,6 @@
 ---
 title: V11 自然下颌与抬低头跟随修正
-updated: 2026-11-15T11:39:03-08:00
+updated: 2026-11-15T11:40:42-08:00
 status: automated-passed-installed-device-locked
 ---
 
@@ -36,3 +36,7 @@ V11：152核心、96模拟器相关通过；新增自然下颌3项覆盖81组合
 分支codex/face-model-assets-20261114，远端KhyronLu/ok-moment。源代码新增FaceShapeSafety、ModelBeautyPreviewTimeline，生成工程当前60 app源／32 unit文件；UI回归源在UITests，隔离临时target运行。无个人Team、诊断启动参数、IPA、Linux helper或私人人像入仓。用户原有project-progress双机开发5行保留工作区，不混入提交。
 
 详细证据：docs/validation/2026-11-15-beauty-v10.md、docs/validation/2026-11-15-beauty-v11.md，DEC-044/045、BUG-018/019/020与ios-viewfinder-services经验。真实原图在/tmp/okmoment-v10-photo-series/；设备预检与安装启动日志在/tmp/okmoment-v11-*；临时文件不是工程依赖。模型和原版前端调查仍见V9交接，已冻结的静态目标未重启。
+
+# 交付同步
+
+功能及完整回归提交`f7c8a4d41a369f73fd7234579b255059f6cb53fb`已推送开发分支，`git ls-remote`核对一致；远端main仍`9d29152ce030ff7bc6b5dd9f5288f384b3b19a22`。最终正常包已覆盖安装，启动仍Locked拒绝，未残留等待中的真机测试。Basic Memory已写入并读回`projects/ok-moment/ok-moment-v11-自然下颌与抬低头跟随-2026-11-15`，只存必要结论、版本及验证边界。用户预存进度5行仍留工作区。
