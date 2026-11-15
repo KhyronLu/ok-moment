@@ -25,3 +25,7 @@ status: installed-awaiting-visual-feedback
 收到反馈后优先根据同一姿态原图和当前参数复现，检查颈部、侧脸收缩位置、闪烁／抖动和近脸。真实设备需分别记录满负载、主取景与小窗成功更新，不能拿重画次数或无脸窗口称 60 fps 通过。此前约定真实美颜未验收前保留 `codex/face-model-assets-20261114`，本轮也不提前合入 main。
 
 用户预存的 `docs/.ai/project-progress.md`「双机开发：新工作目录克隆并验证」5 行改动不属于本轮，继续保留工作区，不随本轮提交。
+
+# 交付同步
+
+功能、模型及测试提交 `8f661d48042d326ab697b742437df9b507949ef8` 已推送到私有远端 `codex/face-model-assets-20261114`，用 `git ls-remote` 核对远端完整 SHA 一致。main 未更改。关键决策和验证已同步 Basic Memory：`projects/ok-moment/ok-moment-v8-削脸头包脸与颈部保护-2026-11-15`，读回确认。真机视觉反馈仍未收到，不把此次上传描述为真人质量验收。
