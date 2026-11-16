@@ -1,7 +1,7 @@
 ---
 title: V11 自然下颌与抬低头跟随修正
-updated: 2026-11-15T11:40:42-08:00
-status: automated-passed-installed-device-locked
+updated: 2026-11-15T16:30:00-08:00
+status: user-paused-visual-issue-open
 ---
 
 # 用户反馈与当前处理
@@ -40,3 +40,16 @@ V11：152核心、96模拟器相关通过；新增自然下颌3项覆盖81组合
 # 交付同步
 
 功能及完整回归提交`f7c8a4d41a369f73fd7234579b255059f6cb53fb`已推送开发分支，`git ls-remote`核对一致；远端main仍`9d29152ce030ff7bc6b5dd9f5288f384b3b19a22`。最终正常包已覆盖安装，启动仍Locked拒绝，未残留等待中的真机测试。Basic Memory已写入并读回`projects/ok-moment/ok-moment-v11-自然下颌与抬低头跟随-2026-11-15`，只存必要结论、版本及验证边界。用户预存进度5行仍留工作区。
+
+# 解锁后的追加与用户暂停（2026-11-15）
+
+用户确认已解锁，已继续完成：
+
+- 只读三张授权原图的36次成本观测：9个热样本／路，Video-face中位10.614ms，Advanced-face11.082ms，Advanced-joint34.654ms。小样本且不含相机／UI／渲染，不作60fps推断。
+- 根据成本相近，将V11取景对齐也改为Advanced，与成片统一并后台预热；旧1–10取景保留Video。另1项临时真机测试在3图、独立live/shared实例、同输入上证实282点及姿态最大差0。临时测试依赖私图，未入默认CI。
+- 当前代码核心152、真机美颜相关99、模型路由变更后的模拟器runtime/alignment定向4全过；变更前的其他几何／时间完整矩阵96见上文。独立normal derived签名build和strict codesign通过，覆盖安装／无参数启动成功。
+- 取景短窗66个，不同成功渲染采集帧均值53.529fps、min31.7/max60.4，去首3窗均值53.749；含前后摄切镜／手动调节，参数未逐帧采样，未稳定60。530次face pass有477次至少1脸，无检测真值，不能按比例判错误。临时console结束后再次无参数正常启动，未屏幕共享、未留待跑测试。
+
+**用户最新反馈：已新拍照片，脸仍有问题，晚点再调试。** 按此停止后续调试，不再读取／分析本次新片。用户视觉效果未验收，异常未定位；不得因99专项、模型零点差或自动化通过称脸型问题关闭。后续优先从这批最新原图／capturedStack、分项强度和预览／成片同源对照查起，再做真实动作和帧率；不要无请求重新占用手机或开始追踪。保持开发分支，main未合入。
+
+补测证据见V11 validation顶部追加与/tmp/okmoment-v11-{device-tests,device-model-cost-unlocked,device-alignment-consistency,core-alignment,alignment-simulator,normal-device,live-fps,post-fps-launch}-20261115相关日志。临时文件不是工程依赖，私图、点位、原始参数和日志不入仓。

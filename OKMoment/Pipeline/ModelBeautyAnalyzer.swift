@@ -397,6 +397,7 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         if detector == nil { detector = try? FaceDetectionModel(bundle: bundle) }
         if videoAlign == nil { videoAlign = try? FaceAlignmentModel(variant: .video, bundle: bundle) }
+        if stillAlign == nil { stillAlign = try? FaceAlignmentModel(variant: .advanced, bundle: bundle) }
         if touliang == nil { touliang = try? TouliangModel(bundle: bundle) }
         if pose == nil { pose = try? FacePoseModel(bundle: bundle) }
     }
@@ -425,9 +426,13 @@ final class ModelBeautyAnalyzer: @unchecked Sendable {
             let inputPtr = input.dataPointer.assumingMemoryBound(to:Float.self)
             for i in prepared.pixels.indices { inputPtr[i] = prepared.pixels[i] }
             let boxes = try detector!.predict(prepared:input, geometry:prepared.geometry)
-            if preview, videoAlign == nil { videoAlign = try FaceAlignmentModel(variant:.video,bundle:bundle) }
-            if !preview, stillAlign == nil { stillAlign = try FaceAlignmentModel(variant:.advanced,bundle:bundle) }
-            let alignment = preview ? videoAlign! : stillAlign!
+            // V11 uses the same alignment network in the viewfinder and still
+            // pipeline. Measured on the target phone, warm analysis cost was
+            // comparable; retaining the student here changed the jaw scale.
+            let useVideoAlignment = preview && version < 11
+            if useVideoAlignment, videoAlign == nil { videoAlign = try FaceAlignmentModel(variant:.video,bundle:bundle) }
+            if !useVideoAlignment, stillAlign == nil { stillAlign = try FaceAlignmentModel(variant:.advanced,bundle:bundle) }
+            let alignment = useVideoAlignment ? videoAlign! : stillAlign!
             var gray = [UInt8](repeating:0, count:width * height)
             for i in gray.indices {
                 let j = i*4
