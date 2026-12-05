@@ -1,11 +1,11 @@
 # 在另一台 Mac 继续开发
 
-2026-11-14。仓库：[KhyronLu/ok-moment](https://github.com/KhyronLu/ok-moment)，保持私有。最新版同步后，默认`main`和`codex/environment-adjustments-20261110`都包含个人三配方与环境十三项建议。
+2026-12-05 更新。仓库：[KhyronLu/ok-moment](https://github.com/KhyronLu/ok-moment)，已按用户要求公开，克隆无需登录。默认 `main` 保留此前的验收边界，最新 V11 美颜开发代码在 `codex/face-model-assets-20261114`，真人效果尚未验收，暂未合入 `main`。
 
 ## 首次配置
 
 1. 安装兼容目标手机系统的完整 Xcode；当前工程已验证的版本为27.2(27B52)。打开一次完成系统提示的组件安装。
-2. 安装[官方 GitHub CLI](https://cli.github.com/)，或使用已登录正确账号的 GitHub Desktop。CLI 路径如下：
+2. 若需要推送，安装[官方 GitHub CLI](https://cli.github.com/)，或使用已登录正确账号的 GitHub Desktop。只克隆公开仓库可跳过登录。CLI 登录步骤如下：
 
 ```sh
 gh auth login --hostname github.com --git-protocol https --web
@@ -21,8 +21,10 @@ cd ok-moment
 open OKMoment.xcodeproj
 ```
 
+继续最新美颜开发时，在仓库目录执行 `git switch codex/face-model-assets-20261114`。该分支的 [V11交接](https://github.com/KhyronLu/ok-moment/blob/codex/face-model-assets-20261114/docs/handoff/handoff-2026-11-15-beauty-v11-pose-following.md)保留了已完成验证与真人效果待验收的范围。
+
 3. Xcode Settings中登录开发用Apple账号，App target选择同一Team、开启自动签名，保持`com.khyronlu.okmoment` Bundle ID。新Mac独立管理签名，不把私钥或凭据加入Git。需要真机时连接手机并按手机提示信任新电脑。
-4. 新电脑上的Codex先读`AGENTS.md`、`docs/.ai/`三件套与`docs/handoff/`最新交接；当前功能与方向约束见11月10日个人配方交接，远端状态见11月14日交接。Basic Memory使用项目`ok-moment`，其存储或连接需另外配置，源码克隆不会自动迁移笔记和聊天。
+4. 新电脑上的Codex先读`AGENTS.md`、`docs/.ai/`三件套与`docs/handoff/`最新交接；公开仓库状态见12月5日交接，美颜功能与验收边界见开发分支的11月15日V11交接。Basic Memory的存储或连接需另外配置，源码克隆不会自动迁移笔记和聊天。
 
 仓库已包含工程、滤镜和测试资源，通常不必重新生成。若新增源码/资源需运行`python3 scripts/generate_project.py`，生成后重新检查本机Team及启动参数。无相机可加`--demo`运行固定样片；模拟器不能验证手机帧率或方向。
 

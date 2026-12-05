@@ -2,7 +2,7 @@
 title: Project Progress
 type: project-progress
 project: OK Moment
-updated: 2026-11-14
+updated: 2026-12-05
 description: >
   项目开发进度实时记录：阶段、分支、代码状态、最近进展。每次会话更新。
   AI 在本文件新增进展或修改当前状态后，必须同步更新 frontmatter 的 updated 字段为当日日期（YYYY-MM-DD）。
@@ -16,6 +16,8 @@ description: >
 ---
 
 ## 当前状态
+
+- **2026-12-05 最新内容同步与仓库公开**：用户明确要求推送最新内容并公开仓库。已用 `KhyronLu` 核实管理员权限，fetch 后开发分支与远端均为 `51b5443`，执行 push 返回 up-to-date；随后 GitHub API及未登录的API请求均确认 `private=false`、`visibility=public`。V11 真人效果仍未验收，开发分支保持 `codex/face-model-assets-20261114`，不合入 `main`；默认分支文档补充最新开发分支入口。Gitleaks 8.30.1 官方发行包 SHA256 核验后扫描全部本地分支的51个提交，未发现密钥泄露；未发现凭据、签名文件、IPA或原始日志入仓。补交原有双机克隆记录并更新公开说明，本轮不改App源码、不重跑App测试、不恢复手机调试。最终文档提交SHA以收尾远端复核为准。
 
 - **当前分支**：codex/environment-adjustments-20261110
 - **阶段**：环境自动建议、三套完整个人配方已接入并安装18 Pro与Duo；68核心/97模拟器通过。用户确认新配方可见、强度面板去遮罩后不变灰；长时性能与发热仍未完整通过。

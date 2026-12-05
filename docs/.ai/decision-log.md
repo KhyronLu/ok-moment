@@ -2,7 +2,7 @@
 title: Decision Log
 type: decision-log
 project: OK Moment
-updated: 2026-11-14
+updated: 2026-12-05
 priority: higher-than-prd
 description: >
   开发过程决策日志，优先级高于 PRD；冲突时以本文件最新条目为准并回写 PRD/ADR。
@@ -15,6 +15,13 @@ description: >
 > **优先级高于 PRD**：冲突时以本文件最新决策为准，并回写 PRD/ADR。
 > 格式：`## DEC-NNN: 标题`，新条目置顶，NNN 三位递增。
 > 字段：`- **日期**：` / `- **背景**：` / `- **决策**：` / `- **验证**：`
+
+## DEC-047: 公开仓库并保留V11开发分支的验收边界
+
+- **日期**：2026-12-05
+- **用户授权**：推送 `KhyronLu/ok-moment` 最新内容，然后设置为公开仓库；该指令替代此前保持私有的可见性约定。
+- **决策**：先推送当前最新开发分支，再使用 GitHub CLI 切换为 public。V11美颜真人效果未验收，继续保留开发分支；`main` 仅更新公开说明与最新代码入口，不提前合入美颜实现，不改默认分支或重写历史。
+- **验证**：API确认 `KhyronLu` 管理员权限及切换后的 `private=false`、`visibility=public`，匿名API请求也成功。Gitleaks 8.30.1 全分支51提交扫描无发现；最新App代码 `51b5443` 已在远端。文档收尾后再核对远端SHA，本次没有新增App测试或真机验收。
 
 ## DEC-010: 离散窗口预览角兼容与主摄名义焦距循环
 
