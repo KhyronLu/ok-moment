@@ -114,7 +114,7 @@ python3 scripts/generate_project.py
 
 ## 在另一台 Mac 继续开发
 
-从私有仓库默认 `main` 克隆即可获得已同步的最新版。首次登录、Xcode签名与日常推送/拉取步骤见 [多Mac开发说明](docs/development/multiple-macs.md)。本机 `.git/config` 中的认证设置、个人签名与 Basic Memory 存储不随源码克隆。
+仓库现已公开，克隆无需登录。默认 `main` 保留此前的验收边界；最新 V11 美颜开发代码位于 [`codex/face-model-assets-20261114`](https://github.com/KhyronLu/ok-moment/tree/codex/face-model-assets-20261114)，真人效果仍待验收。克隆后可运行 `git switch codex/face-model-assets-20261114` 继续该版本。Xcode签名与日常推送/拉取步骤见 [多Mac开发说明](docs/development/multiple-macs.md)。本机 `.git/config` 中的认证设置、个人签名与 Basic Memory 存储不随源码克隆。
 
 ## 修改 JSON 调色
 
@@ -214,4 +214,4 @@ xcodebuild -project OKMoment.xcodeproj -scheme OKMoment \
 - [ ] 删除先取消再确认：只影响目标本地记录，其他照片、偏好及相册副本保留；导出中禁止删除，删除不会触发迟到的自动导出。
 - [ ] 杀进程重开：本卷、上次配方、个人 beauty、自动调整开关仍在。灵感入口仅显示即将开放。
 
-代码仓库：[KhyronLu/ok-moment](https://github.com/KhyronLu/ok-moment)（私有，访问需要相应权限）。构建、测试与实际安装状态见 `docs/.ai/project-progress.md`，不得把编译成功描述为真机性能通过。
+代码仓库：[KhyronLu/ok-moment](https://github.com/KhyronLu/ok-moment)（公开；推送需要写入权限）。构建、测试与实际安装状态见 `docs/.ai/project-progress.md`，不得把编译成功描述为真机性能通过。

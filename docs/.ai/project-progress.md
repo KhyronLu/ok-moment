@@ -2,7 +2,7 @@
 title: Project Progress
 type: project-progress
 project: OK Moment
-updated: 2026-11-15
+updated: 2026-12-05
 description: >
   项目开发进度实时记录：阶段、分支、代码状态、最近进展。每次会话更新。
   AI 在本文件新增进展或修改当前状态后，必须同步更新 frontmatter 的 updated 字段为当日日期（YYYY-MM-DD）。
@@ -16,6 +16,8 @@ description: >
 ---
 
 ## 当前状态
+
+- **2026-12-05 最新内容同步与仓库公开**：用户明确要求推送最新内容并公开仓库。已用 `KhyronLu` 核实管理员权限，fetch 后开发分支与远端均为 `51b5443`，执行 push 返回 up-to-date；随后 GitHub API及未登录的API请求均确认 `private=false`、`visibility=public`。V11 真人效果仍未验收，开发分支保持 `codex/face-model-assets-20261114`，不合入 `main`；默认分支文档补充最新开发分支入口。Gitleaks 8.30.1 官方发行包 SHA256 核验后扫描全部本地分支的51个提交，未发现密钥泄露；未发现凭据、签名文件、IPA或原始日志入仓。补交原有双机克隆记录并更新公开说明，本轮不改App源码、不重跑App测试、不恢复手机调试。最终文档提交SHA以收尾远端复核为准。
 
 - **2026-11-15 V11真机复验与用户暂停**：用户解锁后，真机99项美颜专项、额外1项三图同输入一致性、核心152及路由变更后模拟器4项定向通过。实测Video／Advanced热中位10.614／11.082ms，V11取景统一Advanced并预热，旧版取景不改；三图282点／姿态最大差0。正常包已覆盖并无参数启动。66个实景取景窗均值53.529fps，含切镜／手动调节，未稳定60。用户随后表示新拍照片脸仍异常，晚点调试；按要求停止，未读取此次新片，真人效果未验收，主分支不合。详见V11交接最新追加。
 
@@ -56,6 +58,11 @@ description: >
   - macOS 共享核心 78 项通过，模拟器及 18 Pro 美颜相关定向各 27 项通过；真实样图临时测试通过但不是实时取景验收。完整真机 109 项中 Paji 3 个测试共 63 条断言失败，在未改动基线复现相同失败；未通过全套测试。
   - 用户报告 App 取景黑屏，原生和最简相机会话、物理主摄均黑，采集帧亮度固定；重启后系统相机恢复但 App 仍黑，脱离 Xcode 调试器和控制台直接启动、Release 构建、接入前旧版及其他第三方相机均黑，根因待查，见 BUG-012。未完成实时人脸、照片效果和帧率验收。
   - 两款受影响 App 权限均已开启；设备相机服务同期出现 VideoToolbox 参数错误。临时 BGRA 输出和零旋转对照仍黑，测试修改撤回，根因未确定。
+- **2026-11-14 双机开发：新工作目录克隆并验证**
+  - 在本机 `~/Documents/Codex/OK Moment` 直接克隆私有远端 `KhyronLu/ok-moment`。新克隆 `main` 与实际远端 `main` 均为 `9d29152`，`git fsck --full` 通过；此处是独立工作副本，不代表原工作副本已切换分支。
+  - 核实 GitHub CLI 的活动账号为 `KhyronLu`、该账号拥有仓库权限。新克隆的提交身份和 GitHub 用户名按 DEC-022 写入仓库本地配置，全局配置未改；本次未推送。
+  - Xcode 27.2（27B52）识别 `OKMoment` scheme，README 的 iOS Simulator Debug 无签名构建通过。未运行测试套件或真机，签名按多 Mac 指南单独配置。
+  - 本会话的 Basic Memory MCP 仅可访问 `khyronlu-workspace`，无法访问独立 `ok-moment` 项目；本条作为待补同步的记录。
 - **2026-11-14 GitHub认证修复与最新版推送**
   - 用户明确要求解决GitHub访问并推送KhyronLu/ok-moment私有仓库，补充“git换成Khyronlu”。已验证Git原先从osxkeychain解析出OdilerCai，而CLI已授权KhyronLu存于系统钥匙串；两者不是同一套活动凭据。
   - 安装官方GitHub CLI2.104.0并按官方checksums核验；沿用既有KhyronLu钥匙串登录，无需重新设备授权。本项目.git/config限定GitHub helper/username为KhyronLu，后续提交使用该账号已验证ID生成的noreply邮箱；原其他项目osxkeychain不改，不重写历史作者。
