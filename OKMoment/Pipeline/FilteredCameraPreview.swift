@@ -135,6 +135,7 @@ struct FilteredCameraPreview: UIViewRepresentable {
         private let pipeline = ImagePipeline.shared
         private let commandQueue: MTLCommandQueue?
         private let inFlight = DispatchSemaphore(value: 2)
+        private let sharedPool = PreviewTexturePool()
         private let onPreviewFrame: (UInt64) -> Void
         #if DEBUG
         let compareCGPreview = ProcessInfo.processInfo.arguments.contains("--compare-cg-preview")
@@ -156,8 +157,11 @@ struct FilteredCameraPreview: UIViewRepresentable {
                   let frame = frames.snapshot(),
                   inFlight.wait(timeout: .now()) == .success else { return }
             // Bound texture work even on high-density iPhones.
+            if view.preferredFramesPerSecond != frame.quality.mainFPS {
+                view.preferredFramesPerSecond = frame.quality.mainFPS
+            }
             let screenScale = view.window?.screen.scale ?? 2
-            let scale = min(screenScale, 1440 / max(view.bounds.width, view.bounds.height))
+            let scale = min(screenScale, frame.quality.mainDimension / max(view.bounds.width, view.bounds.height))
             let size = CGSize(width: max(1, floor(view.bounds.width * scale)),
                               height: max(1, floor(view.bounds.height * scale)))
             if view.drawableSize != size { view.drawableSize = size }
@@ -182,11 +186,22 @@ struct FilteredCameraPreview: UIViewRepresentable {
                 }
             }
             #endif
-            let downsample = min(1, 1440 / max(source.extent.width, source.extent.height))
+            let downsample = min(1, frame.quality.mainDimension / max(source.extent.width, source.extent.height))
             if downsample < 1 {
                 source = source.transformed(by: CGAffineTransform(scaleX: downsample, y: downsample))
             }
-            let filtered = pipeline.process(source, recipe: frame.recipe, stack: frame.stack)
+            // Transition only across an observed physical lens change. Analysis, AI
+            // and photo capture keep reading the original frame.
+            let transition = frames.transition(for: frame)
+            if let transition {
+                let prior = CIImage(cvPixelBuffer: transition.buffer, options: options)
+                let fitted = pipeline.imageFittedForPreview(prior, size: source.extent.size)
+                source = fitted.applyingFilter("CIDissolveTransition", parameters: [
+                    kCIInputTargetImageKey: source, kCIInputTimeKey: transition.progress
+                ]).cropped(to: source.extent)
+            }
+            let filtered = pipeline.process(source, recipe: frame.recipe,
+                                            stack: frame.quality.displayStack(frame.stack))
             #if DEBUG
             if compareCGPreview {
                 if let cgImage = pipeline.context.createCGImage(filtered, from: filtered.extent) {
@@ -196,8 +211,15 @@ struct FilteredCameraPreview: UIViewRepresentable {
                 return
             }
             #endif
+            let intermediate: PreviewTexturePool.Lease?
+            if frame.sharing {
+                intermediate = try? sharedPool.encode(filtered, pipeline: pipeline, command: commandBuffer)
+            } else {
+                sharedPool.reset()
+                intermediate = nil
+            }
             do {
-                try pipeline.renderPreview(filtered, to: drawable.texture, commandBuffer: commandBuffer)
+                try pipeline.renderPreview(intermediate?.image ?? filtered, to: drawable.texture, commandBuffer: commandBuffer)
             } catch {
                 // A failed encode must release its slot; the next camera frame can retry.
                 inFlight.signal()
@@ -206,9 +228,12 @@ struct FilteredCameraPreview: UIViewRepresentable {
             let semaphore = inFlight
             // Retain the CVPixelBuffer until the GPU finishes reading its backing IOSurface.
             let onPreviewFrame = onPreviewFrame
+            let store = frames
             commandBuffer.addCompletedHandler { command in
-                withExtendedLifetime(frame.pixelBuffer) { _ = semaphore.signal() }
-                if command.status == .completed { onPreviewFrame(frame.frameID) }
+                defer { withExtendedLifetime(transition) { _ = semaphore.signal() } }
+                guard command.status == .completed else { return }
+                if let intermediate { store.publish(intermediate, for: frame) }
+                onPreviewFrame(frame.frameID)
             }
             commandBuffer.present(drawable)
             commandBuffer.commit()

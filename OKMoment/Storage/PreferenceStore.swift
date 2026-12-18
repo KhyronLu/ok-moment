@@ -33,6 +33,7 @@ final class PreferenceStore: ObservableObject {
     }
     @Published private(set) var errorMessage: String?
 
+    private var grades: [String: FilmGrade] = [:]
     private var root: URL?
     private var restoring = false
     private let encoder = JSONEncoder()
@@ -55,15 +56,47 @@ final class PreferenceStore: ObservableObject {
             do {
                 beauty = try read(BeautyPreference.self, name: "beauty-preference.json")?.beauty
             } catch { errors.append("美颜偏好读取失败：\(error.localizedDescription)") }
+            do { grades = try read([String: FilmGrade].self, name: "film-grades-v1.json") ?? [:] }
+            catch { errors.append("胶片记忆读取失败：\(error.localizedDescription)") }
             errorMessage = errors.isEmpty ? nil : errors.joined(separator: "\n")
         } catch {
             errorMessage = "无法打开本地偏好目录：\(error.localizedDescription)"
         }
     }
 
+    func liveStack(_ recipe: CameraRecipe, beauty: BeautyParams) -> EditStack {
+        var result = EditStack(recipeId: recipe.id, recipeStrength: recipe.defaultStrength, beauty: beauty)
+        if let grade = grades[recipe.id], grade.lutName == recipe.lutName {
+            result.recipeStrength = min(1, max(0, grade.strength))
+            result.tweaks = FilmGrade.validated(grade.tweaks)
+        }
+        return result
+    }
+
+    @discardableResult
+    func remember(_ stack: EditStack?, for recipe: CameraRecipe) -> Bool {
+        guard stack == nil || stack?.recipeId == recipe.id else { return false }
+        var next = grades
+        next[recipe.id] = stack.map { FilmGrade(lutName: recipe.lutName, strength: $0.recipeStrength,
+                                              tweaks: FilmGrade.validated($0.tweaks)) }
+        return saveGrades(next)
+    }
+
+    private func saveGrades(_ next: [String: FilmGrade]) -> Bool {
+        do {
+            try write(next, name: "film-grades-v1.json")
+            grades = next
+            return true
+        } catch {
+            errorMessage = "胶片记忆未能保存：\(error.localizedDescription)"
+            return false
+        }
+    }
+
     func clear() {
         // Keep each memory value in sync with its own file even if only one write succeeds.
         errorMessage = nil
+        _ = saveGrades([:])
         lastRecipeID = nil
         beauty = nil
     }
@@ -80,6 +113,19 @@ final class PreferenceStore: ObservableObject {
         let url = root.appendingPathComponent(name)
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         return try JSONDecoder().decode(type, from: Data(contentsOf: url))
+    }
+}
+
+private struct FilmGrade: Codable {
+    let lutName: String?
+    let strength: Float
+    let tweaks: [String: Float]
+
+    static func validated(_ tweaks: [String: Float]) -> [String: Float] {
+        let allowed = Set(FilmFinish.styleKeys + PajiAdjustment.allCases.map { "paji13." + $0.rawValue })
+        return tweaks.filter { key, value in
+            allowed.contains(key) && value.isFinite && value <= 1 && value >= (key == "warmth" ? -1 : 0)
+        }
     }
 }
 

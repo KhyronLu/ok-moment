@@ -2,7 +2,7 @@
 title: Decision Log
 type: decision-log
 project: OK Moment
-updated: 2026-11-14
+updated: 2026-12-14
 priority: higher-than-prd
 description: >
   开发过程决策日志，优先级高于 PRD；冲突时以本文件最新条目为准并回写 PRD/ADR。
@@ -15,6 +15,82 @@ description: >
 > **优先级高于 PRD**：冲突时以本文件最新决策为准，并回写 PRD/ADR。
 > 格式：`## DEC-NNN: 标题`，新条目置顶，NNN 三位递增。
 > 字段：`- **日期**：` / `- **背景**：` / `- **决策**：` / `- **验证**：`
+
+> 2026-12-14 会话范围说明：Magpie 配置仅用于本机工具，保留 Codex 原有设置。HappyWan 仅核对接入条件。未新增 iOS 产品决策，DEC-032 仍为最新项目决策。
+
+## DEC-032：同位复拍、胶片试印与实况慢门
+
+- **日期**：2026-12-13
+- **背景**：用户希望承接反重力最新实现，研究主流摄影产品并加入有用的新能力。现有实时同景缩略图已能预览胶片，摆姿已支持骨骼样片，实况已支持优选封面。本轮补足全画面复拍、拍后换胶片比较和多帧合成。[公开依据与模拟器验证](../validation/2026-12-13-film-proof.md)。
+- **决策**：
+  1. 主取景器仅按需叠加一次解码的静态参考。来源为本卷任意记录或系统单张选图器，按当前取景框居中铺满，不复制相纸边框，不跟随快门替换。图像仅驻内存，不写入 FrameStore、外屏、智能分析或导出。
+  2. 在本卷新增全屏试印台。首格锁定历史配方，其余候选使用当前版本及默认强度。所有候选沿用本卷调整。独立静态导出复用串行队列与原有写入恢复语义，仅在 export.json 增加可选 proof，冻结候选配方、效果和参数。capture.json、实况封面、原件和偏好都不因试印而改动。
+  3. 仅实况开放丝绢与光轨。原 MOV 解码后只应用一次轨道方向，局部小位移校正、裁共同区域后用线性光均值或逐通道最大值，最后走既有胶片与相框渲染。最多采样 96 帧，慢门预览和导出最长边分别限制在 1280 和 1920 像素。无效短片明确失败，避免把快门静照当慢门导出。
+- **验证**：macOS 核心 93 项，iPhone 18 Pro 与 Duo 模拟器各 134 项全过。Duo 展开横屏复测左右拖动、切胶片与复拍，串行化合成后该流程未报运行时警告。签名与真机范围见验证记录。
+
+## DEC-031：顶栏「…」升级为全屏暗房相机与取景设置界面（取消临时弹出菜单）
+
+- **日期**：2026-12-13
+- **背景**：用户实机体验后指出右上角「…」内的多项开关点进去应当是一个独立的设置界面，而不应以系统临时弹出菜单（点击一项即收起、无真实拨杆开关与分组说明）的形式呈现。
+- **决策**：
+  1. **全屏独立暗房设置页（`CameraSettingsScreen.swift`）**：将 `CameraScreen.swift` 顶栏右侧「…」由 SwiftUI `Menu` 改为零延迟触感 `Button`（`TactileControlButtonStyle`），通过 `.fullScreenCover(isPresented: $showingSettings)` 进入独立全屏「相机与取景设置（`OK · DARKROOM SETTINGS`）」界面；进入设置页时自动暂停取景采集与后台计算（省电降热），点击右上角暖金「完成」瞬时恢复取景。
+  2. **四大分组卡片与持久化拨杆开关**：采用曜石黑底色、阳极氧化微高光卡片与暖香槟金拨杆（`Toggle`），支持同页连续开关多项功能不跳出：（1）**智能拍摄与实况**（AI 摆姿与抓拍引导，开启后平滑展开「后置自拍离线语音引导」与「神态停稳自动抓拍」两个子开关；智能实况优选封面）；（2）**取景器与构图辅助**（4:3 / 3:2 / 1:1 / 16:9 画幅胶囊切换、九宫格构图线、电子水平仪、实时直方图与高光归因、环境自动调整建议）；（3）**暗房面板与设备联动**（胶片面板同景实时预览持久化至 `@AppStorage("okmoment.showFilmThumbnails")`、Duo 折叠外屏实时镜像双显、半折自动进入腰平取景）；（4）**拍摄助手与暗房样片**（Gemini 密钥状态与快捷入口、本卷暗房样片夹张数与入口）。
+- **验证**：重新生成 Xcode 工程（57 App 源码 / 16 测试文件）；macOS 核心 **88/88** 全过；iPhone 18 Pro 与 iPhone Duo 模拟器各 **126/126** 全过；模拟器全屏设置页截图 `12-camera-settings-18pro.png` 与 `13-camera-settings-duo.png` 复核通过（完整兼容 Duo 右侧原生系统竖栏）；真机 Debug 签名与 strict `codesign` 通过，已成功安装并自动拉起 **iPhone 18 Pro** 与 **iPhone Duo**。真机触控切换手感待用户实测确认。
+
+## DEC-030：全机型可选 AI 摆姿与抓拍引导（样片复刻轮廓、离线语音引导、神态停稳自动抓拍与 Duo 外屏镜像）
+
+- **日期**：2026-12-13
+- **背景**：用户询问 iPhone 18 Pro 能否同样支持摆姿引导，并明确授权「做个开关」，要求在保持默认极简无干扰、关闭时零功耗的前提下，让普通单屏旗舰（18 Pro）与折叠双屏（Duo）共享一套端侧 AI 摆姿引导能力。
+- **决策**：
+  1. **显式双入口开关与零常驻开销**：`@AppStorage("okmoment.poseDirectorEnabled")` 默认关闭；在顶栏阳极氧化胶囊提供快捷双人轮廓按钮，并在「…」菜单提供「AI 摆姿与抓拍引导」开关。`PoseDirectorMonitor` 置于无 `@Published` 的 `CameraScreenRuntime` 容器内（继承 BUG-013 根视图零高频重绘架构）；关闭时 `submitVideoFrame` 原子锁立即返回，零额外 CPU/GPU/电量消耗。
+  2. **内置四大人像模板 + 零权限端侧样片姿态复刻**：`PoseDirectorGuide.swift` 与 `PoseDirectorOverlay.swift` 内置「半身人像 / 街拍三分 / 松弛坐姿 / 全身显高」极简双色光学虚线轮廓，并支持通过系统 `PhotosPicker`（无需申请完整相册读取权限）导入任意参考样片，在端侧用 `VNDetectFaceRectanglesRequest` + `VNDetectHumanBodyPoseRequest` 提取头部与骨骼比例即时转化为取景引导线。
+  3. **6Hz 低功耗端侧对齐 + 全身俯拍倾角纠偏 + 18 Pro 离线语音教练 + 神态停稳自动抓拍**：
+     - 后台单飞 6Hz Vision 检测结合 `HorizonLevelMonitor.currentDownwardPitchDegrees`（无锁安全暴露重力俯角），在「全身显高」模式下若手机下压俯拍 > 11° 优先提示立正压低机位防显腿短。
+     - **离线普通话语音教练（`语音`）**：使用端侧 `AVSpeechSynthesizer`（`zh-CN`，带冷却防抖），按被摄者左右视角播报（如「往你右手边移半步」「位置正好，看镜头」），解决 iPhone 18 Pro 后置三脚架自拍看不到屏幕的痛点。
+     - **决定性瞬间自动抓拍（`自动拍`）**：结合会话内 85 分位自适应睁眼基准、手腕未挡脸与主体运动速度平息判定，连续 2 拍锁定且 3.6 秒防连拍冷却后自动触发快门。
+  4. **iPhone Duo 外屏镜像联动**：`OuterDisplayPreview.swift` 在开启外屏双显与摆姿引导时叠加 `DuoOuterPoseDirectorOverlay`，自动水平镜像轮廓线与左右移步提示，对齐就绪时外屏点亮暖金边框。
+- **验证**：macOS 核心 **88/88** 全过；iPhone 18 Pro 与 iPhone Duo 模拟器各 **126/126** 全过（新增姿态对齐、全身俯拍纠偏、被摄者视角语音防抖、闭眼/挡脸拦截与连续两拍停稳自动抓拍单测）；模拟器双机型截图 `10-pose-director-18pro.png` 与 `11-pose-director-duo.png` 复核双排胶囊单行居中零裁切；真机 Debug 签名与 strict `codesign` 通过，已成功安装并自动拉起 **iPhone 18 Pro** 与 **iPhone Duo**。真机实拍骨骼识别准度、外放语音清晰度、自动抓拍时机、帧率与发热待用户实测验收。
+
+## DEC-029：实况照片 V2 眼神+姿态动作定格优选算法，以及 REA 双域高光诊断与非破坏暗房相框
+
+- **日期**：2026-12-13
+- **背景**：用户真机体验后反馈实况照片定格封面仍容易遇到「闭眼、动作奇怪」，要求深入研究并接入更优的实况定格选帧算法，同时盘点 Codex REA 逆向 ColorfulCam 1.9.54 报告中的未落地信息并补齐新功能。
+- **决策**：
+  1. **实况 V2 多目标定格选帧引擎（`LiveKeyFrameSelector.swift`）**：
+     - **同图等比像素特征点 + 单片内自适应眼裂比标定**：改用 `pointsInImage(imageSize:)` 消除非方人脸框纵横拉伸，并采用中央 60% 眼睑弦高；以同一条 3 秒实况内的 88 分位睁眼度作为该被摄者个人基准（`< 75%` 个人基准即判定闭眼重罚 `-0.65` 并取消 12MP 加分），适配不同眼型与拍摄距离。
+     - **人体骨骼姿态与手部挡脸检测（`VNDetectHumanBodyPoseRequest`）**：与人脸特征点同批次运行，识别手腕侵入面部防区（擦头发、摸鼻、挥手挡脸重罚 `-0.42`）、耸肩歪斜与肘部乱摆。
+     - **24 帧稠密光流+关节速度谷值「动作定格点（Action Apex）」与平稳窗口中心优选**：计算主体区域加权帧间亮度速度 + 手腕/手肘/头部骨骼速度，重罚摆动过渡帧，奖励速度局部谷值（动作自然定格瞬间），并将快门帧一并纳入完整时间轴邻帧检查，优先选择左右邻帧均不眨眼、不乱动的平稳窗口正中；12MP 原帧仅在睁眼度 ≥88% 个人基准、无挡脸、无动作抖动且清晰时保留微弱 `+0.048` 决胜分。
+     - **胶片条遥测可视化**：`LiveKeyFramePickerSheet.swift` 新增逐帧「眼神 / 神态 / 定格点·姿态稳」或「检测到闭眼 / 手部遮挡 / 动作摆动中」实时胶囊与右上角「重新优选」按钮。
+  2. **补齐 Codex REA 未落地的两项核心体验**：
+     - **双域高光溢出归因（REA §5）**：`AutoAdjustment.swift`、`ViewfinderServices.swift` 与 `CameraScreen.swift` 对比未套滤镜源环境与调色后成片的高光截断率，自动区分「现场过曝 · 减 EV」与「胶片致白 · 降高光」。
+     - **非破坏暗房冲印相框（REA §3）**：在 `EditStack.swift`、`ImagePipeline.swift` 与 `ColorAdjustmentControls.swift` 新增 `frame.v1.style`（`无框 / 留白相纸 / 暗房黑边`，取值 `0 / 0.5 / 1.0` 兼容按胶片记忆），在画布尺寸不变的前提下内嵌档案棉纸白边或曜石黑边与内衬细线，取景、本卷、静态导出与实况 `.mov` 尺寸严格一致，`original.img` 与 `original.mov` 保持不可变。
+- **验证**：macOS 核心 **87/87** 全过；iPhone 18 Pro 与 iPhone Duo 模拟器各 **125/125** 全过（新增自适应闭眼、手部挡脸、Action Apex 速度谷值、暗房相框与双域高光归因单测）；模拟器实屏 `09-v2-tuning-frames-18pro.png` 复核通过；真机签名与 strict `codesign` 通过，已安装至 iPhone 18 Pro 与 iPhone Duo（两机锁屏未自动拉起）。真机实拍防闭眼与姿态定格主观表现待用户解锁验收。
+
+## DEC-028：智能实况优选封面、消除顶栏延迟、顶栏重组与暗房高级感升级
+
+- **日期**：2026-12-12
+- **背景**：在 DEC-027 实况与 Duo 双屏基础上，用户提出四项明确迭代：（1）实况照片展现封面需优于苹果默认（避开闭眼、奇怪表情或快门抖动）；（2）修复真机右上角按键按下延迟；（3）将实况开关放到顶栏与闪光灯/Gemini 同排，将九宫格收入「…」菜单；（4）整体 UI 进一步提升高级感。
+- **决策**：
+  1. **端侧智能实况优选封面（非破坏）**：新增 `LiveKeyFrameSelector.swift` 与 `LiveKeyFramePickerSheet.swift`，使用 Apple Vision（`VNDetectFaceLandmarksRequest` 旋转无关眼部纵横比 EAR 防闭眼/半眨眼、嘴部自然度与微笑评分、`VNDetectFaceCaptureQualityRequest`）叠加人脸区域加权 Sobel 清晰度评分；仅在原快门帧闭眼/表情失真/抖动时自动替换，原帧已睁眼清晰时保留完整 12MP `original.img`。所选时间戳以 `live.v1.keyTime` 存入 `EditStack.tweaks`，`original.img`、`original.mov`、`capturedStack` 与 `recipeSnapshot` 始终不可变。`LivePhotoRenderer.swift` 在存在 `live.v1.keyTime` 时提取对应直立帧直出配对 JPEG，并将导出 `.mov` 的 `com.apple.quicktime.still-image-time` 定时元数据重定时至该时间点，确保系统相册平滑过渡；本卷同步提供可拖选 35mm 胶片条「智能选封面」面板及一键恢复 12MP 原快门帧。
+  2. **零延迟顶栏与布局重组**：`CameraScreen.swift` 将 20Hz `HorizonLevelMonitor`（并加 `0.003 rad` 静置死区）与 `ViewfinderServices` 隔离至无 `@Published` 的 `CameraScreenRuntime` 与独立叶子视图（`HorizonLevelOverlay`、`LiveHistogramOverlay`、`AdjustmentPromptOverlay`、`FilmSelectorSheetContent`），根视图与顶栏静态零高频重绘；`CameraController.setLiveEnabled` 改为即时乐观高亮 + 已授权跳过 async 查询；顶栏右侧收纳为阳极氧化暗房控制胶囊，全机型直出「实况 / 闪光灯 / 倒计时 / Gemini / …」，九宫格构图线与「智能实况优选封面」开关移入「…」菜单。
+  3. **高级感视觉升级**：保留 DEC-027 Duo 系统竖栏/横竖屏/腰平、DEC-014 方向、DEC-016 严格居中快门、BUG-007 快门中心命中与 BUG-008 无遮罩面板；升级曜石黑与暖香槟金配色、顶部阳极氧化高光描边、12pt 光学倒角取景框、机械拉丝金属快门、精修直方图与 35mm 乳剂条胶片卡片。
+- **验证**：macOS 核心 84/84 全过；iPhone 18 Pro 与 iPhone Duo 模拟器各 122/122 全过（新增闭眼/表情/模糊与 12MP 保留单测，及自定义封面提取、`still-image-time` 重定时与原生 `PHLivePhoto` 加载回归）；18 Pro/Duo 模拟器实屏截图 `06/07/08` 复核通过；真机 Debug 签名与 strict `codesign` 通过，已安装并拉起 iPhone 18 Pro，已安装 iPhone Duo（锁屏未自动拉起）。真机实拍人像优选命中率、按键手感、实况相册回放与帧率待用户实测验收。
+
+## DEC-027：Duo 系统栏与方向、共享预览、胶片记忆和实况导出
+
+- **日期** 2026-12-12
+- **背景** 用户授权在反重力现有版本上实施 DEC-026 评估的优先项，随后明确追加 Live Photo，提供 Duo 系统竖栏参考并要求横竖屏分别布局、强度从左点亮。
+- **界面** 竖栏由系统托管，移除自绘右栏。仅 Duo 开放横屏，普通 iPhone 保持竖屏。横向空间充足才常驻左侧调参，竖屏底部按需展开，半折单独布局。强度从零点填充，默认值只管重置。保留 DEC-014 的采集连接单一方向路径。
+- **渲染** 启用外屏时共享已完成的调色纹理，换镜过渡与热降级只影响预览。新增胶片质感使用独立版本键，显式「记住」按配方与 LUT 版本保存参数。支持通用 33³ LUT。未移入第三方二进制、色表或视觉资产。
+- **实况** 用户此次授权取代旧版排除 Live Photo 的范围。默认关闭，按需启用麦克风。原始 JPEG、配对 MOV、capturedStack 与 recipeSnapshot 不可改写。导出用同一个参数快照，保留音频与定时元数据，仍只申请相册添加权限。仅自动恢复 queued，writing 需核对，retry 手动重试。
+- **验证** macOS 82 项、两款 iOS 模拟器各 120 项通过，已签名安装两台设备。真机方向、声画同步和持续性能独立验收。见 [验证记录](../validation/2026-12-12-duo-live.md)。
+
+## DEC-026：ColorfulCam 实现评估与后续实验边界
+
+- **日期** 2026-12-12
+- **背景** 用户要求从 Antigravity 恢复相关功能，用 REA 核对 ColorfulCam 1.9.54 的界面和内部实现，评估 OK Moment 的适用方案。
+- **处置** 本次仅做研究，保留 DEC-014 的方向路径、虚拟三摄与原图和拍摄快照不可变的约束。优先评估双显共用已调色画面，将倍率回弹和跨镜画面间断分开验收。分胶片偏好、待处理任务恢复、33³ 通用 LUT 支持属于候选建议，未改变产品范围或写入产品代码。
+- **验证** [静态调用与 Mac 色表实验](../validation/2026-12-12-colorfulcam-1.9.54.md)记录版本、地址和数值。只用自生成恒等表做兼容实验，未导入对方资源。外屏刷新、4× 切换、发热、异常恢复均无本轮真机结论。
 
 ## DEC-010: 离散窗口预览角兼容与主摄名义焦距循环
 
@@ -200,3 +276,35 @@ VSCO 的「For This Photo」在编辑单张照片时做端侧分类，由影像�
 - **决策**：复用已授权KhyronLu的系统钥匙串登录，本仓库单独指定GitHub CLI helper和用户名，避免Git沿用OdilerCai。后续本项目提交使用KhyronLu及由REST确认账号ID构成的noreply邮箱；不改写已有历史。官方CLI校验SHA，不把令牌写入仓库或日志。
 - **远端**：确认目标private=true且可push；fetch后main为本地HEAD祖先，可安全快进。保留功能分支并将同一最新版快进到main，便于新Mac默认clone。无force push、不删除分支、不更改仓库可见性。
 - **边界**：只提交源码/资源/过程文档，个人Xcode Team差异留本机；此认证及同步操作不产生新App性能/真机验收结论。最终远端SHA与clone验证见进度/交接。
+
+## DEC-023：下架美颜 UI、补齐相机操控、暗房美学重构与本卷编辑打通
+
+- **日期**：2026-12-12
+- **触发**：用户确认先下架美颜聚焦相机体验，按方案实施相机基础操控补齐、缩略图与缓存性能优化、胶片暗房 UI 重构及本卷非破坏编辑打通，并要求挂载 Basic Memory。
+- **决策**：
+  - **美颜安全下架**：彻底移除首页状态胶囊与调色面板中的瘦脸/美颜入口，并在首次启动时一次性清空旧美颜偏好覆盖（`okmoment.beautyRemovedResetV1`）；保留 `EditStack.beauty` 模型与 `ImagePipeline` 渲染兼容，确保历史照片 `capturedStack` 与 `recipeSnapshot` 重算不受影响。
+  - **相机基础操控**：新增 4:3 / 3:2 / 1:1 / 16:9 画幅切换（直接映射 `cropAspect` 与取景框几何，所见即所得）、闪光灯（关/自动/开，按硬件能力开放）、倒计时（关/3s/10s，可取消）、三分构图网格与 20Hz CoreMotion 水平仪、长按 AE/AF 锁定、双指捏合连续变焦、触觉反馈与微快门闪动效。严格保留 DEC-014 系统角仅写 connection 的方向策略与 BUG-007 快门 `contentShape(Circle())`。
+  - **性能优化**：`ViewfinderServices` 新增 `setThumbnailsEnabled(_:)`，默认收起 8 路同景缩略图为紧凑胶片胶囊条（零常驻缩略图 GPU 开销），点击「同景」按需开启；本卷新增按 `(recordID, recipe, stack, maxDimension)` SHA-256 哈希索引的 `ThumbnailCache`（内存+磁盘缓存，删除时清理）。
+  - **暗房 UI 与本卷打通**：采用深石墨暖黑 `#0B0B0C` + 暖胶片琥珀金 `#E8D4A2` + 等宽数字；去除顶部 56pt 厚重黑条、底部 54pt 双标签栏和重复 ✨ 图标，改为单行实体快门区（左下最近成片直达本卷、居中机械快门、右侧调色与单入口灵感）；自研 `PrecisionRulerSlider` 刻度尺（双击归零、零点磁吸震动），保留 BUG-008 无遮罩黑底调色面板；本卷升级为 Contact Sheet 网格，大图页支持长按对比原图与 inline 非破坏手动调色（强度/风格/13项/还原拍摄快照），仍保护 `original.img`、`capturedStack`、`recipeSnapshot` 与待导出互斥。
+  - **范围边界**：本轮仍严格保持本地原生相机，未接入云端或 Gemini API（等待用户进一步确认密钥与 AI 细项后再进入下一阶段）。
+- **验证**：macOS 核心 71 项、iOS 27.2 Simulator 104 项全部通过（含新增画幅/闪光/倒计时/缓存键/捏合变焦/按需缩略图/去美颜/本卷非破坏编辑测试）；真机签名构建与 strict `codesign` 通过；模拟器 `--demo` 实屏视觉自检通过（`docs/ui-mock/redesign-20261212/01-camera.png`）。因配对的 iPhone Duo 处于锁屏状态，尚未完成真机安装与实测，不宣称真机帧率、手感、发热或 BUG-006 已验收。
+
+## DEC-024：本卷多选批量删除、独立胶片选择面板与快门严格居中
+
+- **日期**：2026-12-12
+- **触发**：用户反馈本卷无法多选批量删除照片、取景页滤镜挤成一排不够清爽，并确认双机（18 Pro 与 Duo）联机实测。
+- **决策**：
+  - **本卷多选删除**：`CaptureModel` 新增 `deleteRecords(_:)`，严格跳过正在 Photos 导出事务中的记录，取消排队导出后再删本地目录并清理 `ThumbnailCache`、刷新首页最新缩略图；`CameraRollScreen` 增加选择/全选/取消全选与底部批量删除确认栏，不触碰系统相册副本。
+  - **独立胶片选择面板**：移除取景器下方横向 8 格滤镜栏以释放取景高度；快门右侧放置当前胶片胶囊，点击弹出无遮罩纯黑分组胶片面板（原图 / 我的 3 套个人配方 / 经典 4 款），同景实时缩略图仅在面板打开且开启「同景预览」时运行，关闭即停。
+  - **快门严格居中**：快门行改用 `ZStack` 数学居中（严格满足 DEC-016 与 BUG-007 `contentShape(Circle())`），避免右侧按钮组把快门推偏，兼容普通屏与 Duo 较窄外屏。
+- **验证**：iOS 27.2 Simulator 105 项全过（含多选删除与剩余记录/缩略图回归），macOS 核心 71 项保持通过；18 Pro 与 Duo 模拟器实屏截图复核居中与间距通过；真机签名构建、strict `codesign` 及 **iPhone 18 Pro + iPhone Duo 双机安装**均成功。真机实际手感、帧率、发热与 BUG-006 待实机验收。
+
+## DEC-025：Pro 三摄长焦与对数变焦轮盘、Duo 折叠双屏工作台、可选 Gemini AI 拍摄助手
+
+- **日期**：2026-12-12
+- **用户授权**：用户明确选择路线 C（先做 Duo 折叠双屏适配，再接 Gemini 拍前构图教练与 AI 胶片调色师），并追加调用 iPhone 18 Pro 4× 长焦与滑动变焦刻度轮盘。
+- **决策**：
+  - **Pro 物理长焦与对数变焦轮盘**：`CameraController.rearDevice()` 调整优先序为 `.builtInTripleCamera` → `.builtInDualWideCamera` → `.builtInWideAngleCamera`，解锁 iPhone 18 Pro 物理 4× 光学长焦（按设备 `switchOverVideoZoomFactors` 动态换算，不硬编码倍率）；新增 `ZoomDialControl`（轻点焦段原生 ramp、横向拖动展开对数刻度轮盘），在光学切换点做 `±0.045 log2` 磁吸防抖并在 `sessionQueue` 合并高频变焦写入，同时通过 `activePrimaryConstituent` 诚实标注实际工作镜头（超广角/主摄/光学长焦）。
+  - **iPhone Duo 折叠双屏与展开暗房工作台**：使用 iOS 27.1+ 原生 SwiftUI `CameraCaptureAccessory(isEnabled:content:)` 与 `.onAvailabilityChange` 接入 Duo 外屏实时镜像预览（复用共享 `FrameStore`，不注册 `RotationCoordinator`，零改动 DEC-014 主取景方向路径）；当窗口宽度 ≥ 560pt（Duo 展开态）时自动切换为三栏暗房分屏：左屏三模式工作台（胶片与调色台 / 即拍即检台 / AI 副屏）+ 中右取景器与快门 + 右侧边缘拇指浮动条（`DuoRightThumbRail`）。
+  - **可选 Gemini 多模态助手（`Intent → EditStack`）**：API Key 仅存于本机 iOS Keychain（`GeminiKeychainStore`，绝不写入仓库、文件或记忆）；端侧使用轻量 `URLSession` 将参考图缩至 ≤640px JPEG 发送，严格解析并裁剪输出 JSON 参数（默认极速 `gemini-flash-lite-latest`，可选 3.1 Lite / Flash）；取景页提供单次按需「拍前构图与光线教练」与「AI 胶片调色」（支持一键撤销），本卷大图页提供「AI 胶片调色师」（严格锁定 `recipeSnapshot`、`capturedStack` 与 `original.img` 不可变），全部像素仍由本地 Metal/Core Image 管线零失真渲染。
+- **验证**：macOS 共享核心 **72 项**全过（`/tmp/okmoment-routeC-core-final.log`），iOS 27.2 Simulator **108 项**全过（`/tmp/okmoment-routeC-ios-tests.log`，新增 4× 长焦、对数轮盘磁吸、Gemini JSON 裁剪解析与 `CaptureModel.applyAILook/undoAILook` 回归）；真机签名构建与 strict `codesign` 通过，已成功安装至 **iPhone 18 Pro**（已拉起启动）与 **iPhone Duo**（待解锁手点启动）。真机实际 4× 长焦画质、轮盘跨镜手感、Duo 展开分屏与外屏实时预览、帧率/发热与 BUG-006 待实机验收。

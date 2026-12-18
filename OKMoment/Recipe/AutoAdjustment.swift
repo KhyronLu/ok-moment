@@ -417,3 +417,25 @@ struct AutoAdjustmentEngine {
         active = true; proposal = nil; candidate = nil
     }
 }
+
+/// Distinguishes physical scene overexposure (requiring hardware -EV) from film-grade highlight push
+/// (requiring lower recipe strength or highlight recovery), implementing Codex REA §5 insight.
+enum HighlightClippingCause: Equatable, Sendable {
+    case none
+    case sceneOverexposed
+    case filmHighlightPush
+}
+
+enum HighlightClippingDiagnosis {
+    static func diagnose(rendered: EnvironmentStatistics,
+                         environment: EnvironmentStatistics?) -> (cause: HighlightClippingCause, label: String) {
+        let renderedPct = rendered.whiteClippedFraction * 100
+        guard rendered.whiteClippedFraction >= 0.01 else {
+            return (.none, String(format: "高光 %.1f%%", renderedPct))
+        }
+        if let env = environment, env.whiteClippedFraction < 0.007 {
+            return (.filmHighlightPush, String(format: "胶片致白 %.1f%% · 降高光", renderedPct))
+        }
+        return (.sceneOverexposed, String(format: "现场过曝 %.1f%% · 减 EV", renderedPct))
+    }
+}

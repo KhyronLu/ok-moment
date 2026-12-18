@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import Foundation
+import os
 
 /// Display factors are relative to the wide camera's 1× field of view, not the
 /// virtual capture device's raw videoZoomFactor (whose native view may be ultra-wide).
@@ -13,6 +14,12 @@ struct CameraZoomOption: Identifiable, Equatable {
 
     /// The three states share one main-camera button; 2× remains independent.
     var isMainCamera: Bool { ["wide", "wide35", "wide50"].contains(id) }
+}
+
+struct CameraCapture {
+    let still: Data
+    let movie: URL?
+    let requestedLive: Bool
 }
 
 final class CameraController: NSObject, ObservableObject {
@@ -33,6 +40,9 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var availableZoomOptions: [CameraZoomOption] = []
     @Published private(set) var selectedZoomID = "wide"
     @Published private(set) var currentDisplayZoomFactor: CGFloat = 1
+    @Published private(set) var displayZoomRange: ClosedRange<CGFloat> = 1...1
+    @Published private(set) var activeLensLabel: String = "主摄"
+    @Published private(set) var wideNominalFocalMM: CGFloat?
     @Published private(set) var isSwitchingZoom = false
     @Published private(set) var zoomError: String?
     @Published private(set) var exposureBias: Float = 0
@@ -41,8 +51,18 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var supportsFocus = false
     @Published private(set) var supportsMetering = false
     @Published private(set) var focusExposureError: String?
+    @Published private(set) var isFocusExposureLocked = false
+    @Published private(set) var flashMode: CameraFlashMode = .off
+    @Published private(set) var supportsLive = false
+    @Published private(set) var liveEnabled = false
+    @Published private(set) var liveAudio = false
+    @Published private(set) var configuringLive = false
+    @Published private(set) var supportsFlash = false
+    @Published private(set) var isPinchingZoom = false
     var onFrame: ((CVPixelBuffer) -> Void)?
     var onFramesInvalidated: (() -> Void)?
+    var onPhysicalLensChange: (() -> Void)?
+    private var lastPrimaryLens: String? // sessionQueue, only physical identifiers
     private let sessionQueue = DispatchQueue(label: "com.okmoment.camera.session")
     private let videoQueue = DispatchQueue(label: "com.okmoment.camera.frames", qos: .userInteractive)
     private let photoOutput = AVCapturePhotoOutput()
@@ -56,7 +76,11 @@ final class CameraController: NSObject, ObservableObject {
     private var configured = false
     private var wantsRunning = false
     private var sessionFailure: String? // sessionQueue; retained until a successful retry
-    private var photoHandler: ((Result<Data, Error>) -> Void)?
+    private var photoHandler: ((Result<CameraCapture, Error>) -> Void)?
+    private var microphoneInput: AVCaptureDeviceInput?
+    private var requestedMovie: URL?
+    private var completedMovie: URL?
+    private var wantsLive = false
     private var processedPhoto: Result<Data, Error>? // sessionQueue, delivered after capture finishes
     // These fields, configuration, and photo/zoom exclusion live on sessionQueue.
     private var photoCaptureInFlight = false
@@ -64,6 +88,9 @@ final class CameraController: NSObject, ObservableObject {
     private var zoomObservations: [NSKeyValueObservation] = []
     private var requestedZoomID = "wide" // sessionQueue only; distinct labels can share a raw factor
     private var zoomRampInFlight = false // sessionQueue only; blocks shutters through ramp completion
+    private var pinchBaseZoomFactor: CGFloat? // sessionQueue only
+    private let dialZoomLock = OSAllocatedUnfairLock<CGFloat?>(initialState: nil) // true coalescing across main -> sessionQueue
+    private var desiredFlashMode: CameraFlashMode = .off // sessionQueue only
     private var focusExposureObservations: [NSKeyValueObservation] = []
 
     override init() {
@@ -129,6 +156,7 @@ final class CameraController: NSObject, ObservableObject {
                     self.connectionAngle = nil
                     self.session.startRunning()
                 }
+                self.publishLiveState()
                 self.synchronizeZoomRamp()
                 // Resume reads actual device state; never replay a touch/drag
                 // queued while capture was paused or invent a persisted EV.
@@ -163,11 +191,16 @@ final class CameraController: NSObject, ObservableObject {
         else { status = nil }
         if !running {
             connectionAngle = nil
+            pinchBaseZoomFactor = nil
             invalidateFrames()
         }
         logSessionEvent(event)
         DispatchQueue.main.async {
             if resetConnection || !running || !self.isRunning { self.setConnectionAngle(nil) }
+            if !running {
+                self.isFocusExposureLocked = false
+                self.isPinchingZoom = false
+            }
             self.isRunning = running
             if running { self.permissionDenied = false }
             self.message = status
@@ -224,7 +257,47 @@ final class CameraController: NSObject, ObservableObject {
         }
         try configureZoom(device) // device remains locked by configure()
         configureFocusExposure(device)
+        publishFlashCapabilities()
         configured = true
+    }
+
+    private func publishFlashCapabilities() {
+        let supported = photoOutput.supportedFlashModes
+        let hasFlash = supported.contains(.on) || supported.contains(.auto)
+        if !hasFlash { desiredFlashMode = .off }
+        let current = desiredFlashMode
+        DispatchQueue.main.async {
+            self.supportsFlash = hasFlash
+            self.flashMode = current
+        }
+    }
+
+    private func resolvedAVFlashMode() -> AVCaptureDevice.FlashMode {
+        let supported = photoOutput.supportedFlashModes
+        let requested: AVCaptureDevice.FlashMode
+        switch desiredFlashMode {
+        case .off: requested = .off
+        case .auto: requested = .auto
+        case .on: requested = .on
+        }
+        if supported.contains(requested) { return requested }
+        return supported.contains(.off) ? .off : (supported.first ?? .off)
+    }
+
+    @MainActor func setFlashMode(_ mode: CameraFlashMode) {
+        let next = supportsFlash ? mode : .off
+        flashMode = next
+        sessionQueue.async {
+            self.desiredFlashMode = next
+        }
+    }
+
+    @MainActor func cycleFlashMode() {
+        guard supportsFlash else {
+            flashMode = .off
+            return
+        }
+        setFlashMode(flashMode.next)
     }
 
     /// One direction boundary: the system angle rotates video pixels at their
@@ -286,10 +359,11 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    // Prefer the virtual device so AVFoundation coordinates physical cameras
-    // without tearing down the session or its outputs.
+    // Prefer the triple camera first so Pro devices unlock their real physical
+    // telephoto lens (e.g. 4× on iPhone 18 Pro) alongside ultra-wide and wide,
+    // while DualWide devices (e.g. iPhone Duo) cleanly fall back to dualWide.
     private static func rearDevice() -> AVCaptureDevice? {
-        for type: AVCaptureDevice.DeviceType in [.builtInDualWideCamera, .builtInTripleCamera, .builtInWideAngleCamera] {
+        for type: AVCaptureDevice.DeviceType in [.builtInTripleCamera, .builtInDualWideCamera, .builtInWideAngleCamera] {
             if let device = AVCaptureDevice.default(type, for: .video, position: .back),
                displayMultiplier(for: device) != nil {
                 return device
@@ -320,12 +394,13 @@ final class CameraController: NSObject, ObservableObject {
         return 1 / wide
     }
 
-    /// Pure mapping for UI/tests. 2× is allowed to be digital; it is not advertised
-    /// as an optical lens. Only the real ultra-wide constituent creates that option.
+    /// Pure mapping for UI/tests. 2× is allowed to be digital; only real ultra-wide
+    /// and telephoto constituents create those optical lens options.
     static func zoomOptions(displayMultiplier: CGFloat, ultraWideVideoZoomFactor: CGFloat?,
                             minimum: CGFloat, maximum: CGFloat,
                             wideNominalFocalLength: CGFloat? = nil,
-                            wideVideoZoomFactor: CGFloat? = nil) -> [CameraZoomOption] {
+                            wideVideoZoomFactor: CGFloat? = nil,
+                            telephotoVideoZoomFactor: CGFloat? = nil) -> [CameraZoomOption] {
         guard displayMultiplier.isFinite, displayMultiplier > 0,
               minimum.isFinite, maximum.isFinite, minimum >= 1, maximum >= minimum else { return [] }
         var options: [CameraZoomOption] = []
@@ -352,6 +427,15 @@ final class CameraController: NSObject, ObservableObject {
             }
         }
         append(id: "two", factor: 2, raw: 2 / displayMultiplier, ultraWide: false)
+        if let raw = telephotoVideoZoomFactor, raw.isFinite {
+            let factor = raw * displayMultiplier
+            if factor > 2.05 {
+                let rounded = (factor * 2).rounded() / 2
+                let display = abs(factor - rounded) < 0.08 ? rounded : factor
+                append(id: "telephoto", factor: factor, raw: raw, ultraWide: false,
+                       title: String(format: "%.2g×", Double(display)))
+            }
+        }
         return options
     }
 
@@ -398,7 +482,8 @@ final class CameraController: NSObject, ObservableObject {
             minimum: device.minAvailableVideoZoomFactor,
             maximum: min(device.maxAvailableVideoZoomFactor, device.activeFormat.videoMaxZoomFactor),
             wideNominalFocalLength: wideNominalFocalLength(for: device),
-            wideVideoZoomFactor: nativeZoomFactor(for: .builtInWideAngleCamera, in: device))
+            wideVideoZoomFactor: nativeZoomFactor(for: .builtInWideAngleCamera, in: device),
+            telephotoVideoZoomFactor: nativeZoomFactor(for: .builtInTelephotoCamera, in: device))
     }
 
     private func configureZoom(_ device: AVCaptureDevice) throws {
@@ -408,6 +493,7 @@ final class CameraController: NSObject, ObservableObject {
         device.videoZoomFactor = wide.videoZoomFactor
         requestedZoomID = wide.id
         zoomDevice = device
+        lastPrimaryLens = device.activePrimaryConstituent?.uniqueID
         zoomObservations.forEach { $0.invalidate() }
         zoomObservations = [
             device.observe(\.minAvailableVideoZoomFactor, options: .new) { [weak self] _, _ in
@@ -420,6 +506,9 @@ final class CameraController: NSObject, ObservableObject {
                 self?.refreshZoomOptions()
             },
             device.observe(\.videoZoomFactor, options: .new) { [weak self] _, _ in
+                self?.refreshZoomOptions()
+            },
+            device.observe(\.activePrimaryConstituent, options: .new) { [weak self] _, _ in
                 self?.refreshZoomOptions()
             }
         ]
@@ -461,12 +550,40 @@ final class CameraController: NSObject, ObservableObject {
         publishZoomState(device)
     }
 
+    /// Shared upper zoom ceiling across UI range, pinch, and continuous arc wheel.
+    /// Allows smooth travel up to at least 8× wide (and 2.5× optical telephoto, e.g. 10× on 4× Pro tele).
+    private static func maximumInteractiveRawZoom(for device: AVCaptureDevice, multiplier: CGFloat) -> CGFloat {
+        let wideRaw = 1 / max(0.001, multiplier)
+        let teleRaw = nativeZoomFactor(for: .builtInTelephotoCamera, in: device) ?? wideRaw
+        return min(device.maxAvailableVideoZoomFactor,
+                   device.activeFormat.videoMaxZoomFactor,
+                   max(wideRaw * 8, teleRaw * 2.5))
+    }
+
     private func publishZoomState(_ device: AVCaptureDevice) {
         let options = Self.zoomOptions(for: device)
         let raw = device.videoZoomFactor
         let multiplier = Self.displayMultiplier(for: device) ?? 1
         let display = raw * multiplier
-        let matching = options.filter { abs($0.videoZoomFactor - raw) < 0.001 }
+        let maxRaw = Self.maximumInteractiveRawZoom(for: device, multiplier: multiplier)
+        let minDisplay = max(0.25, device.minAvailableVideoZoomFactor * multiplier)
+        let maxDisplay = max(minDisplay, maxRaw * multiplier)
+        let nominal = Self.wideNominalFocalLength(for: device)
+        let primary = device.activePrimaryConstituent
+        if let current = primary?.uniqueID {
+            if let previous = lastPrimaryLens, previous != current {
+                DispatchQueue.main.async { self.onPhysicalLensChange?() }
+            }
+            lastPrimaryLens = current
+        }
+        let activeType = primary?.deviceType ?? device.deviceType
+        let lensLabel: String
+        switch activeType {
+        case .builtInUltraWideCamera: lensLabel = "超广角"
+        case .builtInTelephotoCamera: lensLabel = "光学长焦"
+        default: lensLabel = "主摄"
+        }
+        let matching = options.filter { abs($0.videoZoomFactor - raw) < 0.02 }
         let switching = zoomRampInFlight
         // Highlight the destination immediately while keeping the numerical
         // display tied to actual hardware. A cancelled mid-ramp value is no preset.
@@ -477,6 +594,9 @@ final class CameraController: NSObject, ObservableObject {
             self.availableZoomOptions = options
             self.selectedZoomID = selected
             self.currentDisplayZoomFactor = display
+            self.displayZoomRange = minDisplay...maxDisplay
+            self.activeLensLabel = lensLabel
+            self.wideNominalFocalMM = nominal
             self.isSwitchingZoom = switching
         }
         #if DEBUG
@@ -486,6 +606,114 @@ final class CameraController: NSObject, ObservableObject {
             fflush(stdout)
         }
         #endif
+    }
+
+    /// Pure helper for continuous pinch zoom; caps magnification cleanly and rejects non-finite input.
+    static func clampedPinchZoom(base: CGFloat, scale: CGFloat,
+                                 minimum: CGFloat, maximum: CGFloat) -> CGFloat? {
+        guard base.isFinite, scale.isFinite, minimum.isFinite, maximum.isFinite,
+              base > 0, scale > 0, minimum >= 1, maximum >= minimum else { return nil }
+        let target = base * scale
+        guard target.isFinite else { return nil }
+        return min(maximum, max(minimum, target))
+    }
+
+    @MainActor func beginPinchZoom() {
+        guard isRunning, !isPinchingZoom else { return }
+        isPinchingZoom = true
+        zoomError = nil
+        sessionQueue.async {
+            guard self.wantsRunning, self.session.isRunning, !self.session.isInterrupted,
+                  !self.photoCaptureInFlight, let device = self.zoomDevice else {
+                DispatchQueue.main.async { self.isPinchingZoom = false }
+                return
+            }
+            if self.zoomRampInFlight || device.isRampingVideoZoom {
+                self.cancelZoomRamp()
+            }
+            self.pinchBaseZoomFactor = device.videoZoomFactor
+        }
+    }
+
+    @MainActor func updatePinchZoom(scale: CGFloat) {
+        guard isRunning, isPinchingZoom, scale.isFinite, scale > 0 else { return }
+        sessionQueue.async {
+            guard self.wantsRunning, self.session.isRunning, !self.session.isInterrupted,
+                  !self.photoCaptureInFlight, let device = self.zoomDevice else { return }
+            let base = self.pinchBaseZoomFactor ?? device.videoZoomFactor
+            self.pinchBaseZoomFactor = base
+            let multiplier = Self.displayMultiplier(for: device) ?? 1
+            let upper = Self.maximumInteractiveRawZoom(for: device, multiplier: multiplier)
+            guard let target = Self.clampedPinchZoom(base: base, scale: scale,
+                    minimum: device.minAvailableVideoZoomFactor, maximum: max(device.minAvailableVideoZoomFactor, upper)) else {
+                return
+            }
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                if device.isRampingVideoZoom { device.cancelVideoZoomRamp() }
+                device.videoZoomFactor = target
+                let matching = Self.zoomOptions(for: device).first { abs($0.videoZoomFactor - target) < 0.03 }
+                self.requestedZoomID = matching?.id ?? ""
+                self.zoomRampInFlight = false
+                self.publishZoomState(device)
+            } catch {
+                DispatchQueue.main.async { self.zoomError = "变焦未完成：\(error.localizedDescription)" }
+            }
+        }
+    }
+
+    @MainActor func endPinchZoom() {
+        isPinchingZoom = false
+        sessionQueue.async {
+            self.pinchBaseZoomFactor = nil
+            if let device = self.zoomDevice { self.publishZoomState(device) }
+        }
+    }
+
+    /// Truly coalesced continuous zoom update for the interactive curved arc zoom wheel.
+    /// Intermediate touch samples overwrite the single pending slot while AVFoundation applies
+    /// a lens switch-over, avoiding backlog lag without ever dropping the final stopped factor.
+    @MainActor func setContinuousDisplayZoom(_ displayFactor: CGFloat) {
+        guard isRunning, displayFactor.isFinite, displayFactor > 0 else { return }
+        let shouldSchedule = dialZoomLock.withLock { pending -> Bool in
+            let wasNil = (pending == nil)
+            pending = displayFactor
+            return wasNil
+        }
+        if shouldSchedule {
+            sessionQueue.async { [weak self] in
+                self?.drainPendingDialZoom()
+            }
+        }
+    }
+
+    private func drainPendingDialZoom() {
+        while let requestedDisplay = dialZoomLock.withLock({ pending -> CGFloat? in
+            defer { pending = nil }
+            return pending
+        }) {
+            guard wantsRunning, session.isRunning, !session.isInterrupted,
+                  !photoCaptureInFlight, let device = zoomDevice else {
+                continue
+            }
+            let multiplier = Self.displayMultiplier(for: device) ?? 1
+            let maxRaw = Self.maximumInteractiveRawZoom(for: device, multiplier: multiplier)
+            let raw = max(device.minAvailableVideoZoomFactor, min(maxRaw, requestedDisplay / max(0.001, multiplier)))
+            guard raw.isFinite, abs(raw - device.videoZoomFactor) > 0.0005 else { continue }
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                if device.isRampingVideoZoom { device.cancelVideoZoomRamp() }
+                device.videoZoomFactor = raw
+                let matching = Self.zoomOptions(for: device).first { abs($0.videoZoomFactor - raw) < 0.02 }
+                self.requestedZoomID = matching?.id ?? ""
+                self.zoomRampInFlight = false
+                self.publishZoomState(device)
+            } catch {
+                DispatchQueue.main.async { self.zoomError = "变焦未完成：\(error.localizedDescription)" }
+            }
+        }
     }
 
     @MainActor func clearZoomError() { zoomError = nil }
@@ -617,9 +845,79 @@ final class CameraController: NSObject, ObservableObject {
                     device.exposurePointOfInterest = target
                     device.exposureMode = exposureMode
                 }
+                DispatchQueue.main.async { self.isFocusExposureLocked = false }
                 self.publishFocusExposureState(device)
             } catch {
                 DispatchQueue.main.async { self.focusExposureError = "对焦未完成：\(error.localizedDescription)" }
+            }
+        }
+    }
+
+    /// Long-press AE/AF lock: focuses and meters once at the requested point, then holds both.
+    @MainActor func lockFocusExposure(at point: CGPoint, previewSize: CGSize, bufferSize: CGSize) {
+        guard isRunning, isOrientationReady, !isSwitchingZoom, let expectedAngle = requestedAngle else { return }
+        focusExposureError = nil
+        sessionQueue.async {
+            guard self.canAdjustFocusExposure, let device = self.zoomDevice,
+                  let angle = self.connectionAngle, angle == expectedAngle else { return }
+            guard let target = FocusExposureGeometry.devicePoint(at: point, previewSize: previewSize,
+                bufferSize: bufferSize, connectionAngle: angle) else {
+                DispatchQueue.main.async { self.focusExposureError = "取景位置尚未就绪，请稍后重试。" }
+                return
+            }
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                var lockedAny = false
+                if device.isFocusPointOfInterestSupported {
+                    device.focusPointOfInterest = target
+                    if device.isFocusModeSupported(.autoFocus) {
+                        device.focusMode = .autoFocus
+                        lockedAny = true
+                    } else if device.isFocusModeSupported(.locked) {
+                        device.focusMode = .locked
+                        lockedAny = true
+                    }
+                }
+                if device.isExposurePointOfInterestSupported {
+                    device.exposurePointOfInterest = target
+                    if device.isExposureModeSupported(.autoExpose) {
+                        device.exposureMode = .autoExpose
+                        lockedAny = true
+                    } else if device.isExposureModeSupported(.locked) {
+                        device.exposureMode = .locked
+                        lockedAny = true
+                    }
+                }
+                guard lockedAny else {
+                    DispatchQueue.main.async { self.focusExposureError = "当前镜头不支持锁定对焦与曝光。" }
+                    return
+                }
+                DispatchQueue.main.async { self.isFocusExposureLocked = true }
+                self.publishFocusExposureState(device)
+            } catch {
+                DispatchQueue.main.async { self.focusExposureError = "锁定失败：\(error.localizedDescription)" }
+            }
+        }
+    }
+
+    @MainActor func unlockFocusExposure() {
+        guard isFocusExposureLocked else { return }
+        isFocusExposureLocked = false
+        sessionQueue.async {
+            guard self.canAdjustFocusExposure, let device = self.zoomDevice else { return }
+            do {
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                if device.isFocusModeSupported(.continuousAutoFocus) {
+                    device.focusMode = .continuousAutoFocus
+                }
+                if device.isExposureModeSupported(.continuousAutoExposure) {
+                    device.exposureMode = .continuousAutoExposure
+                }
+                self.publishFocusExposureState(device)
+            } catch {
+                DispatchQueue.main.async { self.focusExposureError = "解锁失败：\(error.localizedDescription)" }
             }
         }
     }
@@ -642,6 +940,7 @@ final class CameraController: NSObject, ObservableObject {
                 }
                 if device.exposureMode != .continuousAutoExposure { device.exposureMode = .continuousAutoExposure }
                 device.setExposureTargetBias(bias, completionHandler: nil)
+                DispatchQueue.main.async { self.isFocusExposureLocked = false }
                 self.publishFocusExposureState(device)
             } catch {
                 DispatchQueue.main.async { self.focusExposureError = "曝光调整未完成：\(error.localizedDescription)" }
@@ -649,7 +948,72 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    func capture(completion: @escaping (Result<Data, Error>) -> Void) {
+    @MainActor
+    func setLiveEnabled(_ enabled: Bool) {
+        guard !configuringLive, enabled != liveEnabled else { return }
+        // Optimistic immediate highlight so top-bar feedback feels instantaneous;
+        // publishLiveState() reconciles to hardware truth after session commit.
+        liveEnabled = enabled
+        configuringLive = true
+        if !enabled {
+            configureLive(enabled: false, granted: false)
+            return
+        }
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            configureLive(enabled: true, granted: true)
+        case .denied, .restricted:
+            configureLive(enabled: true, granted: false)
+        case .notDetermined:
+            Task {
+                let granted = await AVCaptureDevice.requestAccess(for: .audio)
+                configureLive(enabled: true, granted: granted)
+            }
+        @unknown default:
+            configureLive(enabled: true, granted: false)
+        }
+    }
+
+    private func configureLive(enabled: Bool, granted: Bool) {
+        sessionQueue.async { [self] in
+            guard configured, !photoCaptureInFlight, !enabled || photoOutput.isLivePhotoCaptureSupported else {
+                publishLiveState()
+                return
+            }
+            session.beginConfiguration()
+            if let microphoneInput {
+                session.removeInput(microphoneInput)
+                self.microphoneInput = nil
+            }
+            if granted, let device = AVCaptureDevice.default(for: .audio),
+               let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) {
+                session.addInput(input)
+                microphoneInput = input
+            }
+            wantsLive = enabled && photoOutput.isLivePhotoCaptureSupported
+            photoOutput.isLivePhotoCaptureEnabled = wantsLive
+            if !wantsLive, let microphoneInput {
+                session.removeInput(microphoneInput)
+                self.microphoneInput = nil
+            }
+            session.commitConfiguration()
+            publishLiveState()
+        }
+    }
+
+    private func publishLiveState() {
+        let supported = photoOutput.isLivePhotoCaptureSupported
+        let enabled = wantsLive && supported && photoOutput.isLivePhotoCaptureEnabled
+        let audio = enabled && microphoneInput != nil
+        DispatchQueue.main.async {
+            self.supportsLive = supported
+            self.liveEnabled = enabled
+            self.liveAudio = audio
+            self.configuringLive = false
+        }
+    }
+
+    func capture(completion: @escaping (Result<CameraCapture, Error>) -> Void) {
         sessionQueue.async {
             guard self.session.isRunning, self.photoHandler == nil, !self.photoCaptureInFlight,
                   !Self.usesNativePreview, !self.zoomRampInFlight, self.zoomDevice?.isRampingVideoZoom != true,
@@ -671,8 +1035,14 @@ final class CameraController: NSObject, ObservableObject {
             self.photoHandler = completion
             self.photoCaptureInFlight = true
             let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
-            settings.flashMode = .off
+            settings.flashMode = self.resolvedAVFlashMode()
             settings.photoQualityPrioritization = .balanced
+            if self.wantsLive, self.photoOutput.isLivePhotoCaptureSupported,
+               self.photoOutput.isLivePhotoCaptureEnabled, !self.photoOutput.isLivePhotoCaptureSuspended {
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent("OKLive-\(UUID().uuidString).mov")
+                self.requestedMovie = url
+                settings.livePhotoMovieFileURL = url
+            }
             self.photoOutput.capturePhoto(with: settings, delegate: self)
         }
     }
@@ -748,13 +1118,27 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         else { result = .failure(CameraError.invalidPhoto) }
         sessionQueue.async { self.processedPhoto = result }
     }
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingLivePhotoToMovieFileAt outputFileURL: URL,
+                     duration: CMTime, photoDisplayTime: CMTime,
+                     resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) {
+        sessionQueue.async {
+            if error == nil && duration.seconds > 0 { self.completedMovie = outputFileURL }
+        }
+    }
+
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) {
         sessionQueue.async {
             // Deliver only after AVFoundation releases this capture, so the UI
             // cannot re-enable its next shutter while the device is still busy.
             self.photoCaptureInFlight = false
-            let result: Result<Data, Error> = error.map { .failure($0) }
-                ?? self.processedPhoto ?? .failure(CameraError.invalidPhoto)
+            let movie = self.completedMovie
+            let still = self.processedPhoto ?? .failure(error ?? CameraError.invalidPhoto)
+            let result = still.map { CameraCapture(still: $0, movie: movie, requestedLive: self.wantsLive) }
+            if let url = self.requestedMovie, movie == nil || (try? still.get()) == nil {
+                try? FileManager.default.removeItem(at: url)
+            }
+            self.requestedMovie = nil
+            self.completedMovie = nil
             self.processedPhoto = nil
             let handler = self.photoHandler
             self.photoHandler = nil

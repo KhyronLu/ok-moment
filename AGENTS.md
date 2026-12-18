@@ -4,7 +4,7 @@
 
 ## Permissions
 
-IMPORTANT: 保持 iOS 原生本地相机 V0 范围。
+IMPORTANT: 保持 iOS 原生本地非破坏渲染核心；已获用户授权进入 V1（含 Duo 双屏适配、Pro 长焦与用户自备 Keychain API Key 的可选 Gemini 拍摄助手，无账号/社区/云端成片）。
 YOU MUST 会话开始先读 docs/.ai/ 三件套。
 YOU MUST 核对 docs/handoff/ 最新交接。
 YOU MUST 先复述现状，再推进已授权工作。

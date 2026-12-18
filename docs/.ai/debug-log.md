@@ -2,7 +2,7 @@
 title: Debug Log
 type: debug-log
 project: OK Moment
-updated: 2026-11-14
+updated: 2026-12-13
 description: >
   反复调试的 bug 追加记录，优先级与实现事实对齐。只追加，不删除或改写历史。
   AI 在本文件新增或修改任何条目后，必须同步更新 frontmatter 的 updated 字段为当日日期（YYYY-MM-DD）。
@@ -156,3 +156,68 @@ description: >
 - **根因**：git credential fill实际从osxkeychain拿到OdilerCai；REST /user核验同名。KhyronLu的已授权CLI登录另存于系统钥匙串，但Git未使用它，且CLI二进制不在可用PATH。单纯切浏览器或gh活动账号不会自动替换Git原helper。
 - **修复**：从GitHub官方release安装CLI2.104.0并验证checksums，使用现有KhyronLu keyring登录。本项目设置GitHub username和helper至该CLI，复核git credential fill解析KhyronLu、REST身份/目标private=true/push=true，再fetch和非强制push。用户同时授权切提交身份，使用API核实账号ID的noreply邮箱，历史作者不改。
 - **验证**：功能分支推送成功，main从c7ed885快进至ef09f40，无远端独有提交、无force；新克隆与最终SHA复核见最新交接。个人Team仅工作区、不入Git，未存储或输出令牌。无需重新OAuth授权或更改仓库可见性。
+
+
+## BUG-010：滑动焦段轮盘松手后自动回弹到 1× 且轮盘形态非弧形（已修复并安装，待真机复验）
+
+- **日期**：2026-12-12
+- **现象**：路线 C 初版（横向直线变焦条）上机实测时，用户反馈：（1）滑动到目标焦段并松手后，画面自动退回 1×，没有真正停留在目标焦段；（2）期望形态为苹果相机同款半圆弧形变焦轮盘（顶部倒三角指针 + 弧形刻度/焦距 MM 标签旋转）。
+- **根因**：
+  1. 原胶囊按钮使用 SwiftUI `Button` 叠加 `.simultaneousGesture(DragGesture(minimumDistance: 10))`，拖动结束抬手时 `Button` 的 tap action 仍会被触发；此时 `selectedZoomID` 已变为自定义空串，命中主摄分支后执行 `selectZoom(wide)` 原生 ramp，直接拉回 1×。
+  2. 展开轮盘时原 `VStack` 高度突变，使被拖动节点坐标在拖动中途漂移；同时草稿态若按 `if wheelExpanded` 切换视图，会卸载持有活动手势的父节点导致拖动手势中断。
+  3. 原 `setContinuousDisplayZoom` 在 `sessionQueue.async` 内才检查并立即清除标记，高速拖动穿过 4× 物理切换点时未能真正合并中间写入。
+- **修复**：
+  1. `OKMoment/UI/ZoomDialControl.swift`：移除胶囊内 SwiftUI `Button`，改为纯 `Text + onTapGesture`；外层固定 `156pt` 高度 `ZStack` 永不卸载、永不位移，统一托管 `.highPriorityGesture(DragGesture(minimumDistance: 6, coordinateSpace: .named("zoomDialStage")))`，抬手后显式锁定最终 `dialDisplayFactor`（附 250ms 抬手防误触保护，绝不触发回 1×）。
+  2. 重绘半圆弧形 `CurvedArcZoomWheel`（对数刻度、100pt/octave 贴指旋转、`0.5 / 1 / 2 / 4 / 8` 与等效 `MM` 随弧旋转、12 点暖金倒三角指针 + `1.4×` 与 `34MM · 主摄/光学长焦/超广角` 底部暗房胶囊、弧外透明穿透 `CurvedArcDomeShape`、光学切镜磁吸防抖）。
+  3. `OKMoment/Camera/CameraController.swift`：用 `OSAllocatedUnfairLock<CGFloat?>` 实现跨主线程到 `sessionQueue` 的真合并写入，避免切镜阻塞堆积；统一上限 `maximumInteractiveRawZoom` 放宽至 `max(wideRaw * 8, teleRaw * 2.5)`，预设匹配容差放宽至 `0.02` 以便 4× 刻度正确高亮。
+  4. `OKMoment/UI/CameraScreen.swift`：将 `ZoomDialControl` 固定贴底叠加，展开弧形轮盘时自动隐藏下方自动调整建议条防止文字遮挡。
+- **验证与边界**：macOS 核心 72/72 全过；iPhone 18 Pro Simulator XCTest 108/108 全过（新增弧形旋转/格式化/自定义焦段归属/主刻度单测，`/tmp/okmoment-arcwheel-ios-final.log`）；模拟器实屏复核通过（`docs/ui-mock/redesign-20261212/05-arc-zoom-wheel-18pro.png`）；真机签名编译、strict `codesign` 校验及双机（iPhone 18 Pro、iPhone Duo）安装均成功（锁屏未自动拉起）。真机实操滑动松手停留、4× 物理切镜体感与 Duo 表现待用户解锁实测确认后关闭。
+
+## BUG-011：Duo 竖持被左侧面板挤压，配方强度在右边点亮（模拟器已复验）
+
+- **日期** 2026-12-12
+- **根因** 旧布局仅按宽度 ≥ 560 判断分屏，展开竖持也会命中。右侧自绘控件额外占宽。刻度尺从配方默认值到当前值画亮段，默认 100% 的配方调低时亮段落在右边。
+- **修复** 结合宽高与可用空间选择横屏工作台，竖屏底部调色，系统竖栏提供入口。刻度尺由数值范围决定填充起点，重置值独立。
+- **验证** 两款模拟器布局测试通过。Device Hub 展开横屏、竖屏、半折和折叠实屏可见 37% 从左点亮，正负刻度单独覆盖。见 [截图](../validation/2026-12-12-duo-live.md)。
+
+## BUG-012：本地实况预览的无效目标尺寸导致系统异常（已修复）
+
+- **日期** 2026-12-12
+- **根因** 初次模拟器测试中，PHLivePhoto.request 收到 PHImageManagerMaximumSize 后，系统临时静态预览尝试创建 −1 × −1 的绘图上下文并触发异常。
+- **修复** 使用明确的 1280 × 1280 等比适配目标，仅用于本地播放。原件和全分辨率导出不受影响。
+- **验证** Duo 和 18 Pro 模拟器均能将重新调色的合成 JPEG 与 MOV 读成 PHLivePhoto。另核对实际定时元数据组开始时间为 8/15 秒。尚未在真实系统相册中验收播放。
+
+
+## BUG-013：真机右上角工具栏按钮点击存在明显延迟（已修复并安装，待真机复验）
+
+- **日期**：2026-12-12
+- **现象**：用户反馈真机点击取景页右上角功能按钮（闪光灯、倒计时、更多菜单、实况开关等）时存在明显延迟感；模拟器不易复现。
+- **根因**：
+  1. `CameraScreen` 根视图直接持有 `@StateObject HorizonLevelMonitor`（在真机 CoreMotion 可用时以 20Hz 持续写 `@Published rollRadians`，且无微小角度死区）与 `@StateObject ViewfinderServices`（每秒刷新 `metrics`/`histogram`），导致整个 1500 行 `CameraScreen.body`（含 `topUtilityBar`、`Menu`、`DuoSystemBar`）每秒被强制 diff 20+ 次，干扰 UIKit 按钮与菜单手势响应（模拟器无 CoreMotion 故未暴露）。
+  2. 顶栏图标按钮使用 `.buttonStyle(.plain)` 且缺显式 `.contentShape(Capsule())` 整块命中区，点偏几像素易丢失或滞后。
+  3. `CameraController.setLiveEnabled` 必须等异步麦克风权限与 `session.beginConfiguration()/commitConfiguration()` 完成后才更新图标高亮，造成 250–600ms 视觉卡顿感。
+- **修复**：
+  1. `HorizonLevelMonitor.swift` 增加 `0.003 rad` 静置死区；`ViewfinderServices.swift` 增加 `onQualityChange` 回调。
+  2. `CameraScreen.swift` 用零 `@Published` 的 `CameraScreenRuntime` 承载 `services` 与 `levelMonitor`，将水平仪、直方图、自动建议、胶片面板拆为独立叶子 `View`，彻底消除根视图与顶栏的高频重绘；顶栏所有按钮统一增加 `contentShape(Capsule())` 与即时微按压动效 `TactileControlButtonStyle`，并预热 `CameraHaptics.prepare()`。
+  3. `CameraController.setLiveEnabled` 增加乐观即时高亮并在麦克风权限已确定时直通 `sessionQueue`，会话提交后以硬件真值校准回滚。
+- **验证与边界**：macOS 核心 84/84、iPhone 18 Pro 与 iPhone Duo 模拟器各 122/122 全过；真机签名构建与 strict `codesign` 通过，已安装并拉起 iPhone 18 Pro、已安装 iPhone Duo。真机顶栏瞬时跟手手感待用户实测确认后关闭。
+
+
+## BUG-014：实况照片 V1 智能选帧在真机人像下仍易保留闭眼或怪异动作帧（已修复并安装，待真机复验）
+
+- **日期**：2026-12-13
+- **现象**：用户真机体验 DEC-028 后反馈实况定格封面仍常出现闭眼或动作奇怪。
+- **根因**：
+  1. V1 直接使用 `VNFaceLandmarkRegion2D.normalizedPoints`（相对非正方形人脸框归一化），纵向拉伸了眼部高度比；且 Apple Vision Revision 3 的 76 点眼部轮廓在闭眼时仍保留眼睑折痕跨度（约 `0.18–0.21`），导致固定阈值 `< 0.165` 漏检真实眨眼。
+  2. V1 给 12MP 原快门帧附加了过高的 `+0.11` 固定加分，在漏检轻度闭眼或半眨眼时直接压过真正睁眼的视频帧。
+  3. V1 仅做单帧孤立人脸评分（15 帧稀疏采样），无 `VNDetectHumanBodyPoseRequest` 骨骼/手部挡脸检测，也无帧间速度与动作定格谷值（Action Apex）分析，且时间轴邻帧检查未纳入快门眨眼帧，容易选在眨眼边缘或肢体大幅摆动中途。
+- **修复**：`LiveKeyFrameSelector.swift` 升级至 V2——改用 `pointsInImage` 等比像素坐标与中央 60% 眼睑弦高；引入同条实况 88 分位个人睁眼基准相对判定（`< 75%` 即判闭眼重罚 `-0.65`）；接入 `VNDetectHumanBodyPoseRequest` 检测手腕挡脸与肩膀/肢体失衡；加密至 24 帧并融合主体光流速度 + 关节速度识别「动作定格谷值（Action Apex）」；将快门帧纳入全时间轴双侧邻帧稳定性窗口，大幅收紧 12MP 原帧加分门槛并降至 `+0.048`。
+- **验证与边界**：macOS 核心 87/87、iPhone 18 Pro 与 iPhone Duo 模拟器各 125/125 全过（含 Revision 3 高基线闭眼、手部挡脸、高速度摆动与邻帧窗口中心单测）；真机签名包已安装至 iPhone 18 Pro 与 iPhone Duo（锁屏未自动拉起）。真机不同光线与人物动作下的选帧命中率待用户实拍确认后关闭。
+
+## BUG-015：试印横向列表跨入 Duo 系统栏，实况逐帧合成出现调度警告（模拟器已复验）
+
+- **日期**：2026-12-13
+- **现象**：开发复验中，Duo 合起时滚动的胶片横条越过右侧内容边界。第一次切换光轨时，界面测试在 SlowShutter.accumulate 记录高优先级线程等待较低优先级线程。
+- **根因**：横向 ScrollView 可延伸至侧边安全区，展示容器未裁掉溢出。AVAssetReader 同步读取与合成在高优先级调用者等待的 Swift 任务中执行，单用低优先级 detached 任务仍能复现等待警告。
+- **修复**：试印采用全屏自适应布局，裁剪窄屏横条，宽屏左侧列出胶片，右侧保留大图。阻塞解码和合成移到独立 utility 串行队列，加载完元数据后只向该队列交付一次只读轨道，取消在逐帧边界生效。
+- **证据**：合起 Duo 复核横条不再延伸至系统栏。展开 Duo 在合成车流样片上切换丝绢、定格、光轨，拖动分界线后切换胶片，返回取景调整参考图，XCUITest 流程通过且该次 runtimeWarnings 为空。自动化套件另有媒体和颜色测试相关的线程等待警告，详见[验证记录](../validation/2026-12-13-film-proof.md)。未据此认定真机处理耗时或热状态已验收。

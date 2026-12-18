@@ -47,11 +47,12 @@ actor CaptureStore {
 
     func loadWarnings() -> [String] { warnings }
 
-    func save(original: Data, stack: EditStack, recipe: CameraRecipe) throws -> CaptureRecord {
+    func save(original: Data, stack: EditStack, recipe: CameraRecipe,
+              movie: URL? = nil, queueExport: Bool = false) throws -> CaptureRecord {
         guard !original.isEmpty else { throw CaptureStoreError.emptyOriginal }
         let record = CaptureRecord(
             id: UUID(), originalFileName: "original.img", stack: stack, createdAt: Date(),
-            capturedStack: stack, recipeSnapshot: recipe
+            capturedStack: stack, recipeSnapshot: recipe, pairedMovieName: movie == nil ? nil : "original.mov"
         )
         let staging = root.appendingPathComponent(".pending-\(record.id.uuidString)", isDirectory: true)
         let destination = directory(for: record.id)
@@ -59,6 +60,16 @@ actor CaptureStore {
         do {
             // .img deliberately preserves AVFoundation's original JPEG / HEIF bytes.
             try original.write(to: staging.appendingPathComponent(record.originalFileName), options: .atomic)
+            if let movie {
+                guard (try movie.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) > 0 else {
+                    throw CaptureStoreError.missingMovie
+                }
+                try files.copyItem(at: movie, to: staging.appendingPathComponent("original.mov"))
+            }
+            if queueExport {
+                try encoder.encode(ExportJob(record: record, format: .jpeg, live: record.isLive))
+                    .write(to: staging.appendingPathComponent("export.json"), options: .atomic)
+            }
             try encoder.encode(record).write(to: staging.appendingPathComponent("capture.json"), options: .atomic)
             try files.moveItem(at: staging, to: destination)
             return record
@@ -93,6 +104,37 @@ actor CaptureStore {
         return try Data(contentsOf: folder.appendingPathComponent(persisted.originalFileName), options: .mappedIfSafe)
     }
 
+    func movie(for record: CaptureRecord) throws -> URL {
+        let url = directory(for: record.id).appendingPathComponent("original.mov")
+        guard record.isLive, files.fileExists(atPath: url.path) else { throw CaptureStoreError.missingMovie }
+        return url
+    }
+
+    func exportJobs(for records: [CaptureRecord]) -> [ExportJob] {
+        records.compactMap { record in
+            do { return try exportJob(for: record.id) }
+            catch { warnings.append("有一项导出任务无法恢复，可在本卷重新导出。"); return nil }
+        }
+    }
+
+    func exportJob(for id: UUID) throws -> ExportJob? {
+        let url = directory(for: id).appendingPathComponent("export.json")
+        guard files.fileExists(atPath: url.path) else { return nil }
+        let job = try decoder.decode(ExportJob.self, from: Data(contentsOf: url))
+        guard job.id == id else { throw CaptureStoreError.invalidRecord }
+        return job
+    }
+
+    func setExport(_ job: ExportJob) throws {
+        let url = directory(for: job.id).appendingPathComponent("export.json")
+        try encoder.encode(job).write(to: url, options: .atomic)
+    }
+
+    func finishExport(_ id: UUID) throws {
+        let url = directory(for: id).appendingPathComponent("export.json")
+        if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
+    }
+
     private func directory(for id: UUID) -> URL {
         root.appendingPathComponent(id.uuidString, isDirectory: true)
     }
@@ -102,12 +144,31 @@ actor CaptureStore {
     }
 }
 
+struct ExportJob: Codable, Equatable {
+    enum Phase: String, Codable { case queued, writing, retry }
+    let id: UUID
+    let stack: EditStack
+    let format: PhotoExportFormat
+    let live: Bool
+    let proof: FilmProof?
+    var phase: Phase = .queued
+    init(record: CaptureRecord, format: PhotoExportFormat, live: Bool, proof: FilmProof? = nil) {
+        id = record.id
+        self.proof = proof
+        stack = proof?.stack(from: record.stack) ?? record.stack
+        self.format = format
+        self.live = live
+    }
+}
+
 enum CaptureStoreError: LocalizedError {
+    case missingMovie
     case emptyOriginal
     case invalidRecord
 
     var errorDescription: String? {
         switch self {
+        case .missingMovie: "实况短片不可用，仍可导出静态照片。"
         case .emptyOriginal: "没有收到照片数据，请重新拍摄。"
         case .invalidRecord: "拍摄记录或原图不完整。"
         }

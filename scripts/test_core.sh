@@ -24,13 +24,14 @@ let package = Package(
 SWIFT
 
 for source in \
-    Recipe/BeautyParams.swift Recipe/CameraRecipe.swift Recipe/EditStack.swift Recipe/RecipeLibrary.swift Recipe/PajiColorParameters.swift Recipe/ViewfinderMetrics.swift Recipe/AutoAdjustment.swift \
-    Pipeline/CubeLUTCache.swift Pipeline/ColorStyleLUT.swift Pipeline/PersonalRecipeRenderer.swift Pipeline/PersonalRecipeShaders.swift Pipeline/ImagePipeline.swift Pipeline/PhotoExportFormat.swift Camera/FocusExposureGeometry.swift \
+    Recipe/BeautyParams.swift Recipe/CameraRecipe.swift Recipe/CameraAspectRatio.swift Recipe/EditStack.swift Recipe/RecipeLibrary.swift Recipe/PajiColorParameters.swift Recipe/ViewfinderMetrics.swift Recipe/AutoAdjustment.swift Recipe/PoseDirectorGuide.swift \
+    Pipeline/FilmProof.swift Pipeline/SlowShutter.swift Pipeline/SharedPreview.swift Pipeline/FrameStore.swift Pipeline/CubeLUTCache.swift Pipeline/ColorStyleLUT.swift Pipeline/PersonalRecipeRenderer.swift Pipeline/PersonalRecipeShaders.swift Pipeline/ImagePipeline.swift Pipeline/PhotoExportFormat.swift Pipeline/LivePhotoRenderer.swift Pipeline/LiveKeyFrameSelector.swift Camera/FocusExposureGeometry.swift \
     Pipeline/PajiColor13Renderer.swift Pipeline/PajiColor13Shaders.swift Pipeline/PajiColor13Schedule.swift \
-    Storage/CaptureStore.swift Storage/PreferenceStore.swift; do
+    Storage/CaptureStore.swift Storage/PreferenceStore.swift Storage/ThumbnailCache.swift Storage/GeminiKeychainStore.swift \
+    AI/GeminiFilmAdvisor.swift; do
     cp "$PROJECT_ROOT/OKMoment/$source" "$TEST_ROOT/Sources/OKMoment/"
 done
-for test_file in StorageTests.swift PipelineTests.swift RecipeLibraryTests.swift ColorStyleTests.swift PersonalRecipeTests.swift PajiColor13Tests.swift ViewfinderBudgetTests.swift AutoAdjustmentTests.swift FocusExposureTests.swift; do
+for test_file in StorageTests.swift PipelineTests.swift RecipeLibraryTests.swift ColorStyleTests.swift PersonalRecipeTests.swift PajiColor13Tests.swift ViewfinderBudgetTests.swift AutoAdjustmentTests.swift FocusExposureTests.swift CameraUpgradesTests.swift StudioTests.swift LivePhotoTests.swift; do
     cp "$PROJECT_ROOT/Tests/$test_file" "$TEST_ROOT/Tests/OKMomentTests/"
 done
 cp -R "$PROJECT_ROOT/OKMoment/Resources" "$TEST_ROOT/Sources/OKMoment/Resources"

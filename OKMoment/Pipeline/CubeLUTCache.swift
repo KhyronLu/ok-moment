@@ -1,6 +1,6 @@
 import Foundation
 
-/// Supports conventional 32³ / 64³ .cube files with a unit input domain.
+/// Supports conventional 32³ / 33³ / 64³ .cube files with a unit input domain.
 /// Unsupported / malformed LUTs safely fall back to recipe parameters.
 final class CubeLUTCache {
     struct Cube {
@@ -41,7 +41,7 @@ final class CubeLUTCache {
             switch first {
             case "TITLE": continue
             case "LUT_3D_SIZE":
-                guard fields.count == 2, let size = Int(fields[1]), [32, 64].contains(size),
+                guard fields.count == 2, let size = Int(fields[1]), [32, 33, 64].contains(size),
                       dimension == 0 else { return nil }
                 dimension = size
                 values.reserveCapacity(size * size * size * 4)

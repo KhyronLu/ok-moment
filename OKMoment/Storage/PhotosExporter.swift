@@ -3,7 +3,7 @@ import Photos
 
 enum PhotosExporter {
     /// Saving requires only add access; the app never reads the user's photo library.
-    static func save(_ data: Data, format: PhotoExportFormat = .jpeg) async throws {
+    static func save(_ data: Data, format: PhotoExportFormat = .jpeg, pairedMovie: URL? = nil) async throws {
         guard !data.isEmpty else { throw PhotosExportError.emptyImage }
         var status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
         if status == .notDetermined {
@@ -17,8 +17,14 @@ enum PhotosExporter {
                 let request = PHAssetCreationRequest.forAsset()
                 let options = PHAssetResourceCreationOptions()
                 options.uniformTypeIdentifier = format.uniformTypeIdentifier
-                options.originalFilename = "OKMoment-\(UUID().uuidString).\(format.fileExtension)"
+                let filename = "OKMoment-\(UUID().uuidString)"
+                options.originalFilename = "\(filename).\(format.fileExtension)"
                 request.addResource(with: .photo, data: data, options: options)
+                if let pairedMovie {
+                    let movieOptions = PHAssetResourceCreationOptions()
+                    movieOptions.originalFilename = "\(filename).mov"
+                    request.addResource(with: .pairedVideo, fileURL: pairedMovie, options: movieOptions)
+                }
             } completionHandler: { success, error in
                 if let error {
                     continuation.resume(throwing: error)

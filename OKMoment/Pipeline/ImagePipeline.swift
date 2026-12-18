@@ -129,15 +129,137 @@ final class ImagePipeline: @unchecked Sendable {
                 result = PajiColor13Renderer.failedImage(extent: extent, error: error)
             }
         }
+        return darkroomFrame(filmFinish(result.cropped(to: extent), tweaks: stack.tweaks), tweaks: stack.tweaks)
+    }
+
+    /// Non-destructive archival print mat inset within the output canvas.
+    /// Zero-op when `.none`, and preserves exact pixel dimensions across stills, Metal preview, and Live Photo MOV.
+    private func darkroomFrame(_ image: CIImage, tweaks: [String: Float]) -> CIImage {
+        let style = DarkroomFrameStyle.from(tweaks: tweaks)
+        guard style != .none else { return image }
+        let extent = image.extent
+        let w = extent.width, h = extent.height
+        guard w >= 16, h >= 16 else { return image }
+
+        let minBorder = max(2, (min(w, h) * 0.042).rounded())
+        let scale = min((w - minBorder * 2) / w, (h - minBorder * 2) / h)
+        guard scale > 0.1, scale < 1 else { return image }
+
+        let innerW = (w * scale).rounded()
+        let innerH = (h * scale).rounded()
+        let dx = extent.minX + ((w - innerW) * 0.5).rounded()
+        let dy = extent.minY + ((h - innerH) * 0.5).rounded()
+        let innerRect = CGRect(x: dx, y: dy, width: innerW, height: innerH)
+
+        let placed = image
+            .transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+            .transformed(by: CGAffineTransform(scaleX: innerW / w, y: innerH / h))
+            .transformed(by: CGAffineTransform(translationX: dx, y: dy))
+            .cropped(to: innerRect)
+
+        let matColor: CIColor
+        let keylineColor: CIColor
+        switch style {
+        case .none:
+            return image
+        case .galleryWhite:
+            matColor = CIColor(red: 0.965, green: 0.957, blue: 0.933, alpha: 1) // Warm museum cotton rag #F6F4EE
+            keylineColor = CIColor(red: 0.845, green: 0.828, blue: 0.792, alpha: 1)
+        case .obsidianBlack:
+            matColor = CIColor(red: 0.047, green: 0.047, blue: 0.055, alpha: 1) // Deep darkroom matte #0C0C0E
+            keylineColor = CIColor(red: 0.235, green: 0.228, blue: 0.210, alpha: 1)
+        }
+
+        let mat = CIImage(color: matColor).cropped(to: extent)
+        let keylineWidth = max(1, (min(w, h) * 0.002).rounded())
+        let keyline = CIImage(color: keylineColor)
+            .cropped(to: innerRect.insetBy(dx: -keylineWidth, dy: -keylineWidth))
+            .composited(over: mat)
+        return placed.composited(over: keyline).cropped(to: extent)
+    }
+
+    // Stable light-dependent grain and highlight diffusion, normalized by image size.
+    // No clock or preview state enters this graph. Old stacks skip it completely.
+    private func filmFinish(_ image: CIImage, tweaks: [String: Float]) -> CIImage {
+        func amount(_ effect: FilmFinish) -> CGFloat { CGFloat(bounded(tweaks[effect.key] ?? 0, 0, 1)) }
+        let black = amount(.black), gold = amount(.gold), halo = amount(.halo), silver = amount(.silver)
+        guard black + gold + halo + silver > 0 else { return image }
+        let extent = image.extent, scale = max(extent.width, extent.height) / 1440
+        let luma = CIVector(x: 0.2126, y: 0.7152, z: 0.0722, w: 0)
+        let gray = image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": luma, "inputGVector": luma, "inputBVector": luma
+        ]).applyingFilter("CIColorClamp")
+        func polynomial(_ c: CIVector) -> CIImage {
+            gray.applyingFilter("CIColorPolynomial", parameters: [
+                "inputRedCoefficients": c, "inputGreenCoefficients": c, "inputBlueCoefficients": c
+            ]).applyingFilter("CIColorClamp")
+        }
+        func blurred(_ source: CIImage, radius: CGFloat) -> CIImage {
+            source.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [
+                kCIInputRadiusKey: max(1, scale * radius)
+            ]).cropped(to: extent)
+        }
+        var result = image
+        func screen(_ light: CIImage, _ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) {
+            let glow = light.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: red, y: 0, z: 0, w: 0),
+                "inputGVector": CIVector(x: 0, y: green, z: 0, w: 0),
+                "inputBVector": CIVector(x: 0, y: 0, z: blue, w: 0)
+            ])
+            result = glow.applyingFilter("CIScreenBlendMode", parameters: [kCIInputBackgroundImageKey: result])
+        }
+        if black + gold > 0 {
+            // Both gels share one blur. Keep blacks clean and soften lit detail.
+            let light = blurred(polynomial(CIVector(x: -1, y: 2, z: 0, w: 0)), radius: 17)
+            let soft = blurred(image, radius: 3).applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: light
+            ])
+            result = image.applyingFilter("CIDissolveTransition", parameters: [
+                kCIInputTargetImageKey: soft, kCIInputTimeKey: 0.46 * max(black, gold)
+            ])
+            screen(light, black * 0.24 + gold * 0.4, black * 0.24 + gold * 0.24, black * 0.24 + gold * 0.10)
+        }
+        if halo > 0 {
+            let core = polynomial(CIVector(x: -4, y: 5, z: 0, w: 0))
+            let rim = core.applyingFilter("CISubtractBlendMode", parameters: [
+                kCIInputBackgroundImageKey: blurred(core, radius: 32)
+            ]).applyingFilter("CIColorClamp")
+            screen(rim, halo * 0.88, halo * 0.22, halo * 0.06)
+        }
+        if silver > 0 {
+            let mask = polynomial(CIVector(x: 0, y: 4, z: -4, w: 0))
+            result = grain(result, amount: Float(silver)).applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: result, kCIInputMaskImageKey: mask
+            ])
+        }
         return result.cropped(to: extent)
     }
 
-    func jpegData(source: Data, recipe: CameraRecipe, stack: EditStack) throws -> Data {
+    func jpegData(source: Data, recipe: CameraRecipe, stack: EditStack, liveIdentifier: String? = nil) throws -> Data {
         try validateSavedStyle(recipe)
         let image = try decoded(source, preserveProfile: recipe.isOriginal || ColorStyleLUTCache.handles(recipe.lutName))
+        return try jpegData(uprightImage: image, recipe: recipe, stack: stack, liveIdentifier: liveIdentifier)
+    }
+
+    func jpegData(uprightImage image: CIImage, recipe: CameraRecipe, stack: EditStack, liveIdentifier: String? = nil) throws -> Data {
+        try validateSavedStyle(recipe)
         try validatePersonalRecipe(image, recipe: recipe, stack: stack, quality: .full)
         try validateColor13(image, stack: stack)
         let output = process(image, recipe: recipe, stack: stack, quality: .full)
+        if let liveIdentifier {
+            let data = NSMutableData()
+            guard let cg = context.createCGImage(output, from: output.extent, format: .RGBA8, colorSpace: colorSpace),
+                  let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else {
+                throw PipelineError.renderFailed
+            }
+            let properties: [CFString: Any] = [
+                kCGImagePropertyMakerAppleDictionary: ["17": liveIdentifier],
+                kCGImageDestinationLossyCompressionQuality: 0.94
+            ]
+            CGImageDestinationAddImage(destination, cg, properties as CFDictionary)
+            guard CGImageDestinationFinalize(destination) else { throw PipelineError.renderFailed }
+            return data as Data
+        }
         guard let data = context.jpegRepresentation(of: output, colorSpace: colorSpace,
             options: [CIImageRepresentationOption(rawValue:
                 kCGImageDestinationLossyCompressionQuality as String): 0.94]) else {

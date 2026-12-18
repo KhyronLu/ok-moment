@@ -10,9 +10,15 @@ final class ViewfinderServices: ObservableObject {
     @Published private(set) var thumbnails: [String: UIImage] = [:]
     @Published private(set) var adjustment: AutoAdjustmentProposal?
     @Published private(set) var metrics = ViewfinderMetrics()
+    @Published private(set) var histogram: EnvironmentStatistics?
+    @Published private(set) var rawEnvironmentHistogram: EnvironmentStatistics?
+    var onQualityChange: ((PreviewQuality) -> Void)?
+    private var lastReportedQuality: PreviewQuality?
+    private var histogramEnabled = false
     private var engine = AutoAdjustmentEngine()
     private var active = false
     private var enabled = true
+    private var thumbnailsEnabled = true
     private var currentRecipe: CameraRecipe?
     private var currentStack: EditStack?
     nonisolated private let worker: ViewfinderWorker
@@ -29,6 +35,9 @@ final class ViewfinderServices: ObservableObject {
             Task { @MainActor [weak self] in
                 guard let self, self.worker.acceptsAnalysis(generation),
                       self.currentRecipe == recipe, self.currentStack == stack else { return }
+                self.histogram = self.histogramEnabled ? result?.rendered : nil
+                self.rawEnvironmentHistogram = self.histogramEnabled ? result?.environment : nil
+                guard self.enabled else { return }
                 guard let result else {
                     self.engine.suspend(); self.engine.resume(); self.adjustment = nil; return
                 }
@@ -41,8 +50,12 @@ final class ViewfinderServices: ObservableObject {
                 guard let self, self.worker.isCurrent(generation) else { return }
                 let wasPaused = self.metrics.recognitionTargetHz == 0
                 self.metrics = value
+                if self.lastReportedQuality != value.quality {
+                    self.lastReportedQuality = value.quality
+                    self.onQualityChange?(value.quality)
+                }
                 if value.recognitionTargetHz == 0 {
-                    self.engine.suspend(); self.adjustment = nil
+                    self.engine.suspend(); self.adjustment = nil; self.histogram = nil; self.rawEnvironmentHistogram = nil
                 } else if wasPaused && self.active && self.enabled { self.engine.resume() }
             }
         }
@@ -54,18 +67,32 @@ final class ViewfinderServices: ObservableObject {
         worker.setActive(value)
         if value && enabled { engine.resume() }
         else { engine.suspend(); adjustment = nil }
-        if !value { thumbnails = [:] }
+        if !value { thumbnails = [:]; histogram = nil; rawEnvironmentHistogram = nil; metrics = ViewfinderMetrics() }
+    }
+    func setHistogramEnabled(_ value: Bool) {
+        guard histogramEnabled != value else { return }
+        histogramEnabled = value
+        histogram = nil
+        rawEnvironmentHistogram = nil
+        worker.setAnalysis(auto: enabled, histogram: value)
     }
     func setAutoAdjustEnabled(_ value: Bool) {
         guard enabled != value else { return }
         enabled = value
-        worker.setAutoAdjustEnabled(value)
+        worker.setAnalysis(auto: value, histogram: histogramEnabled)
         engine.suspend(); adjustment = nil
         if value && active { engine.resume() }
     }
+    /// Collapsing the film preview strip pauses all 8 background thumbnail renders
+    /// to preserve main viewfinder frame rate and reduce thermal load.
+    func setThumbnailsEnabled(_ value: Bool) {
+        guard thumbnailsEnabled != value else { return }
+        thumbnailsEnabled = value
+        worker.setThumbnailsEnabled(value)
+    }
     func updateContext(recipe: CameraRecipe, stack: EditStack) {
         guard currentRecipe != recipe || currentStack != stack else { return }
-        currentRecipe = recipe; currentStack = stack
+        currentRecipe = recipe; currentStack = stack; histogram = nil; rawEnvironmentHistogram = nil
         worker.updateContext(recipe: recipe, stack: stack)
         engine.suspend(); adjustment = nil
         if active && enabled { engine.resume() }
@@ -75,6 +102,8 @@ final class ViewfinderServices: ObservableObject {
     func appliedAdjustment() { engine.applied(); adjustment = nil }
     func setCropAspect(_ aspect: Float?) {
         if worker.setCropAspect(aspect) {
+            histogram = nil
+            rawEnvironmentHistogram = nil
             engine.suspend(); adjustment = nil
             if active && enabled { engine.resume() }
         }
@@ -114,6 +143,9 @@ private final class ViewfinderWorker: @unchecked Sendable {
     private var currentStack: EditStack?
     private var active = false
     private var autoAdjustEnabled = true
+    private var histogramEnabled = false
+    private var analysisEnabled: Bool { autoAdjustEnabled || histogramEnabled }
+    private var thumbnailsEnabled = true
     private var generation: UInt64 = 0
     private var aspect: Float?
     private var thumbnailInFlight = false
@@ -146,7 +178,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
     }
     func acceptsAnalysis(_ value: UInt64) -> Bool {
         lock.lock(); defer { lock.unlock() }
-        return active && autoAdjustEnabled && budget.recognitionHz > 0 && generation == value
+        return active && analysisEnabled && budget.recognitionHz > 0 && generation == value
     }
     func setActive(_ value: Bool) {
         lock.lock(); defer { lock.unlock() }
@@ -159,10 +191,17 @@ private final class ViewfinderWorker: @unchecked Sendable {
         lastPreviewFrame = nil
         budget = ViewfinderBudget(); metrics = ViewfinderMetrics()
     }
-    func setAutoAdjustEnabled(_ value: Bool) {
+    func setAnalysis(auto: Bool, histogram: Bool) {
         lock.lock(); defer { lock.unlock() }
-        guard autoAdjustEnabled != value else { return }
-        autoAdjustEnabled = value; generation &+= 1; analysisCadence.reset()
+        autoAdjustEnabled = auto; histogramEnabled = histogram
+        generation &+= 1; analysisCadence.reset()
+    }
+    func setThumbnailsEnabled(_ value: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        guard thumbnailsEnabled != value else { return }
+        thumbnailsEnabled = value
+        thumbnailCadence.reset()
+        if !value { pendingDemo = nil }
     }
     func updateContext(recipe: CameraRecipe, stack: EditStack) {
         lock.lock(); defer { lock.unlock() }
@@ -189,10 +228,11 @@ private final class ViewfinderWorker: @unchecked Sendable {
         metrics.thumbnailFPS = Double(thumbnailBatches) / elapsed
         metrics.recognitionHz = Double(recognitions) / elapsed
         metrics.previewSlow = metrics.previewFPS < 24
-        budget.record(previewFPS: metrics.previewFPS)
+        budget.record(previewFPS: metrics.previewFPS, thermal: ProcessInfo.processInfo.thermalState)
+        metrics.quality = PreviewQuality(level: budget.level)
         metrics.thumbnailTargetFPS = thumbnailRate
         metrics.thumbnailDimension = budget.thumbnailDimension
-        metrics.recognitionTargetHz = autoAdjustEnabled ? budget.recognitionHz : 0
+        metrics.recognitionTargetHz = analysisEnabled ? budget.recognitionHz : 0
         let snapshot = metrics, token = generation
         previewFrames = 0; thumbnailBatches = 0; recognitions = 0; windowStart = now
         lock.unlock()
@@ -221,13 +261,13 @@ private final class ViewfinderWorker: @unchecked Sendable {
         guard active, currentRecipe == recipe, currentStack == stack else { lock.unlock(); return }
         let token = generation, crop = aspect, dimension = budget.thumbnailDimension
         var doThumbnails = false, doAnalysis = false
-        if demo || thumbnailCadence.consumeIfDue(at: now, rate: thumbnailRate) {
+        if thumbnailsEnabled && (demo || thumbnailCadence.consumeIfDue(at: now, rate: thumbnailRate)) {
             if thumbnailInFlight {
                 metrics.droppedThumbnailFrames += 1
                 if demo { pendingDemo = (source, recipe, stack) }
             } else { thumbnailInFlight = true; doThumbnails = true }
         }
-        if autoAdjustEnabled && analysisCadence.consumeIfDue(at: now, rate: budget.recognitionHz) {
+        if analysisEnabled && analysisCadence.consumeIfDue(at: now, rate: budget.recognitionHz) {
             if recognitionInFlight { metrics.droppedRecognitionFrames += 1 }
             else { recognitionInFlight = true; doAnalysis = true }
         }
@@ -284,7 +324,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         }
         lock.lock()
         thumbnailInFlight = false
-        let valid = active && generation == token
+        let valid = active && thumbnailsEnabled && generation == token
         if valid {
             metrics.thumbnailMilliseconds = (ProcessInfo.processInfo.systemUptime - started) * 1_000
             if images.count == recipes.count { thumbnailBatches += 1 }
@@ -326,7 +366,7 @@ private final class ViewfinderWorker: @unchecked Sendable {
         let now = ProcessInfo.processInfo.systemUptime
         lock.lock()
         recognitionInFlight = false
-        let valid = active && autoAdjustEnabled && budget.recognitionHz > 0 && generation == token
+        let valid = active && analysisEnabled && budget.recognitionHz > 0 && generation == token
         if valid {
             metrics.recognitionMilliseconds = (now - started) * 1_000
             if result != nil { recognitions += 1 } else { metrics.auxiliaryFailures += 1 }
